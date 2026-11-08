@@ -57,6 +57,12 @@ class ArchitectureBoundaryTests(unittest.TestCase):
         self.assertIn('"published": False', jobs_source)
         self.assertNotIn("Radar candidate sent as watch report", jobs_source)
 
+    def test_radar_never_uses_yahoo_finance_discovery_or_candles(self):
+        source = (APP / "scanner.py").read_text(encoding="utf-8")
+        self.assertNotIn("_discover_yahoo_top_gainers", source)
+        self.assertNotIn("yahoo_gainers", source)
+        self.assertNotIn("allow_yahoo=True", source)
+
     def test_core_imports(self):
         for module in (
             "app.scanner",
