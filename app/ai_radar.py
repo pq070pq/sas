@@ -10,6 +10,7 @@ import httpx
 
 from .config import settings
 from .key_pool import KeyPool, parse_keys
+from .evidence_quality import build_evidence_pack
 
 _groq_pool = KeyPool(parse_keys(settings.groq_api_keys, settings.groq_api_key), settings.api_key_cooldown_seconds)
 _gemini_pool = KeyPool(parse_keys(settings.gemini_api_keys, settings.gemini_api_key), settings.api_key_cooldown_seconds)
@@ -123,7 +124,7 @@ def _contains_market_price_claim(value: Any) -> bool:
     ))
 
 
-def _prompt(symbol: str, news: list[dict], fundamentals: dict, market: dict | None = None, tipranks: dict | None = None, events: dict | None = None) -> str:
+def _prompt(symbol: str, news: list[dict], fundamentals: dict, market: dict | None = None, tipranks: dict | None = None, events: dict | None = None, evidence_quality: dict | None = None) -> str:
     evidence = {
         "symbol": symbol,
         "verified_news_sources": news,
@@ -131,6 +132,7 @@ def _prompt(symbol: str, news: list[dict], fundamentals: dict, market: dict | No
         "verified_momentum_data": market or {},
         "tipranks_analysis": tipranks or {},
         "corporate_events": events or {},
+        "evidence_quality": evidence_quality or {},
     }
     return f"""
 أنت طبقة تحليل أخبار داخل SAS PRO، ولست مصدر بيانات أسعار.
@@ -287,6 +289,10 @@ async def analyze_stock(
         return {"enabled": False, "status": "disabled"}
 
     safe_news = _safe_news(news or [])
+    evidence_quality = build_evidence_pack(
+        symbol, news=safe_news, fundamentals=fundamentals, market=market,
+        tipranks=tipranks, events=events,
+    )
     if not safe_news and tipranks:
         safe_news = [{
             "id": "N1",
@@ -303,6 +309,7 @@ async def analyze_stock(
             "enabled": False,
             "status": "no_verified_news",
             "key_takeaway": "لا يوجد خبر موثوق صالح للتحليل حاليًا.",
+            "evidence_quality": evidence_quality,
         }
 
     safe_fundamentals = dict(fundamentals or {})
@@ -316,6 +323,7 @@ async def analyze_stock(
             "enabled": False,
             "status": "no_api_key",
             "key_takeaway": "تحليل الذكاء الاصطناعي غير مفعّل — أضف مفتاح مزود LLM في .env.",
+            "evidence_quality": evidence_quality,
         }
 
     cache_key = _cache_key(symbol, safe_news, safe_fundamentals, tipranks, events)
@@ -330,7 +338,7 @@ async def analyze_stock(
         _semaphore = asyncio.Semaphore(max(1, settings.ai_radar_concurrency))
 
     async with _semaphore:
-        prompt = _prompt(symbol, safe_news, safe_fundamentals, market, tipranks, events)
+        prompt = _prompt(symbol, safe_news, safe_fundamentals, market, tipranks, events, evidence_quality)
         last_error = None
         async with httpx.AsyncClient(timeout=settings.ai_radar_timeout_seconds) as client:
             for provider in providers:
@@ -399,6 +407,7 @@ async def analyze_stock(
                     result["provider"] = provider["name"]
                     result["model"] = provider["model"]
                     result["evidence_count"] = len(safe_news)
+                    result["evidence_quality"] = evidence_quality
                     _cache[cache_key] = (now, result)
                     return result
                 except Exception as exc:
@@ -412,4 +421,5 @@ async def analyze_stock(
             "enabled": False,
             "status": "provider_error",
             "error": str(last_error)[:300] if last_error else "unknown",
+            "evidence_quality": evidence_quality,
         }
