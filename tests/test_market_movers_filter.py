@@ -74,3 +74,22 @@ def test_finviz_screener_parses_losers_and_deduplicates_symbols():
     rows = _parse_finviz_screener(html, "losers")
     assert [x["symbol"] for x in rows] == ["LOSS"]
     assert rows[0]["change_pct"] == -3.25
+
+
+
+def test_panwatch_discovery_rows_accepts_list_and_wrapped_payloads():
+    from app.scanner import _panwatch_discovery_rows
+
+    rows = [{"symbol": "ABCD", "price": 1.25}]
+    assert _panwatch_discovery_rows(rows) == rows
+    assert _panwatch_discovery_rows({"data": rows}) == rows
+    assert _panwatch_discovery_rows({"data": {"results": rows}}) == rows
+    assert _panwatch_discovery_rows({"symbol": "ABCD", "price": 1.25}) == rows
+
+
+def test_panwatch_discovery_rows_rejects_error_envelopes_safely():
+    from app.scanner import _panwatch_discovery_rows
+
+    assert _panwatch_discovery_rows({"detail": "Service unavailable", "status": 503}) == []
+    assert _panwatch_discovery_rows("service unavailable") == []
+    assert _panwatch_discovery_rows([None, "bad row", {"symbol": "ABCD"}]) == [{"symbol": "ABCD"}]

@@ -752,6 +752,28 @@ async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE)
     return out
 
 
+def _panwatch_discovery_rows(payload):
+    """Extract stock rows from PanWatch discovery responses without assuming a bare list."""
+    current = payload
+    for _ in range(4):
+        if isinstance(current, list):
+            return [row for row in current if isinstance(row, dict)]
+        if not isinstance(current, dict):
+            return []
+        if current.get("symbol"):
+            return [current]
+        nested = None
+        for key in ("data", "results", "items", "stocks", "values"):
+            value = current.get(key)
+            if isinstance(value, (list, dict)):
+                nested = value
+                break
+        if nested is None:
+            return []
+        current = nested
+    return [row for row in current if isinstance(row, dict)] if isinstance(current, list) else []
+
+
 async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
     base = settings.panwatch_base_url.rstrip("/")
     try:
@@ -760,12 +782,25 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
             params={"market": "US", "mode": "gainers", "limit": 5000},
         )
         r.raise_for_status()
-        rows = r.json()
-    except Exception:
+        payload = r.json()
+    except Exception as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.warning(
+            "MARKET_MOVERS_SOURCE_FAILED source=panwatch stage=discovery error=%s status=%s",
+            type(exc).__name__, status_code,
+        )
         return []
 
+    rows = _panwatch_discovery_rows(payload)
+    if not rows and payload:
+        keys = sorted(payload.keys())[:12] if isinstance(payload, dict) else []
+        logger.warning(
+            "MARKET_MOVERS_SOURCE_INVALID_PAYLOAD source=panwatch payload_type=%s keys=%s",
+            type(payload).__name__, keys,
+        )
+
     out = []
-    for row in rows or []:
+    for row in rows:
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("price"), -1)
         if not symbol or not (price_min <= price <= price_max):
