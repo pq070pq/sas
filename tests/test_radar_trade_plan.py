@@ -58,6 +58,9 @@ class RadarTradePlanTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unavailable_benchmark_is_cached_to_avoid_repeated_provider_timeouts(self):
         class FakeClient:
+            def __init__(self, *args, **kwargs):
+                pass
+
             async def __aenter__(self):
                 return self
 
