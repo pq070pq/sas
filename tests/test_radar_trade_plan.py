@@ -27,6 +27,7 @@ class RadarTradePlanTests(unittest.TestCase):
             {"status": "insufficient_data", "targets": [], "exit": None},
             {
                 "atr_pct": 5.0,
+                "support": None,
                 "conditional_plan": {"target_1": 1.075, "target_2": 1.125, "stop_loss": 0.925},
             },
             1.00,
