@@ -6,7 +6,7 @@ from app import scanner
 from app.scanner import _complete_targets_from_classification
 
 
-class RadarTradePlanTests(unittest.TestCase):
+class RadarTradePlanTests(unittest.IsolatedAsyncioTestCase):
     def test_observed_resistance_and_atr_buffered_stop_are_preferred(self):
         targets, observed, ready = _complete_targets_from_classification(
             {"status": "watch", "targets": [], "exit": 0},
