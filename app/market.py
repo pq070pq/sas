@@ -909,7 +909,10 @@ async def _yahoo_session_quote(symbol: str, session: str | None, now=None) -> di
         return None
 
     meta = result.get("meta") or {}
-    previous_close = _f(meta.get("chartPreviousClose") or meta.get("previousClose"), 0.0)
+    try:
+        previous_close = float(meta.get("chartPreviousClose") or meta.get("previousClose") or 0)
+    except (TypeError, ValueError):
+        previous_close = 0.0
     change_pct = ((price - previous_close) / previous_close * 100.0) if previous_close > 0 else None
     return {
         "symbol": symbol.upper(),
