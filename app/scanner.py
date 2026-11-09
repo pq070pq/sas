@@ -2642,6 +2642,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
         "sas_strategy_pass": 0,
         "liquidity_pass": 0,
         "targets_pass": 0,
+        "conditional_plan_pass": 0,
         "live_levels_pass": 0,
         "risk_reward_checked": 0,
         "risk_reward_pass": 0,
