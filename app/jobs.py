@@ -881,6 +881,25 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     return True, "تأكيد ممتد: سعر + سيولة + حجم + بنية/خبر"
 
 
+async def _notify_radar_admin_once(report_key: str, message: str):
+    """Send one operational radar alert to the configured owner per session/reason."""
+    owner_id = int(settings.owner_telegram_id or 0)
+    if not owner_id or not settings.telegram_bot_token:
+        logger.warning("RADAR_ADMIN_ALERT_SKIPPED key=%s reason=owner_or_bot_not_configured", report_key)
+        return False
+    async with SessionLocal() as db:
+        exists = (await db.execute(
+            select(ScheduledReport).where(ScheduledReport.report_key == report_key[:64])
+        )).scalars().first()
+        if exists:
+            return False
+        await send_message(owner_id, message)
+        db.add(ScheduledReport(report_key=report_key[:64]))
+        await db.commit()
+    logger.warning("RADAR_ADMIN_ALERT_SENT key=%s owner_id=%s", report_key, owner_id)
+    return True
+
+
 async def stock_radar_cycle():
     global _radar_open_announced, _radar_no_opportunity_announced, _radar_no_opportunity_last_sent
     cycle_started = utcnow()
@@ -1600,6 +1619,51 @@ async def stock_radar_cycle():
                 "Stock radar no-opportunity status suppressed because scan had errors: cycle=%s errors=%s.",
                 run.id, scan_errors,
             )
+            try:
+                source_errors = diagnostics.get("discovery_source_errors") or {}
+                error_text = "، ".join(
+                    f"{html.escape(str(k))}: {html.escape(str(v)[:120])}"
+                    for k, v in list(source_errors.items())[:5]
+                ) or "راجع سجلات مزودي البيانات في آخر دورة"
+                await _notify_radar_admin_once(
+                    f"radar-admin-error:{session_date}",
+                    "\n".join([
+                        "🚨 <b>SAS PRO | تنبيه خلل في الرادار</b>",
+                        f"📅 الجلسة: {session_date}",
+                        f"🔎 المرشحون: {int(diagnostics.get('candidates') or 0)}",
+                        f"🧪 القائمة المختصرة: {int(diagnostics.get('shortlist') or 0)}",
+                        f"⚠️ أخطاء الفحص: {scan_errors}",
+                        f"مصادر البيانات: {error_text}",
+                        "لم تُرسل رسالة فرص للقناة لأن دورة البيانات لم تكن سليمة بالكامل.",
+                    ]),
+                )
+            except Exception:
+                logger.exception("Radar admin scan-error alert failed")
+        elif channel_gate_passed == 0 and rows:
+            try:
+                reasons = sorted(
+                    gate_rejections.items(),
+                    key=lambda item: item[1],
+                    reverse=True,
+                )[:5]
+                reason_text = "\n".join(
+                    f"• {html.escape(str(reason))}: {int(count)}"
+                    for reason, count in reasons
+                ) or "لم يسجل سبب رفض واضح"
+                await _notify_radar_admin_once(
+                    f"radar-admin-gate:{session_date}",
+                    "\n".join([
+                        "⚠️ <b>SAS PRO | لا توجد رسائل اجتازت بوابة القناة</b>",
+                        f"📅 الجلسة: {session_date}",
+                        f"📊 نتائج المحرك: {len(rows)}",
+                        f"🛡️ اجتازت البوابة: {channel_gate_passed}",
+                        "أكثر أسباب المنع:",
+                        reason_text,
+                        "لم يتم تخفيف شروط التأكيد أو إرسال إشارات غير مكتملة.",
+                    ]),
+                )
+            except Exception:
+                logger.exception("Radar admin gate-rejection alert failed")
 
         top = [
             {
@@ -1688,6 +1752,22 @@ async def stock_radar_cycle():
         )
         if delivery_errors:
             logger.error("RADAR_CHANNEL_DELIVERY_SUMMARY failed=%d details=%s", len(delivery_errors), delivery_errors)
+            try:
+                detail_text = "\\n".join(
+                    f"• {html.escape(str(symbol))}: {html.escape(str(error)[:180])}"
+                    for symbol, error in list(delivery_errors.items())[:8]
+                )
+                await _notify_radar_admin_once(
+                    f"radar-admin-delivery:{session_date}",
+                    "\\n".join([
+                        "🚨 <b>SAS PRO | تعذر تسليم بعض تقارير الرادار</b>",
+                        f"📅 الجلسة: {session_date}",
+                        f"❌ الرسائل الفاشلة: {len(delivery_errors)}",
+                        detail_text,
+                    ]),
+                )
+            except Exception:
+                logger.exception("Radar admin delivery-error alert failed")
     except Exception as exc:
         logger.exception("Stock radar cycle failed.")
         await finish_cycle("failed", locals().get("diagnostics") or {}, error=exc)
