@@ -795,6 +795,31 @@ async def _panwatch_extended_quote(symbol: str, session: str | None, now=None) -
         return None
 
 
+def _quote_is_usable_for_session(quote_data: dict | None, session: str | None) -> bool:
+    """Reject snapshots without a fresh provider timestamp before the radar gate.
+
+    A valid price alone is not a live quote. Extended sessions additionally
+    require the provider to identify the observation as extended-hours data.
+    """
+    if not isinstance(quote_data, dict) or not _valid_price(quote_data.get("price")):
+        return False
+    if session is None:
+        return True
+    from .radar_lifecycle import is_fresh_quote_timestamp
+
+    extended = session in {"premarket", "afterhours", "night"}
+    if not is_fresh_quote_timestamp(
+        quote_data.get("datetime"),
+        max_age_seconds=900 if extended else 300,
+    ):
+        return False
+    if extended and not bool(quote_data.get("is_extended_hours")):
+        return False
+    if session == "night" and not bool(quote_data.get("is_overnight_hours")):
+        return False
+    return True
+
+
 async def quote(symbol: str, prefer_extended: bool = False, session: str | None = None):
     """Return a real quote using rotating keys and independent provider fallbacks."""
     if prefer_extended and (settings.twelve_data_api_key or settings.twelve_data_api_keys):
@@ -809,14 +834,17 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
                 d = r.json()
                 extended_price = d.get("extended_price")
                 if _valid_price(extended_price):
-                    return {
+                    extended_quote = {
                         "symbol": symbol,
                         "price": float(extended_price),
                         "change_pct": d.get("extended_percent_change", d.get("percent_change")),
                         "source": "Twelve Data Extended Hours",
                         "is_extended_hours": True,
-                        "datetime": d.get("datetime"),
+                        "datetime": d.get("extended_datetime") or d.get("datetime") or d.get("timestamp"),
                     }
+                    if _quote_is_usable_for_session(extended_quote, session):
+                        return extended_quote
+                    logger.info("EXTENDED_QUOTE_REJECTED symbol=%s reason=missing_or_stale_timestamp", symbol)
         except Exception as exc:
             logger.info("EXTENDED_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
 
@@ -826,20 +854,26 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
     # time onto an older candle.
     if session in {"regular", "premarket", "afterhours", "night"}:
         panwatch_quote = await _panwatch_extended_quote(symbol, session)
-        if panwatch_quote:
+        if panwatch_quote and _quote_is_usable_for_session(panwatch_quote, session):
             return panwatch_quote
+        if panwatch_quote:
+            logger.info("PANWATCH_QUOTE_REJECTED symbol=%s reason=missing_or_stale_timestamp", symbol)
 
     # Prefer FMP's direct equity quote before Finnhub because the current
     # session can advance while a provider's last quote remains behind.
     # Both are existing configured sources; this does not consume Twelve Data credits.
     fmp = await _fmp_quote(symbol)
-    if fmp:
+    if fmp and _quote_is_usable_for_session(fmp, session):
         return fmp
+    if fmp and session is not None:
+        logger.info("FMP_QUOTE_REJECTED symbol=%s reason=missing_or_stale_or_wrong_session", symbol)
 
     # Finnhub: rotate all independently configured keys if FMP has no valid quote.
     fallback = await _finnhub_quote(symbol)
-    if fallback:
+    if fallback and _quote_is_usable_for_session(fallback, session):
         return fallback
+    if fallback and session is not None:
+        logger.info("FINNHUB_QUOTE_REJECTED symbol=%s reason=missing_or_stale_or_wrong_session", symbol)
 
     # 3) Twelve Data: twelve_guard rotates its own key pool.
     if settings.twelve_data_api_key or settings.twelve_data_api_keys:
@@ -882,21 +916,25 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
                     source = "Twelve Data Price"
 
                 if _valid_price(price):
-                    return {
+                    quote_result = {
                         "symbol": symbol,
                         "price": float(price),
                         "change_pct": change_pct,
                         "source": source,
                         "is_extended_hours": bool(prefer_extended and _valid_price(d.get("extended_price"))),
-                        "datetime": d.get("datetime"),
+                        "datetime": d.get("extended_datetime") or d.get("datetime") or d.get("timestamp"),
                     }
+                    if _quote_is_usable_for_session(quote_result, session):
+                        return quote_result
+                    if session is not None:
+                        logger.info("TWELVE_QUOTE_REJECTED symbol=%s reason=missing_or_stale_or_wrong_session", symbol)
         except Exception as exc:
             logger.warning("TWELVE_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
 
     # 4) Keyless Stooq fallback before the scraped CUSP page. Stooq can provide
     # a timestamped snapshot and a daily change derived from an actual prior close.
     stooq = await _stooq_quote(symbol)
-    if stooq:
+    if stooq and _quote_is_usable_for_session(stooq, session):
         return stooq
 
     # 5) CUSP is a last-resort published page value, not a guaranteed live quote.
@@ -906,7 +944,7 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
         from .cuspwealth_provider import get_cusp_asset
         cusp = await get_cusp_asset(symbol)
         if isinstance(cusp, dict) and _valid_price(cusp.get("price")):
-            return {
+            cusp_quote = {
                 "symbol": symbol,
                 "price": float(cusp["price"]),
                 "change_pct": cusp.get("change_pct"),
@@ -918,6 +956,8 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
                 "cusp_metrics": cusp.get("metrics", {}),
                 "source_url": cusp.get("source_url"),
             }
+            if _quote_is_usable_for_session(cusp_quote, session):
+                return cusp_quote
     except Exception as exc:
         logger.info("CUSP_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
 
