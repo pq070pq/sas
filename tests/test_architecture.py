@@ -2,6 +2,7 @@ import ast
 import importlib
 from pathlib import Path
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 
@@ -176,7 +177,7 @@ class RadarLiveQuoteTests(unittest.IsolatedAsyncioTestCase):
             "source": "PanWatch Extended 1m",
             "is_extended_hours": False,
             "session_volume": 250000,
-            "datetime": "2026-11-04T10:12:00-05:00",
+            "datetime": datetime.now(timezone.utc).isoformat(),
         }
         with patch("app.market._panwatch_extended_quote", new=AsyncMock(return_value=observed)), patch(
             "app.market._fmp_quote", new=AsyncMock(return_value=None)
@@ -196,10 +197,15 @@ class RadarLiveQuoteTests(unittest.IsolatedAsyncioTestCase):
             "source": "FMP",
             "datetime": None,
         }
-        with patch("app.market._panwatch_extended_quote", new=AsyncMock(return_value=None)), patch(
+        with patch.object(__import__("app.market", fromlist=["settings"]).settings, "twelve_data_api_key", ""), patch.object(
+            __import__("app.market", fromlist=["settings"]).settings, "twelve_data_api_keys", ""
+        ), patch("app.market._panwatch_extended_quote", new=AsyncMock(return_value=None)), patch(
             "app.market._fmp_quote", new=AsyncMock(return_value=fallback)
+        ), patch("app.market._finnhub_quote", new=AsyncMock(return_value=None)), patch(
+            "app.market._stooq_quote", new=AsyncMock(return_value=None)
         ):
-            result = await quote("BESS", session="regular")
+            with patch("app.cuspwealth_provider.get_cusp_asset", new=AsyncMock(return_value=None)):
+                result = await quote("BESS", session="regular")
 
-        self.assertEqual(result["source"], "FMP")
+        self.assertEqual(result["source"], "unavailable")
         self.assertIsNone(result.get("datetime"))
