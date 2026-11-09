@@ -1,5 +1,8 @@
+import time
 import unittest
+from unittest.mock import AsyncMock, patch
 
+from app import scanner
 from app.scanner import _complete_targets_from_classification
 
 
@@ -52,6 +55,30 @@ class RadarTradePlanTests(unittest.TestCase):
 
         _, _, zero_price_ready = _complete_targets_from_classification({}, {}, 0)
         self.assertFalse(zero_price_ready)
+
+    async def test_unavailable_benchmark_is_cached_to_avoid_repeated_provider_timeouts(self):
+        class FakeClient:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        with patch.object(scanner, "_benchmark_cache") as cache, \
+             patch.object(scanner.httpx, "AsyncClient", FakeClient), \
+             patch.object(scanner, "_get_analysis_candles", new_callable=AsyncMock) as fetch:
+            cache.get.side_effect = [
+                None,
+                (time.monotonic(), {"candles": [], "unavailable": True}),
+            ]
+            fetch.return_value = ([], "unavailable")
+            first = await scanner._benchmark_return("QQQ", 20)
+            second = await scanner._benchmark_return("QQQ", 20)
+
+        self.assertEqual(first, (None, None))
+        self.assertEqual(second, (None, None))
+        fetch.assert_awaited_once()
+        cache.put.assert_called_once_with("QQQ", {"candles": [], "unavailable": True})
 
 
 if __name__ == "__main__":
