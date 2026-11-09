@@ -1727,11 +1727,12 @@ async def stock_radar_cycle():
             "errors": len(delivery_errors),
         }
         logger.info(
-            "RADAR_FUNNEL id=%s candidates=%d shortlist=%d passed=%d confirmed=%d watch=%d quote_missing=%d gate_passed=%d gate_rejected=%d sent=%d delivery_failed=%d rejections=%s",
+            "RADAR_FUNNEL id=%s candidates=%d shortlist=%d passed=%d conditional_plan_pass=%d confirmed=%d watch=%d quote_missing=%d gate_passed=%d gate_rejected=%d sent=%d delivery_failed=%d rejections=%s",
             run.id,
             int(diagnostics.get("candidates") or 0),
             int(diagnostics.get("shortlist") or 0),
             int(diagnostics.get("passed") or 0),
+            int((diagnostics.get("filter_counts") or {}).get("conditional_plan_pass") or 0),
             confirmation_stats["confirmed"],
             confirmation_stats["watch"],
             confirmation_stats["live_quote_unavailable"],
