@@ -1753,13 +1753,13 @@ async def stock_radar_cycle():
         if delivery_errors:
             logger.error("RADAR_CHANNEL_DELIVERY_SUMMARY failed=%d details=%s", len(delivery_errors), delivery_errors)
             try:
-                detail_text = "\\n".join(
+                detail_text = "\n".join(
                     f"• {html.escape(str(symbol))}: {html.escape(str(error)[:180])}"
                     for symbol, error in list(delivery_errors.items())[:8]
                 )
                 await _notify_radar_admin_once(
                     f"radar-admin-delivery:{session_date}",
-                    "\\n".join([
+                    "\n".join([
                         "🚨 <b>SAS PRO | تعذر تسليم بعض تقارير الرادار</b>",
                         f"📅 الجلسة: {session_date}",
                         f"❌ الرسائل الفاشلة: {len(delivery_errors)}",
@@ -1771,6 +1771,20 @@ async def stock_radar_cycle():
     except Exception as exc:
         logger.exception("Stock radar cycle failed.")
         await finish_cycle("failed", locals().get("diagnostics") or {}, error=exc)
+        try:
+            await _notify_radar_admin_once(
+                f"radar-admin-cycle-failed:{session_date}",
+                "\n".join([
+                    "🚨 <b>SAS PRO | فشلت دورة الرادار</b>",
+                    f"📅 الجلسة: {session_date}",
+                    f"🆔 الدورة: {run.id}",
+                    f"❌ الخطأ: {html.escape(type(exc).__name__)}",
+                    f"التفاصيل: {html.escape(str(exc)[:500])}",
+                    "سيحاول المجدول إعادة الفحص تلقائيًا وفق سياسة المحاولات.",
+                ]),
+            )
+        except Exception:
+            logger.exception("Radar admin cycle-failure alert failed")
         return
 
 
