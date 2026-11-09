@@ -317,6 +317,22 @@ def _momentum_time_filter():
     return MOMENTUM_RVOL_THRESHOLDS.get(effective_hour, MOMENTUM_RVOL_THRESHOLDS[16]), now
 
 
+def _yahoo_ohlcv_allowed_for_session(now=None):
+    """Allow Yahoo daily candles only during active US equity sessions.
+
+    Yahoo is intentionally excluded on US market holidays, weekends, and the
+    broker-supported overnight session. This is a historical-candle fallback,
+    not a substitute for a timestamped live quote.
+    """
+    from .market_calendar import market_status
+
+    status = market_status(now)
+    return bool(
+        not status.get("holiday")
+        and status.get("session") in {"premarket", "regular", "afterhours"}
+    )
+
+
 def _is_excluded_security(row):
     name = str(row.get("name") or "").upper()
     symbol = str(row.get("symbol") or "").upper()
@@ -490,7 +506,10 @@ async def _apply_daily_momentum_filter(candidates):
                     client,
                     symbol,
                     allow_twelve_fallback=symbol in fallback_symbols,
-                    allow_yahoo=False,
+                    # Historical RVOL candles may use Yahoo only while a US
+                    # premarket/regular/afterhours session is active. Never use
+                    # it on holidays, weekends, or overnight sessions.
+                    allow_yahoo=_yahoo_ohlcv_allowed_for_session(now),
                 )
         rvol10 = _momentum_rvol_10d(candles)
         if rvol10 is None:
