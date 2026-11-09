@@ -1508,16 +1508,102 @@ def _power_trend_age(closes):
         age += 1
     return age
 
+def _complete_targets_from_classification(targets, classification, live_price):
+    """Build a risk plan from observed levels or a clearly labelled ATR projection."""
+    targets = dict(targets) if isinstance(targets, dict) else {}
+    classification = classification if isinstance(classification, dict) else {}
+    live_price = _f(live_price, 0.0)
+    if live_price <= 0:
+        targets.update({"status": "watch", "targets": [], "exit": 0})
+        return targets, False, False
+
+    plan = classification.get("conditional_plan")
+    plan = plan if isinstance(plan, dict) else {}
+    existing_levels = [
+        _f(value, 0.0) for value in (targets.get("targets") or [])
+        if _f(value, 0.0) > live_price * 1.001
+    ]
+    next_resistance = _f(classification.get("next_resistance"), 0.0)
+    observed = existing_levels[:]
+    if next_resistance > live_price * 1.001:
+        observed.append(next_resistance)
+
+    has_observed_target = bool(observed)
+    if has_observed_target:
+        target = min(observed)
+        target_basis = "observed_resistance"
+        target_basis_ar = "مقاومة فنية مرصودة"
+    else:
+        atr_pct = _f(classification.get("atr_pct"), 0.0)
+        atr_amount = live_price * atr_pct / 100.0 if atr_pct > 0 else 0.0
+        target_2 = _f(plan.get("target_2"), 0.0)
+        target_1 = _f(plan.get("target_1"), 0.0)
+        target = target_2 if target_2 > live_price * 1.001 else target_1
+        if target <= live_price * 1.001 and atr_amount > 0:
+            target = live_price + 2.5 * atr_amount
+        target_basis = "atr_projection"
+        target_basis_ar = "إسقاط سعري مشروط محسوب من ATR"
+
+    plan_stop = _f(plan.get("stop_loss"), 0.0)
+    existing_stop = _f(targets.get("exit"), 0.0)
+    support = _f(classification.get("support"), 0.0)
+    atr_pct = _f(classification.get("atr_pct"), 0.0)
+    atr_amount = live_price * atr_pct / 100.0 if atr_pct > 0 else 0.0
+    if 0 < plan_stop < live_price * 0.9925:
+        stop = plan_stop
+        stop_basis = "support_atr_buffer" if support > 0 else "atr_volatility"
+        stop_basis_ar = "دعم مرصود مع هامش ATR" if support > 0 else "وقف تقلب محسوب من ATR"
+    elif 0 < existing_stop < live_price * 0.9925:
+        stop = existing_stop
+        stop_basis = "observed_support"
+        stop_basis_ar = "دعم فني مرصود"
+    elif 0 < support < live_price * 0.9925 and atr_amount > 0:
+        stop = support - 0.25 * atr_amount
+        stop_basis = "support_atr_buffer"
+        stop_basis_ar = "دعم مرصود مع هامش ATR"
+    elif atr_amount > 0:
+        stop = live_price - 1.5 * atr_amount
+        stop_basis = "atr_volatility"
+        stop_basis_ar = "وقف تقلب محسوب من ATR"
+    else:
+        stop = 0.0
+        stop_basis = "unavailable"
+        stop_basis_ar = "غير متاح"
+
+    valid = bool(target > live_price * 1.001 and 0 < stop < live_price * 0.9925)
+    if not valid:
+        targets.update({
+            "status": "watch", "targets": [], "exit": round(stop, 4) if stop > 0 else 0,
+            "target_warning": "لم تتوفر مقاومة/إسقاط ATR ووقف صالحان معًا؛ تبقى مراقبة",
+        })
+        return targets, has_observed_target, False
+
+    targets.update({
+        "status": "ok", "targets": [round(target, 4)],
+        "resistances": [round(target, 4)] if has_observed_target else [],
+        "exit": round(stop, 4), "support": round(stop, 4),
+        "target_basis": target_basis, "target_basis_ar": target_basis_ar,
+        "stop_basis": stop_basis, "stop_basis_ar": stop_basis_ar,
+        "method": "Observed swing levels" if has_observed_target else "Conditional ATR projection",
+        "target_warning": None if has_observed_target else "الهدف إسقاط ATR مشروط وليس مقاومة مؤكدة",
+    })
+    return targets, has_observed_target, True
+
+
 async def _benchmark_return(symbol="QQQ", lookback=20):
     key = symbol.upper()
     now = time.monotonic()
     cached = _benchmark_cache.get(key)
+    if cached and cached[1].get("unavailable") and now - cached[0] < 90:
+        return None, None
     if cached and now - cached[0] < _CANDLE_CACHE_TTL:
-        candles = cached[1]
+        candles = cached[1]["candles"]
     else:
         async with httpx.AsyncClient(timeout=min(settings.panwatch_timeout_seconds, 20)) as client:
             candles, source = await _get_analysis_candles(client, key, allow_twelve_fallback=False)
         if not candles:
+            # Cache a short negative result: avoid repeating the same QQQ timeout for every candidate.
+            _benchmark_cache.put(key, {"candles": [], "unavailable": True})
             return None, None
         _benchmark_cache.put(key, {"candles": candles})
     closes = [x["close"] for x in candles]
@@ -2556,6 +2642,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
         "sas_strategy_pass": 0,
         "liquidity_pass": 0,
         "targets_pass": 0,
+        "conditional_plan_pass": 0,
         "live_levels_pass": 0,
         "risk_reward_checked": 0,
         "risk_reward_pass": 0,
@@ -2818,28 +2905,8 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     company_news(symbol, days=2),
                 )
 
-                # الهدف السعري ليس شرط اكتشاف. غيابه لا يلغي الفرصة؛
-                # يصنف السهم "مبكر/تحت المراقبة" بدل إسقاطه من الرادار.
-                # لا نُنشئ هدفًا وهميًا: نستخدم فقط المستويات المرصودة إن وجدت.
-                if not isinstance(targets, dict):
-                    targets = {"status": "watch", "targets": [], "resistances": [], "exit": 0, "support": 0}
-                target_levels = targets.get("targets") or []
-                has_confirmed_target = (
-                    targets.get("status") == "ok"
-                    and isinstance(target_levels, list)
-                    and bool(target_levels)
-                )
-                if has_confirmed_target:
-                    filter_counts["targets_pass"] += 1
-                else:
-                    targets = {
-                        **targets,
-                        "status": "watch",
-                        "targets": [],
-                        "resistances": [],
-                        "target_warning": "لا توجد مقاومة مؤكدة صالحة كهدف حاليًا",
-                    }
-
+                # الهدف الفني لا يسقط المرشح من التحليل؛ نكمل خطة مشروطة من
+                # المقاومة/الدعم المرصودين أو من ATR المحسوب داخل تصنيف SAS.
                 live_price = _f(row.get("live_price"), 0)
                 if live_price <= 0:
                     live_price = _f(row.get("price"), 0)
@@ -2849,50 +2916,16 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     live_change = row.get("change_pct")
 
                 live_source = row.get("live_price_source") or row.get("source") or "scan data"
-
-                # طابق الأهداف/الوقف مع آخر سعر حي للرادار. بيانات الشموع اليومية قد
-                # تكون أحدث/أقدم من لقطة الاكتشاف، لذلك لا نسمح بوقف فوق سعر الدخول
-                # أو بهدف أصبح أسفل/عند السعر الحالي.
-                if live_price > 0 and isinstance(targets, dict):
-                    raw_targets = []
-                    for value in (targets.get("targets") or [])[:5]:
-                        try:
-                            level = float(value)
-                        except (TypeError, ValueError):
-                            continue
-                        if level > live_price * 1.001:
-                            raw_targets.append(round(level, 4))
-
-                    atr = _f(targets.get("atr"), 0)
-                    exit_level = _f(targets.get("exit"), 0)
-
-                    if exit_level >= live_price or exit_level <= 0:
-                        exit_level = live_price - atr if atr > 0 else 0
-
-                    if raw_targets and exit_level > 0:
-                        targets = {
-                            **targets,
-                            "status": "ok",
-                            "targets": raw_targets,
-                            "resistances": raw_targets,
-                            "exit": round(exit_level, 4),
-                            "support": round(exit_level, 4),
-                        }
-                    else:
-                        # لا نحذف المرشح إذا تعذر اشتقاق هدف/وقف حي؛
-                        # يبقى مرشح مراقبة حتى تتوفر المستويات في دورة لاحقة.
-                        targets = {
-                            **targets,
-                            "status": "watch",
-                            "targets": raw_targets,
-                            "resistances": raw_targets,
-                            "exit": round(exit_level, 4) if exit_level > 0 else 0,
-                            "support": round(exit_level, 4) if exit_level > 0 else 0,
-                            "target_warning": "المستويات الحية غير مكتملة",
-                        }
+                targets, has_confirmed_target, has_trade_plan = _complete_targets_from_classification(
+                    targets, classification, live_price
+                )
+                if has_confirmed_target:
+                    filter_counts["targets_pass"] += 1
+                elif has_trade_plan:
+                    filter_counts["conditional_plan_pass"] = filter_counts.get("conditional_plan_pass", 0) + 1
 
                 filter_counts["live_levels_pass"] += 1
-                filter_counts["watch_candidates"] = filter_counts.get("watch_candidates", 0) + (0 if has_confirmed_target else 1)
+                filter_counts["watch_candidates"] = filter_counts.get("watch_candidates", 0) + (0 if has_trade_plan else 1)
                 if advanced_warning:
                     filter_counts["advanced_warnings"] = filter_counts.get("advanced_warnings", 0) + 1
 
@@ -3019,8 +3052,10 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     "sas_core": bool(classification.get("pass")),
                     "liquidity": True,
                     "rvol": daily_rvol >= 1.0,
-                    "target": bool(has_confirmed_target),
-                    "target_status": "مؤكد" if has_confirmed_target else "مراقبة — لا يوجد هدف مؤكد بعد",
+                    "target": bool(has_trade_plan),
+                    "target_status": ("مقاومة فنية مرصودة" if has_confirmed_target else "خطة مشروطة وفق ATR" if has_trade_plan else "مراقبة — لا توجد خطة سعرية مكتملة"),
+                    "target_basis": targets.get("target_basis"),
+                    "stop_basis": targets.get("stop_basis"),
                     "live_levels": True,
                     "no_distribution": not bool(classification.get("distribution_risk")),
                     "no_bearish_hs": not bool(classification.get("bearish_head_shoulders")),
@@ -3065,7 +3100,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     "live_change_pct": live_change,
                     "live_price_source": live_source,
                     "radar_checks": radar_checks,
-                    "radar_tier": "confirmed" if has_confirmed_target and not advanced_warning else "watch",
+                    "radar_tier": "confirmed" if has_trade_plan and not advanced_warning else "watch",
                 }
 
                 if live_price > 0:
