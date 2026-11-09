@@ -165,14 +165,30 @@ jobs:
             # Compose service name but no usable service ownership. Remove only this
             # named PanWatch container before the intended recreate to avoid Docker's
             # "name already in use" conflict. The next command rebuilds and starts it.
-            panwatch_named_container=$(docker ps -aq --filter "name=^/saspro-panwatch-1$")
-            if [ -n "$panwatch_named_container" ]; then
-              echo "Removing exact-name PanWatch container before planned recreate: $panwatch_named_container"
-              docker rm -f "$panwatch_named_container"
+            # Remove both the Compose-owned service container and any orphan with
+            # the exact historical name. A concurrent/unfinished prior recreate can
+            # otherwise win the name between the initial inspect and "compose up".
+            docker compose rm -sf panwatch || true
+            panwatch_started=0
+            for attempt in $(seq 1 5); do
+              docker rm -f saspro-panwatch-1 >/dev/null 2>&1 || true
+              if docker compose up -d --build --force-recreate panwatch; then
+                panwatch_started=1
+                break
+              fi
+              echo "PanWatch recreate attempt=$attempt/5 failed; clearing only the exact PanWatch container and retrying."
+              docker compose ps -a panwatch || true
+              docker ps -a --filter "name=^/saspro-panwatch-1$" --no-trunc || true
+              if [ "$attempt" -lt 5 ]; then sleep 3; fi
+            done
+            if [ "$panwatch_started" -ne 1 ]; then
+              echo "❌ PanWatch could not be recreated after five bounded attempts."
+              docker compose ps -a panwatch || true
+              docker compose logs --tail=160 panwatch || true
+              exit 1
             fi
             # Ensure the historical OHLCV provider is running before recreating SAS PRO.
             # Do not restart SAS PRO if PanWatch cannot become ready.
-            docker compose up -d --build panwatch
             panwatch_id=$(docker compose ps -q panwatch)
             if [ -z "$panwatch_id" ]; then
               echo "❌ Docker Compose did not return a container ID for panwatch."
