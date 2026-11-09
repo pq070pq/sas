@@ -820,6 +820,113 @@ def _quote_is_usable_for_session(quote_data: dict | None, session: str | None) -
     return True
 
 
+async def _yahoo_session_quote(symbol: str, session: str | None, now=None) -> dict | None:
+    """Timestamped 1-minute Yahoo chart fallback for active US equity sessions only.
+
+    This path is deliberately unavailable on holidays, weekends, and overnight ATS.
+    It never promotes a daily close or a regular-session bar into an extended quote.
+    """
+    if session not in {"regular", "premarket", "afterhours"}:
+        return None
+
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    from .market_calendar import early_close_time, us_market_holidays
+
+    market_tz = ZoneInfo("America/New_York")
+    now = now or datetime.now(market_tz)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=market_tz)
+    now = now.astimezone(market_tz)
+    if now.date() in us_market_holidays(now.year):
+        return None
+
+    regular_end_hour, regular_end_minute = early_close_time(now.date())
+    if session == "premarket":
+        start = now.replace(hour=4, minute=0, second=0, microsecond=0)
+        end = now.replace(hour=9, minute=30, second=0, microsecond=0)
+    elif session == "regular":
+        start = now.replace(hour=9, minute=30, second=0, microsecond=0)
+        end = now.replace(hour=regular_end_hour, minute=regular_end_minute, second=0, microsecond=0)
+    else:
+        start = now.replace(hour=regular_end_hour, minute=regular_end_minute, second=0, microsecond=0)
+        end = now.replace(hour=20, minute=0, second=0, microsecond=0)
+    if not start <= now < end:
+        return None
+
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=True) as client:
+            response = await client.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol.upper()}",
+                params={"range": "1d", "interval": "1m", "includePrePost": "true"},
+                headers={
+                    "User-Agent": "Mozilla/5.0 SAS-PRO/2.1",
+                    "Accept": "application/json",
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except Exception as exc:
+        logger.info("YAHOO_SESSION_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+        return None
+
+    chart = payload.get("chart") if isinstance(payload, dict) else None
+    result_rows = chart.get("result") if isinstance(chart, dict) else None
+    result = result_rows[0] if isinstance(result_rows, list) and result_rows else None
+    if not isinstance(result, dict) or (chart or {}).get("error"):
+        return None
+
+    timestamps = result.get("timestamp") or []
+    quote_rows = ((result.get("indicators") or {}).get("quote") or [])
+    quote_row = quote_rows[0] if quote_rows and isinstance(quote_rows[0], dict) else {}
+    closes = quote_row.get("close") or []
+    volumes = quote_row.get("volume") or []
+    observed = []
+    for index, raw_stamp in enumerate(timestamps):
+        if index >= len(closes) or index >= len(volumes):
+            continue
+        price = closes[index]
+        volume = volumes[index]
+        if price is None or volume is None:
+            continue
+        try:
+            price = float(price)
+            volume = max(0.0, float(volume))
+            stamp = datetime.fromtimestamp(float(raw_stamp), timezone.utc).astimezone(market_tz)
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        if price <= 0 or not (start <= stamp <= now):
+            continue
+        observed.append((stamp, price, volume))
+
+    if not observed:
+        return None
+    stamp, price, latest_volume = observed[-1]
+    max_age = 300 if session == "regular" else 900
+    age = (now.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
+    session_volume = sum(row[2] for row in observed)
+    if age < -60 or age > max_age or session_volume <= 0:
+        return None
+
+    meta = result.get("meta") or {}
+    try:
+        previous_close = float(meta.get("chartPreviousClose") or meta.get("previousClose") or 0)
+    except (TypeError, ValueError):
+        previous_close = 0.0
+    change_pct = ((price - previous_close) / previous_close * 100.0) if previous_close > 0 else None
+    return {
+        "symbol": symbol.upper(),
+        "price": price,
+        "change_pct": change_pct,
+        "source": "Yahoo Finance Session 1m",
+        "is_extended_hours": session != "regular",
+        "is_overnight_hours": False,
+        "datetime": stamp.isoformat(),
+        "session_volume": session_volume,
+        "last_bar_volume": latest_volume,
+    }
+
+
 async def quote(symbol: str, prefer_extended: bool = False, session: str | None = None):
     """Return a real quote using rotating keys and independent provider fallbacks."""
     if prefer_extended and (settings.twelve_data_api_key or settings.twelve_data_api_keys):
@@ -933,6 +1040,13 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
 
     # 4) Keyless Stooq fallback before the scraped CUSP page. Stooq can provide
     # a timestamped snapshot and a daily change derived from an actual prior close.
+    # Yahoo is a last-resort, timestamped 1-minute feed for supported live
+    # exchange sessions only. The helper explicitly refuses holidays/weekends
+    # and overnight ATS, preserving the user's no-Yahoo-on-holidays rule.
+    yahoo_quote = await _yahoo_session_quote(symbol, session)
+    if yahoo_quote and _quote_is_usable_for_session(yahoo_quote, session):
+        return yahoo_quote
+
     stooq = await _stooq_quote(symbol)
     if stooq and _quote_is_usable_for_session(stooq, session):
         return stooq
