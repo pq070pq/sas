@@ -130,6 +130,9 @@ async def _discover_finviz_speculative(client):
                 "finviz_speculative": True,
                 "finviz_filter": "avgvol>500K,float<20M,price<7,RVOL>2,change>=5%",
                 "finviz_snapshot": True,
+                "finviz_change_pct": change,
+                "finviz_price": price,
+                "finviz_volume": volume,
             })
         _finviz_speculative_cache.put("rows", rows)
         logger.info("RADAR_FINVIZ_SPECULATIVE rows=%d filters=avgvol>500K,float<20M,price<7,RVOL>2,change>=5%%", len(rows))
@@ -997,6 +1000,10 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
                     current["radar_type"] = "intraday_speculative"
                     current["finviz_filter"] = row.get("finviz_filter")
                     current["finviz_snapshot"] = True
+                    current["change_pct"] = row.get("change_pct")
+                    current["finviz_change_pct"] = row.get("change_pct")
+                    current["finviz_price"] = row.get("price")
+                    current["finviz_volume"] = row.get("volume")
             # Prefer the row carrying the strongest volume/liquidity evidence.
             elif current is None or (price * volume) > (_f(current.get("price")) * _f(current.get("volume"))):
                 merged[symbol] = dict(row)
