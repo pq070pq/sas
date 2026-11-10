@@ -530,3 +530,16 @@ nav.terminal-tabs>button .terminal-tab-label{
   nav.terminal-tabs>button .terminal-tab-icon svg{width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important;max-width:29px!important;max-height:29px!important}
   nav.terminal-tabs>button .terminal-tab-label{font-size:12px!important}
 }
+
+
+/* Keep the full analyst section name readable in the six-column mobile bar. */
+nav.terminal-tabs>button[data-tab="analysts"] .terminal-tab-label{
+  font-size:clamp(7px,2.1vw,10px)!important;
+  letter-spacing:-.25px!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+@media(max-width:380px){
+  nav.terminal-tabs>button[data-tab="analysts"] .terminal-tab-label{font-size:7px!important}
+}
