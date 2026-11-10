@@ -5496,9 +5496,38 @@ async def search_sec_disclosures(
 _ANALYST_RATINGS_CACHE = {"expires": 0.0, "payload": None}
 _ANALYST_RATINGS_LOCK = asyncio.Lock()
 
+class _MarketBeatRatingsParser(HTMLParser):
+    """Parse only public ratings table cells; no scripts, cookies, or access-control bypass."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows, self.row, self.cell = [], None, None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "tr":
+            self.row = []
+        elif tag == "td" and self.row is not None:
+            self.cell = {"clean": attrs.get("data-clean", ""), "sort": attrs.get("data-sort-value", ""), "text": "", "href": ""}
+            self.row.append(self.cell)
+        elif tag == "a" and self.cell is not None and attrs.get("href") and not self.cell["href"]:
+            self.cell["href"] = urljoin("https://www.marketbeat.com", attrs["href"])
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell["text"] += data
+
+    def handle_endtag(self, tag):
+        if tag == "td":
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            if len(self.row) >= 7:
+                self.rows.append(self.row)
+            self.row = None
+
+
 @app.get("/api/analyst-ratings")
 async def analyst_ratings(_: dict = Depends(require_pro)):
-    """Return recent licensed FMP analyst price-target news; never synthesize records."""
+    """Fetch public MarketBeat daily analyst actions; no paid API key required."""
     now_mono = time.monotonic()
     cached = _ANALYST_RATINGS_CACHE.get("payload")
     if cached is not None and now_mono < _ANALYST_RATINGS_CACHE.get("expires", 0):
@@ -5508,70 +5537,93 @@ async def analyst_ratings(_: dict = Depends(require_pro)):
         cached = _ANALYST_RATINGS_CACHE.get("payload")
         if cached is not None and now_mono < _ANALYST_RATINGS_CACHE.get("expires", 0):
             return copy.deepcopy(cached)
-        keys = [str(settings.fmp_api_key or "").strip()]
-        keys.extend(x.strip() for x in str(settings.fmp_api_keys or "").replace(";", ",").split(",") if x.strip())
-        keys = list(dict.fromkeys(x for x in keys if x))
-        if not keys:
-            return {"configured": False, "items": [], "updated_at": None, "message": "مصدر بيانات المحللين غير مفعّل على الخادم."}
-        payload = None
-        last_provider_status = None
-        for key in keys:
-            try:
-                async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
-                    response = await client.get("https://financialmodelingprep.com/stable/price-target-latest-news", params={"apikey": key})
-                last_provider_status = response.status_code
-                response.raise_for_status()
-                data = response.json()
-                if isinstance(data, list):
-                    payload = data
-                    break
-                if isinstance(data, dict) and (data.get("Error Message") or data.get("message")):
-                    logger.warning("ANALYST_RATINGS_PROVIDER_REJECTED provider=FMP status=%s", response.status_code)
-            except httpx.HTTPStatusError as exc:
-                last_provider_status = exc.response.status_code
-                logger.warning("ANALYST_RATINGS_PROVIDER_FAILED provider=FMP status=%s", last_provider_status)
-            except Exception as exc:
-                logger.warning("ANALYST_RATINGS_PROVIDER_FAILED provider=FMP error=%s", type(exc).__name__)
-        if payload is None:
-            if last_provider_status == 429:
-                message = "مصدر FMP رفض الطلب بسبب بلوغ حد الاستخدام أو عدم شمول الخطة لهذا النوع من البيانات. يلزم ترقية الخطة أو تفعيل صلاحية Price Target News."
-            elif last_provider_status in (401, 403):
-                message = "مفتاح FMP غير مخوّل للوصول إلى بيانات أهداف المحللين. تحقق من صلاحية الخطة والمفتاح."
-            else:
-                message = "تعذر جلب بيانات بيوت الخبرة حالياً؛ لم يتم عرض بيانات بديلة أو تقديرية."
-            result = {"configured": True, "items": [], "updated_at": utcnow().isoformat(), "message": message}
+        pages = [
+            ("https://www.marketbeat.com/ratings/", "all"),
+            ("https://www.marketbeat.com/ratings/upgrades/", "raise"),
+            ("https://www.marketbeat.com/ratings/downgrades/", "cut"),
+            ("https://www.marketbeat.com/ratings/initiations/", "initiation"),
+        ]
+        by_key = {}
+        try:
+            async with httpx.AsyncClient(
+                timeout=18, follow_redirects=True,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; SASPRO/1.0; +https://github.com/pq070pq/sas)", "Accept": "text/html,application/xhtml+xml"},
+            ) as client:
+                for page_url, page_kind in pages:
+                    response = await client.get(page_url)
+                    response.raise_for_status()
+                    parser = _MarketBeatRatingsParser()
+                    parser.feed(response.text)
+                    for cells in parser.rows:
+                        def value(index):
+                            cell = cells[index]
+                            raw = cell.get("clean") or cell.get("sort") or cell.get("text") or ""
+                            return re.sub(r"\\s+", " ", html.unescape(str(raw))).strip()
+
+                        first = cells[0]
+                        company_raw = value(0)
+                        split_company = company_raw.split("|", 1)
+                        symbol = split_company[0].strip().upper()
+                        company = split_company[1].strip() if len(split_company) > 1 else (first.get("text") or "").strip()
+                        source_url = first.get("href") or page_url
+                        if not re.fullmatch(r"[A-Z][A-Z0-9.\\-]{0,9}", symbol):
+                            continue
+                        # Keep US-listed equities; MarketBeat's combined table also includes foreign exchanges.
+                        if not re.search(r"/stocks/(?:nasdaq|nyse|nyseamerican|nysearca)/", source_url, re.I):
+                            continue
+                        action_cell = cells[1]
+                        action_text = (value(1) + " " + str(action_cell.get("sort") or "")).lower()
+                        firm_raw = value(2)
+                        firm = firm_raw.split("|")[-1].strip() or re.sub(r"\\s+", " ", cells[2].get("text", "")).strip()
+                        analyst_raw = value(3)
+                        analyst = analyst_raw.split("|")[-1].strip() or cells[3].get("text", "").strip()
+                        target_raw = value(5)
+                        target_parts = [x.strip() for x in re.split(r"➝|→", target_raw)]
+                        def money(raw):
+                            match = re.search(r"([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?)", raw or "")
+                            return float(match.group(1).replace(",", "")) if match else None
+                        previous = money(target_parts[0]) if len(target_parts) > 1 else None
+                        target = money(target_parts[-1]) if target_parts else None
+                        rating_raw = value(6)
+                        rating_parts = [x.strip() for x in re.split(r"➝|→", rating_raw)]
+                        old_rating = rating_parts[0] if len(rating_parts) > 1 else ""
+                        new_rating = rating_parts[-1] if rating_parts else ""
+                        if page_kind == "raise" or (previous is not None and target is not None and target > previous):
+                            action = "raise"
+                        elif page_kind == "cut" or (previous is not None and target is not None and target < previous):
+                            action = "cut"
+                        elif page_kind == "initiation":
+                            action = "initiation"
+                        elif old_rating and new_rating and old_rating.lower() == new_rating.lower():
+                            action = "maintain"
+                        elif any(word in action_text for word in ("upgrad", "rais", "increas")):
+                            action = "raise"
+                        elif any(word in action_text for word in ("downgrad", "cut", "lower", "decreas")):
+                            action = "cut"
+                        else:
+                            action = "other"
+                        if not firm or not (target is not None or new_rating):
+                            continue
+                        key = (symbol, firm.lower(), target, new_rating.lower())
+                        by_key[key] = {
+                            "symbol": symbol, "company": company or symbol, "firm": firm, "analyst": analyst,
+                            "target": target, "previous_target": previous, "action": action,
+                            "recommendation": new_rating or rating_raw,
+                            "date": utcnow().isoformat(), "url": source_url,
+                            "headline": f"{firm}: {old_rating} → {new_rating}" if old_rating else f"{firm} analyst update",
+                            "source": "MarketBeat", "date_basis": "وقت جلب الصفحة؛ MarketBeat لا يعرض تاريخاً مستقلاً لكل صف",
+                        }
+        except Exception as exc:
+            logger.warning("ANALYST_RATINGS_MARKETBEAT_FAILED error=%s", type(exc).__name__)
+            result = {"configured": True, "items": [], "updated_at": utcnow().isoformat(), "message": "تعذر الوصول إلى صفحة تغييرات المحللين العامة في MarketBeat حالياً."}
             _ANALYST_RATINGS_CACHE.update({"expires": now_mono + 120, "payload": result})
             return result
-        items = []
-        cutoff = datetime.now(timezone.utc) - timedelta(days=14)
-        for row in payload:
-            if not isinstance(row, dict):
-                continue
-            symbol = str(row.get("symbol") or "").strip().upper()
-            firm = str(row.get("analystCompany") or row.get("gradingCompany") or row.get("firmName") or row.get("analystFirm") or "").strip()
-            target = row.get("priceTarget") or row.get("adjPriceTarget") or row.get("targetPrice")
-            previous = row.get("previousPriceTarget") or row.get("oldPriceTarget") or row.get("previousTarget")
-            raw_date = row.get("publishedDate") or row.get("date") or row.get("publishedAt")
-            try:
-                stamp = datetime.fromisoformat(str(raw_date).replace("Z", "+00:00"))
-                if stamp.tzinfo is None: stamp = stamp.replace(tzinfo=timezone.utc)
-                if stamp < cutoff: continue
-            except Exception:
-                continue
-            try: target = float(target)
-            except (TypeError, ValueError): continue
-            try: previous = float(previous) if previous is not None else None
-            except (TypeError, ValueError): previous = None
-            if not symbol or not firm or target <= 0: continue
-            action_text = str(row.get("action") or row.get("analystAction") or "").lower()
-            if previous is not None and previous > 0:
-                action = "raise" if target > previous else "cut" if target < previous else "maintain"
-            elif any(word in action_text for word in ("raise", "up")): action = "raise"
-            elif any(word in action_text for word in ("cut", "down")): action = "cut"
-            elif any(word in action_text for word in ("maintain", "reiterat")): action = "maintain"
-            else: action = "other"
-            items.append({"symbol": symbol, "company": str(row.get("companyName") or row.get("name") or symbol), "firm": firm, "target": target, "previous_target": previous, "action": action, "recommendation": str(row.get("rating") or row.get("recommendation") or ""), "date": stamp.isoformat(), "url": str(row.get("newsURL") or row.get("url") or ""), "headline": str(row.get("newsTitle") or row.get("title") or "")})
-        items.sort(key=lambda x: x["date"], reverse=True)
-        result = {"configured": True, "items": items[:60], "updated_at": utcnow().isoformat(), "message": "" if items else "لا توجد تغييرات موثقة حديثة ضمن البيانات المتاحة حالياً."}
+
+        items = sorted(by_key.values(), key=lambda x: x["date"], reverse=True)
+        result = {
+            "configured": True, "items": items[:80], "updated_at": utcnow().isoformat(),
+            "message": "" if items else "لم تُرجع صفحة MarketBeat العامة تغييرات قابلة للتحقق للأسهم الأمريكية حالياً.",
+            "source": "MarketBeat", "source_url": "https://www.marketbeat.com/ratings/",
+        }
         _ANALYST_RATINGS_CACHE.update({"expires": now_mono + 900, "payload": result})
         return result
