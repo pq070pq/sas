@@ -5514,19 +5514,32 @@ async def analyst_ratings(_: dict = Depends(require_pro)):
         if not keys:
             return {"configured": False, "items": [], "updated_at": None, "message": "مصدر بيانات المحللين غير مفعّل على الخادم."}
         payload = None
+        last_provider_status = None
         for key in keys:
             try:
                 async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
                     response = await client.get("https://financialmodelingprep.com/stable/price-target-latest-news", params={"apikey": key})
+                last_provider_status = response.status_code
                 response.raise_for_status()
                 data = response.json()
                 if isinstance(data, list):
                     payload = data
                     break
+                if isinstance(data, dict) and (data.get("Error Message") or data.get("message")):
+                    logger.warning("ANALYST_RATINGS_PROVIDER_REJECTED provider=FMP status=%s", response.status_code)
+            except httpx.HTTPStatusError as exc:
+                last_provider_status = exc.response.status_code
+                logger.warning("ANALYST_RATINGS_PROVIDER_FAILED provider=FMP status=%s", last_provider_status)
             except Exception as exc:
                 logger.warning("ANALYST_RATINGS_PROVIDER_FAILED provider=FMP error=%s", type(exc).__name__)
         if payload is None:
-            result = {"configured": True, "items": [], "updated_at": utcnow().isoformat(), "message": "تعذر جلب بيانات بيوت الخبرة حالياً؛ لم يتم عرض بيانات بديلة أو تقديرية."}
+            if last_provider_status == 429:
+                message = "مصدر FMP رفض الطلب بسبب بلوغ حد الاستخدام أو عدم شمول الخطة لهذا النوع من البيانات. يلزم ترقية الخطة أو تفعيل صلاحية Price Target News."
+            elif last_provider_status in (401, 403):
+                message = "مفتاح FMP غير مخوّل للوصول إلى بيانات أهداف المحللين. تحقق من صلاحية الخطة والمفتاح."
+            else:
+                message = "تعذر جلب بيانات بيوت الخبرة حالياً؛ لم يتم عرض بيانات بديلة أو تقديرية."
+            result = {"configured": True, "items": [], "updated_at": utcnow().isoformat(), "message": message}
             _ANALYST_RATINGS_CACHE.update({"expires": now_mono + 120, "payload": result})
             return result
         items = []
