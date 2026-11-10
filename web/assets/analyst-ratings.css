@@ -1,0 +1,29 @@
+.analyst-ratings-panel{margin:18px 0;padding:18px;border:1px solid rgba(117,145,190,.2);border-radius:22px;background:linear-gradient(145deg,rgba(17,27,48,.96),rgba(6,11,22,.98));box-shadow:0 16px 42px rgba(0,0,0,.18);color:#eef3ff}
+.analyst-ratings-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.analyst-ratings-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.analyst-ratings-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;background:rgba(67,113,239,.16);font-size:23px}
+.analyst-ratings-kicker{display:block;color:#8ca8ff;font-size:9px;letter-spacing:1.3px;font-weight:800}
+.analyst-ratings-heading h2{font-size:19px;margin:3px 0 2px}
+.analyst-ratings-heading small{display:block;color:#9ba8bf;font-size:11px;line-height:1.6}
+.analyst-ratings-refresh{width:40px;height:40px;border:1px solid rgba(135,158,199,.24);border-radius:13px;background:#121e34;color:#dbe7ff;font-size:23px;cursor:pointer}
+.analyst-ratings-tabs{display:flex;gap:7px;overflow-x:auto;padding:16px 0 12px;scrollbar-width:none}
+.analyst-ratings-tabs button{flex:0 0 auto;border:1px solid rgba(133,153,191,.18);border-radius:999px;padding:8px 15px;background:#121a2a;color:#b3bdd0;font:inherit;font-size:12px;cursor:pointer}
+.analyst-ratings-tabs button.active{background:#315fe8;color:white;border-color:#4774ff;box-shadow:0 5px 16px rgba(49,95,232,.24)}
+.analyst-ratings-status{font-size:11px;color:#9eabc2;padding:3px 0 10px}
+.analyst-ratings-list{display:grid;gap:0}
+.analyst-rating-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 2px;border-top:1px solid rgba(143,159,189,.13)}
+.analyst-rating-main{min-width:0}
+.analyst-rating-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.analyst-rating-symbol{font-size:15px;font-weight:850;letter-spacing:.3px;color:#f5f7ff}
+.analyst-rating-action{font-size:12px;font-weight:800}
+.analyst-rating-action.raise{color:#43d7a1}.analyst-rating-action.cut{color:#ff8295}.analyst-rating-action.maintain{color:#bdc7dc}.analyst-rating-action.other{color:#aebbd0}
+.analyst-rating-firm{color:#a6b1c5;font-size:12px;margin-top:6px}
+.analyst-rating-target{color:#d8dfed;font-size:12px;margin-top:6px;line-height:1.7}
+.analyst-rating-date{font-size:10px;color:#8b97ad;white-space:nowrap}
+.analyst-rating-pill{align-self:center;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:800;background:rgba(56,201,150,.12);color:#52d8a7;white-space:nowrap}
+.analyst-rating-pill.cut{background:rgba(239,91,119,.12);color:#ff8799}.analyst-rating-pill.maintain{background:rgba(143,157,183,.12);color:#c1cadb}
+.analyst-rating-source{display:inline-block;color:#8eaaff;font-size:10px;margin-top:5px;text-decoration:none}
+.analyst-ratings-empty{padding:20px 12px;border:1px dashed rgba(138,157,190,.22);border-radius:14px;color:#aab6cb;text-align:center;font-size:12px;line-height:1.8}
+.analyst-ratings-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:12px;color:#8d9bb2;font-size:10px}
+.analyst-ratings-disclaimer{margin:10px 0 0;color:#8491a8;font-size:10px;line-height:1.7}
+@media(max-width:560px){.analyst-ratings-panel{padding:14px;border-radius:18px}.analyst-ratings-heading h2{font-size:17px}.analyst-rating-row{grid-template-columns:minmax(0,1fr);gap:7px}.analyst-rating-date{grid-row:2}.analyst-rating-pill{justify-self:start}.analyst-ratings-foot{display:grid}}
