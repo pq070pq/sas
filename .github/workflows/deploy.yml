@@ -364,6 +364,45 @@ jobs:
             fi
 
             echo "✅ OVH deployment smoke test passed."
+            echo "===== FMP analyst feed provider check (key redacted) ====="
+            docker compose exec -T saspro python - <<'PY'
+            import asyncio
+            import httpx
+            from app.config import settings
+
+            async def main():
+                keys = [str(settings.fmp_api_key or "").strip()]
+                keys += [x.strip() for x in str(settings.fmp_api_keys or "").replace(";", ",").split(",") if x.strip()]
+                keys = list(dict.fromkeys(x for x in keys if x))
+                print("FMP configured:", bool(keys))
+                if not keys:
+                    return
+                try:
+                    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+                        response = await client.get(
+                            "https://financialmodelingprep.com/stable/price-target-latest-news",
+                            params={"apikey": keys[0]},
+                        )
+                    print("FMP HTTP status:", response.status_code)
+                    try:
+                        payload = response.json()
+                    except Exception:
+                        print("FMP response is not JSON")
+                        return
+                    if isinstance(payload, list):
+                        print("FMP records returned:", len(payload))
+                        if payload and isinstance(payload[0], dict):
+                            print("FMP first-record fields:", ",".join(sorted(payload[0].keys())))
+                    elif isinstance(payload, dict):
+                        print("FMP response fields:", ",".join(sorted(payload.keys())))
+                        print("FMP provider message:", str(payload.get("Error Message") or payload.get("message") or payload.get("error") or "")[:240])
+                    else:
+                        print("FMP response type:", type(payload).__name__)
+                except Exception as exc:
+                    print("FMP request failed:", type(exc).__name__)
+
+            asyncio.run(main())
+            PY
 
             echo "===== SAS PRO SERVED PAGE VERIFICATION ====="
             page_html=$(curl -fsS --max-time 10 http://127.0.0.1:8000/)
