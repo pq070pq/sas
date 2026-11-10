@@ -459,7 +459,7 @@ async function loadRadarLearning(force=false){
  return radarLearningLoadPromise;
 }
 function switchTerminalTab(tab){
- if(!['dashboard','radar','search','account'].includes(tab))return;
+ if(!['dashboard','radar','search','analysts','account'].includes(tab))return;
  const previous=terminalState.tab||'dashboard';
  if(tab!==previous&&!window.sasTerminalBackInProgress){
   window.sasTerminalTabHistory.push(previous);
