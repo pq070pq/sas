@@ -103,9 +103,12 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           FINNHUB_API_KEY_2: ${{ secrets.FINNHUB_API_KEY_2 }}
           FINNHUB_API_KEY_3: ${{ secrets.FINNHUB_API_KEY_3 }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+          FMP_API_KEY_2: ${{ secrets.FMP_API_KEY_2 }}
+          FMP_API_KEY_3: ${{ secrets.FMP_API_KEY_3 }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         with:
-          envs: MARKETAUX_API_KEY,MARKETAUX_API_KEY_2,MARKETAUX_API_KEY_3,TWELVE_DATA_API_KEY_2,TWELVE_DATA_API_KEY_3,TWELVE_DATA_API_KEYS,FINNHUB_API_KEY,FINNHUB_API_KEY_2,FINNHUB_API_KEY_3,SEC_USER_AGENT
+          envs: MARKETAUX_API_KEY,MARKETAUX_API_KEY_2,MARKETAUX_API_KEY_3,TWELVE_DATA_API_KEY_2,TWELVE_DATA_API_KEY_3,TWELVE_DATA_API_KEYS,FINNHUB_API_KEY,FINNHUB_API_KEY_2,FINNHUB_API_KEY_3,FMP_API_KEY,FMP_API_KEY_2,FMP_API_KEY_3,SEC_USER_AGENT
           host: ${{ secrets.OVH_HOST }}
           username: ${{ secrets.OVH_USER || 'root' }}
           key_path: ${{ runner.temp }}/ovh_key
@@ -120,6 +123,8 @@ jobs:
             export FINNHUB_API_KEYS="$(printf '%s\n' "$FINNHUB_API_KEY" "$FINNHUB_API_KEY_2" "$FINNHUB_API_KEY_3" | awk 'NF' | paste -sd, -)"
             export MARKETAUX_API_KEY="$MARKETAUX_API_KEY"
             export MARKETAUX_API_KEYS="$(printf '%s\n' "$MARKETAUX_API_KEY" "$MARKETAUX_API_KEY_2" "$MARKETAUX_API_KEY_3" | awk 'NF' | paste -sd, -)"
+            export FMP_API_KEY="$FMP_API_KEY"
+            export FMP_API_KEYS="$(printf '%s\n' "$FMP_API_KEY" "$FMP_API_KEY_2" "$FMP_API_KEY_3" | awk 'NF' | paste -sd, -)"
             cd /opt/saspro
             # إزالة قفل Git عالق من نشر سابق؛ النشر نفسه محمي بـ concurrency ولا توجد عملية Git متزامنة مقصودة.
             if [ -f .git/index.lock ]; then
@@ -130,6 +135,25 @@ jobs:
             git update-ref -d refs/remotes/origin/main || true
             git fetch --prune origin +refs/heads/main:refs/remotes/origin/main
             git reset --hard refs/remotes/origin/main
+            # Persist FMP credentials for the independent analyst-ratings feed without logging secrets.
+            python3 - <<'PY'
+            import os
+            from pathlib import Path
+
+            env_path = Path("/opt/saspro/.env")
+            lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+            values = {
+                "FMP_API_KEY": os.environ.get("FMP_API_KEY", "").strip(),
+                "FMP_API_KEYS": os.environ.get("FMP_API_KEYS", "").strip(),
+            }
+            for name, value in values.items():
+                if value:
+                    lines = [line for line in lines if not line.startswith(name + "=")]
+                    lines.append(name + "=" + value)
+            env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            os.chmod(env_path, 0o600)
+            print("FMP analyst-data credentials synchronized (values hidden).")
+            PY
             # Persist SEC contact identity from GitHub Actions Secret without logging the value.
             if [ -n "${SEC_USER_AGENT:-}" ]; then
               python3 - <<'PY'
