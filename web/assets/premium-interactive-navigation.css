@@ -445,3 +445,88 @@ nav.terminal-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important}
 nav.terminal-tabs>button{flex:1 1 16.6667%!important;width:16.6667%!important;min-width:0!important}
 @media(max-width:600px){nav.terminal-tabs>button .terminal-tab-icon{width:clamp(30px,8.5vw,42px)!important;height:clamp(30px,8.5vw,42px)!important;min-width:30px!important;min-height:30px!important}nav.terminal-tabs>button .terminal-tab-label{font-size:clamp(8px,2.35vw,10px)!important;letter-spacing:-.25px!important}}
 @media(max-width:360px){nav.terminal-tabs>button .terminal-tab-icon{width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important}nav.terminal-tabs>button .terminal-tab-label{font-size:8px!important}}
+
+
+/* SAS PRO navigation repair — prevent icon clipping and label truncation on narrow Telegram WebViews. */
+nav.terminal-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  align-items:center!important;
+  justify-items:stretch!important;
+  gap:0!important;
+  width:calc(100% - 16px)!important;
+  max-width:1040px!important;
+  box-sizing:border-box!important;
+  overflow:visible!important;
+}
+nav.terminal-tabs>button,
+nav.terminal-tabs>button:hover,
+nav.terminal-tabs>button:focus-visible,
+nav.terminal-tabs>button.active{
+  display:flex!important;
+  flex:initial!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:5px!important;
+  margin:0!important;
+  padding:5px 1px 7px!important;
+  overflow:visible!important;
+  transform:none!important;
+}
+nav.terminal-tabs>button .terminal-tab-icon{
+  display:grid!important;
+  place-items:center!important;
+  flex:0 0 auto!important;
+  width:clamp(30px,10vw,44px)!important;
+  height:clamp(30px,10vw,44px)!important;
+  min-width:30px!important;
+  min-height:30px!important;
+  max-width:44px!important;
+  max-height:44px!important;
+  box-sizing:border-box!important;
+  overflow:visible!important;
+  line-height:0!important;
+}
+nav.terminal-tabs>button .terminal-tab-icon svg{
+  display:block!important;
+  width:27px!important;
+  height:27px!important;
+  min-width:27px!important;
+  min-height:27px!important;
+  max-width:27px!important;
+  max-height:27px!important;
+  flex:none!important;
+  overflow:visible!important;
+}
+nav.terminal-tabs>button .terminal-tab-label{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  font-size:clamp(8px,2.45vw,11px)!important;
+  line-height:1.25!important;
+  font-weight:800!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  letter-spacing:0!important;
+}
+@media(max-width:380px){
+  nav.terminal-tabs{width:calc(100% - 10px)!important;padding-inline:3px!important}
+  nav.terminal-tabs>button .terminal-tab-icon{width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important}
+  nav.terminal-tabs>button .terminal-tab-icon svg{width:23px!important;height:23px!important;min-width:23px!important;min-height:23px!important;max-width:23px!important;max-height:23px!important}
+  nav.terminal-tabs>button .terminal-tab-label{font-size:8px!important;letter-spacing:-.2px!important}
+}
+@media(min-width:700px){
+  nav.terminal-tabs>button .terminal-tab-icon{width:48px!important;height:48px!important}
+  nav.terminal-tabs>button .terminal-tab-icon svg{width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important;max-width:29px!important;max-height:29px!important}
+  nav.terminal-tabs>button .terminal-tab-label{font-size:12px!important}
+}
