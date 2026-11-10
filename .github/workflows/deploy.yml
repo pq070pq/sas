@@ -214,21 +214,21 @@ jobs:
             fi
             # Ensure the historical OHLCV provider is running before recreating SAS PRO.
             # Do not restart SAS PRO if PanWatch cannot become ready.
-            panwatch_id=$(docker compose ps -q panwatch)
-            if [ -z "$panwatch_id" ]; then
-              echo "❌ Docker Compose did not return a container ID for panwatch."
-              docker compose ps -a panwatch || true
-              docker compose logs --tail=120 panwatch || true
-              exit 1
-            fi
             panwatch_ready=0
             for i in $(seq 1 45); do
+              # Compose may replace the service container during startup; always resolve the current ID.
+              panwatch_id=$(docker compose ps -q panwatch | head -n 1)
+              if [ -z "$panwatch_id" ]; then
+                echo "PanWatch container ID not available yet; waiting for Compose."
+                sleep 2
+                continue
+              fi
               state_json=$(docker inspect -f '{{json .State}}' "$panwatch_id" 2>/dev/null || true)
               status=$(docker inspect -f '{{.State.Status}}' "$panwatch_id" 2>/dev/null || true)
               health_status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$panwatch_id" 2>/dev/null || true)
               echo "PanWatch readiness attempt=$i/45 container=$panwatch_id state=$status health=$health_status"
 
-              if [ "$status" = "running" ]; then
+            if [ "$status" = "running" ]; then
                 # Record the actual HTTP outcome without dumping response bodies or secrets.
                 set +e
                 probe=$(docker compose exec -T panwatch python -c 'import urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8000/openapi.json",timeout=3); print("http_status="+str(r.status))' 2>&1)
