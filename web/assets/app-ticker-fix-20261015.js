@@ -740,8 +740,18 @@ function renderDashboard(d){
 function renderRadarMovementSignals(){
  const el=document.getElementById('liveMovers');
  if(!el)return;
- const stocks=(Array.isArray(terminalState.radar)?terminalState.radar:[])
+ // Include real preliminary scan candidates as watch-only rows; do not wait for a confirmed signal.
+ const bySymbol=new Map();
+ [...(Array.isArray(terminalState.radar)?terminalState.radar:[]),
+  ...(Array.isArray(terminalState.preliminaryRadar)?terminalState.preliminaryRadar:[])]
   .filter(x=>x&&String(x.symbol||x.ticker||'').trim())
+  .forEach(x=>{
+   const symbol=String(x.symbol||x.ticker).trim().toUpperCase();
+   const previous=bySymbol.get(symbol);
+   const confirmed=(x.opportunity_status||x.classification?.opportunity_status)==='confirmed'||x.radar_tier==='confirmed';
+   if(!previous||confirmed)bySymbol.set(symbol,{...x,_preliminary:!confirmed&&Boolean(x._radar_preliminary_candidate)});
+  });
+ const stocks=[...bySymbol.values()]
   .map(x=>({...x,_move:Number(x.live_change_pct??x.change_pct??x.change_percent??x.day_change_pct??x.change)}))
   .filter(x=>{
    const exchange=String(x.exchange||'').toUpperCase();
@@ -754,6 +764,7 @@ function renderRadarMovementSignals(){
  const price=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?'$'+n.toFixed(2):'—';};
  const conditionTags=x=>{
   const c=x.radar_checks||{},cl=x.classification||{},tags=[];
+  if(x._preliminary)tags.push('مرشح أولي • غير مؤكد');
   if(c.momentum_label)tags.push('الزخم: '+c.momentum_label);
   else if(c.momentum)tags.push('زخم مرصود');
   if(c.sas_core)tags.push('اجتاز SAS Core');
@@ -786,7 +797,7 @@ function renderRadarMovementSignals(){
   const score=Number(x.opening_opportunity_score);
   const tags=conditionTags(x);
   return '<button type="button" class="sas-radar-mover-card" data-symbol="'+safe+'" aria-label="فتح تحليل '+safe+'">'+
-   '<span class="sas-radar-mover-rank">'+String(index+1).padStart(2,'0')+'</span>'+
+   '<span class="sas-radar-mover-rank">'+String(index+1).padStart(2,'0')+'</span>'+ (x._preliminary?'<span class="sas-radar-mover-watch">مراقبة</span>':'')+
    '<span class="sas-radar-mover-main"><span class="sas-radar-mover-heading"><b>'+safe+'</b><em class="'+(positive?'is-up':'is-down')+'">'+pct(change)+'</em></span>'+
    '<span class="sas-radar-mover-meta"><span>السعر <b>'+px+'</b></span>'+
    (Number.isFinite(volume)&&volume>0?'<span>الحجم <b>'+volume.toLocaleString('en-US',{maximumFractionDigits:0})+'</b></span>':'')+
