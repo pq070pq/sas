@@ -900,12 +900,20 @@ async def _yahoo_session_quote(symbol: str, session: str | None, now=None) -> di
         observed.append((stamp, price, volume))
 
     if not observed:
+        logger.info(
+            "YAHOO_SESSION_QUOTE_EMPTY symbol=%s session=%s timestamps=%d bars=%d",
+            symbol, session, len(timestamps), len(closes),
+        )
         return None
     stamp, price, latest_volume = observed[-1]
     max_age = 300 if session == "regular" else 900
     age = (now.astimezone(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds()
     session_volume = sum(row[2] for row in observed)
     if age < -60 or age > max_age or session_volume <= 0:
+        logger.info(
+            "YAHOO_SESSION_QUOTE_REJECTED symbol=%s session=%s age_seconds=%.1f session_volume=%.0f bars=%d",
+            symbol, session, age, session_volume, len(observed),
+        )
         return None
 
     meta = result.get("meta") or {}
@@ -914,6 +922,10 @@ async def _yahoo_session_quote(symbol: str, session: str | None, now=None) -> di
     except (TypeError, ValueError):
         previous_close = 0.0
     change_pct = ((price - previous_close) / previous_close * 100.0) if previous_close > 0 else None
+    logger.info(
+        "YAHOO_SESSION_QUOTE_OK symbol=%s session=%s price=%.6f age_seconds=%.1f session_volume=%.0f",
+        symbol, session, price, age, session_volume,
+    )
     return {
         "symbol": symbol.upper(),
         "price": price,
@@ -1076,7 +1088,7 @@ async def quote(symbol: str, prefer_extended: bool = False, session: str | None 
         logger.info("CUSP_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
 
     logger.warning(
-        "QUOTE_UNAVAILABLE symbol=%s attempted_sources=FMP,Finnhub,TwelveData,Stooq,CUSP",
+        "QUOTE_UNAVAILABLE symbol=%s attempted_sources=PanWatch,FMP,Finnhub,TwelveData,Yahoo,Stooq,CUSP",
         symbol,
     )
     return {
