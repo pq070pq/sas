@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9">
 <script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9" defer></script>
 <script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11" defer></script>
-</head>
+\n<link rel="stylesheet" href="/assets/analyst-ratings.css?v=20261110-1">\n</head>
 <body>
 <div id="sasWelcomeOverlay" class="sas-welcome-overlay" hidden aria-live="polite" role="status">
   <div class="sas-fireworks" aria-hidden="true"></div>
@@ -163,7 +163,23 @@
         </section>
         </section>
         <div class="metric-grid" id="dashboardMetrics"></div>
-        <section class="spec-radar-card" aria-labelledby="specRadarTitle">
+        <section id="analystRatingsPanel" class="analyst-ratings-panel" aria-labelledby="analystRatingsTitle">
+  <div class="analyst-ratings-head">
+    <div class="analyst-ratings-heading"><span class="analyst-ratings-icon" aria-hidden="true">🏛️</span><div><span class="analyst-ratings-kicker">WALL STREET • ANALYST TRACKER</span><h2 id="analystRatingsTitle">تحركات بيوت الخبرة</h2><small>آخر تغييرات توصيات المحللين وأهداف الأسعار المنشورة</small></div></div>
+    <button type="button" id="analystRatingsRefresh" class="analyst-ratings-refresh" aria-label="تحديث التوصيات">↻</button>
+  </div>
+  <div class="analyst-ratings-tabs" role="group" aria-label="تصفية التوصيات">
+    <button type="button" class="active" data-analyst-filter="all">الكل</button>
+    <button type="button" data-analyst-filter="raise">رفع الهدف</button>
+    <button type="button" data-analyst-filter="cut">خفض الهدف</button>
+    <button type="button" data-analyst-filter="maintain">تثبيت</button>
+  </div>
+  <div id="analystRatingsStatus" class="analyst-ratings-status" role="status" aria-live="polite">جارٍ التحقق من توفر بيانات بيوت الخبرة…</div>
+  <div id="analystRatingsList" class="analyst-ratings-list"><div class="analyst-ratings-empty">يتم تحميل أحدث التغييرات…</div></div>
+  <div class="analyst-ratings-foot"><span id="analystRatingsUpdated">المصدر: FMP Analyst Data</span><span>التغطية تعتمد على ترخيص مزود البيانات</span></div>
+  <p class="analyst-ratings-disclaimer">هذه بيانات منشورة عن آراء المحللين وليست توصية شراء أو بيع من SAS PRO. قد تختلف التغطية والتوقيت بحسب مزود البيانات.</p>
+</section>
+\n<section class="spec-radar-card" aria-labelledby="specRadarTitle">
   <div class="spec-radar-head">
     <div class="spec-radar-brand">
       <span class="spec-radar-emblem" aria-hidden="true"><svg class="spec-radar-candles-icon" viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 31V19M8 23H13V34H8Z" stroke="#42E8D2" stroke-width="2" stroke-linejoin="round"/><path d="M19 25V11M19 15H24V28H19Z" stroke="#42E8D2" stroke-width="2" stroke-linejoin="round"/><path d="M30 19V6M30 10H35V21H30Z" stroke="#42E8D2" stroke-width="2" stroke-linejoin="round"/><path d="M5 39L17 30L26 25L40 8" stroke="#78F7E6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 8L40 8L40 16" stroke="#78F7E6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="37" cy="36" r="6" stroke="#42E8D2" stroke-width="1.8"/><path d="M37 27V30M37 42V45M28 36H31M43 36H46" stroke="#42E8D2" stroke-width="1.8" stroke-linecap="round"/></svg></span>
@@ -696,5 +712,5 @@
 <script>
 
 
-</body>
+\n<script src="/assets/analyst-ratings.js?v=20261110-1" defer></script>\n</body>
 </html>
