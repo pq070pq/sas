@@ -367,7 +367,7 @@
 @media(max-width:700px){
  .terminal-navigation-row{display:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
  nav.terminal-tabs{display:flex!important;align-items:center!important;justify-content:space-around!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:0 4px 2px!important;gap:0!important;box-sizing:border-box!important}
- nav.terminal-tabs>button{display:flex!important;flex:1 1 0!important;min-width:0!important;width:20%!important;height:auto!important;min-height:0!important;margin:0!important;padding:2px 1px 3px!important;gap:4px!important;justify-content:center!important;overflow:visible!important}
+ nav.terminal-tabs>button{display:flex!important;flex:1 1 0!important;min-width:0!important;width:16.6667%!important;height:auto!important;min-height:0!important;margin:0!important;padding:2px 1px 3px!important;gap:4px!important;justify-content:center!important;overflow:visible!important}
  nav.terminal-tabs>button .terminal-tab-icon{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important}
  nav.terminal-tabs>button .terminal-tab-label{margin:0!important;padding:0!important;line-height:1.15!important}
  #sasMarketPulse.sas-market-pulse{margin:0 0 12px!important;padding:0!important;gap:8px!important}
@@ -439,3 +439,9 @@ nav.terminal-tabs>button .terminal-tab-label{margin:0!important;padding:0!import
 @media(prefers-reduced-motion:reduce){
   nav.terminal-tabs>button,nav.terminal-tabs>button .terminal-tab-icon{transition:none!important;animation:none!important}
 }
+
+/* Six-item terminal navigation: keep all primary tools on one balanced row. */
+nav.terminal-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+nav.terminal-tabs>button{flex:1 1 16.6667%!important;width:16.6667%!important;min-width:0!important}
+@media(max-width:600px){nav.terminal-tabs>button .terminal-tab-icon{width:clamp(30px,8.5vw,42px)!important;height:clamp(30px,8.5vw,42px)!important;min-width:30px!important;min-height:30px!important}nav.terminal-tabs>button .terminal-tab-label{font-size:clamp(8px,2.35vw,10px)!important;letter-spacing:-.25px!important}}
+@media(max-width:360px){nav.terminal-tabs>button .terminal-tab-icon{width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important}nav.terminal-tabs>button .terminal-tab-label{font-size:8px!important}}
