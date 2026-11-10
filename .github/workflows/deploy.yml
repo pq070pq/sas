@@ -1,5 +1,8 @@
 name: Deploy SAS PRO to OVH
 
+permissions:
+  contents: read
+
 on:
   push:
     branches:
@@ -107,8 +110,9 @@ jobs:
           FMP_API_KEY_2: ${{ secrets.FMP_API_KEY_2 }}
           FMP_API_KEY_3: ${{ secrets.FMP_API_KEY_3 }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          DEPLOY_GITHUB_TOKEN: ${{ github.token }}
         with:
-          envs: MARKETAUX_API_KEY,MARKETAUX_API_KEY_2,MARKETAUX_API_KEY_3,TWELVE_DATA_API_KEY_2,TWELVE_DATA_API_KEY_3,TWELVE_DATA_API_KEYS,FINNHUB_API_KEY,FINNHUB_API_KEY_2,FINNHUB_API_KEY_3,FMP_API_KEY,FMP_API_KEY_2,FMP_API_KEY_3,SEC_USER_AGENT
+          envs: DEPLOY_GITHUB_TOKEN,MARKETAUX_API_KEY,MARKETAUX_API_KEY_2,MARKETAUX_API_KEY_3,TWELVE_DATA_API_KEY_2,TWELVE_DATA_API_KEY_3,TWELVE_DATA_API_KEYS,FINNHUB_API_KEY,FINNHUB_API_KEY_2,FINNHUB_API_KEY_3,FMP_API_KEY,FMP_API_KEY_2,FMP_API_KEY_3,SEC_USER_AGENT
           host: ${{ secrets.OVH_HOST }}
           username: ${{ secrets.OVH_USER || 'root' }}
           key_path: ${{ runner.temp }}/ovh_key
@@ -133,7 +137,19 @@ jobs:
             # Recover a stale/corrupt remote-tracking ref left by an interrupted Git fetch.
             # The deployment workflow is serialized above, so it is safe to refresh this ref here.
             git update-ref -d refs/remotes/origin/main || true
+            # Authenticate the server-side fetch with this workflow's short-lived, read-only GITHUB_TOKEN.
+            # Keep the credential in process environment (not command arguments or persistent Git config).
+            if [ -z "${DEPLOY_GITHUB_TOKEN:-}" ]; then
+              echo "❌ DEPLOY_GITHUB_TOKEN was not forwarded to the deployment host."
+              exit 1
+            fi
+            auth_header=$(printf 'x-access-token:%s' "$DEPLOY_GITHUB_TOKEN" | base64 | tr -d '\\n')
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+            export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth_header"
             git fetch --prune origin +refs/heads/main:refs/remotes/origin/main
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+            unset auth_header DEPLOY_GITHUB_TOKEN
             git reset --hard refs/remotes/origin/main
             # Persist FMP credentials for the independent analyst-ratings feed without logging secrets.
             python3 - <<'PY'
