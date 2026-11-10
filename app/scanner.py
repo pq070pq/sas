@@ -987,8 +987,18 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             if not (price_min <= price <= price_max) or volume <= 0:
                 continue
             current = merged.get(symbol)
+            # Preserve the Finviz lane tag even when another provider supplies
+            # the stronger quote row for the same ticker.
+            if source_name == "finviz_speculative":
+                if current is None:
+                    merged[symbol] = dict(row)
+                else:
+                    current["finviz_speculative"] = True
+                    current["radar_type"] = "intraday_speculative"
+                    current["finviz_filter"] = row.get("finviz_filter")
+                    current["finviz_snapshot"] = True
             # Prefer the row carrying the strongest volume/liquidity evidence.
-            if current is None or (price * volume) > (_f(current.get("price")) * _f(current.get("volume"))):
+            elif current is None or (price * volume) > (_f(current.get("price")) * _f(current.get("volume"))):
                 merged[symbol] = dict(row)
 
     universe = list(merged.values())
