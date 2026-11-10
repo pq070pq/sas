@@ -5558,7 +5558,7 @@ async def analyst_ratings(_: dict = Depends(require_pro)):
                         def value(index):
                             cell = cells[index]
                             raw = cell.get("clean") or cell.get("sort") or cell.get("text") or ""
-                            return re.sub(r"\\s+", " ", html.unescape(str(raw))).strip()
+                            return re.sub(r"\s+", " ", html.unescape(str(raw))).strip()
 
                         first = cells[0]
                         company_raw = value(0)
@@ -5566,7 +5566,7 @@ async def analyst_ratings(_: dict = Depends(require_pro)):
                         symbol = split_company[0].strip().upper()
                         company = split_company[1].strip() if len(split_company) > 1 else (first.get("text") or "").strip()
                         source_url = first.get("href") or page_url
-                        if not re.fullmatch(r"[A-Z][A-Z0-9.\\-]{0,9}", symbol):
+                        if not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", symbol):
                             continue
                         # Keep US-listed equities; MarketBeat's combined table also includes foreign exchanges.
                         if not re.search(r"/stocks/(?:nasdaq|nyse|nyseamerican|nysearca)/", source_url, re.I):
@@ -5574,13 +5574,13 @@ async def analyst_ratings(_: dict = Depends(require_pro)):
                         action_cell = cells[1]
                         action_text = (value(1) + " " + str(action_cell.get("sort") or "")).lower()
                         firm_raw = value(2)
-                        firm = firm_raw.split("|")[-1].strip() or re.sub(r"\\s+", " ", cells[2].get("text", "")).strip()
+                        firm = firm_raw.split("|")[-1].strip() or re.sub(r"\s+", " ", cells[2].get("text", "")).strip()
                         analyst_raw = value(3)
                         analyst = analyst_raw.split("|")[-1].strip() or cells[3].get("text", "").strip()
                         target_raw = value(5)
                         target_parts = [x.strip() for x in re.split(r"➝|→", target_raw)]
                         def money(raw):
-                            match = re.search(r"([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?)", raw or "")
+                            match = re.search(r"([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)", raw or "")
                             return float(match.group(1).replace(",", "")) if match else None
                         previous = money(target_parts[0]) if len(target_parts) > 1 else None
                         target = money(target_parts[-1]) if target_parts else None
