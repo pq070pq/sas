@@ -203,7 +203,7 @@ class RadarLiveQuoteTests(unittest.IsolatedAsyncioTestCase):
             "app.market._fmp_quote", new=AsyncMock(return_value=fallback)
         ), patch("app.market._finnhub_quote", new=AsyncMock(return_value=None)), patch(
             "app.market._stooq_quote", new=AsyncMock(return_value=None)
-        ):
+        ), patch("app.market._yahoo_session_quote", new=AsyncMock(return_value=None)):
             with patch("app.cuspwealth_provider.get_cusp_asset", new=AsyncMock(return_value=None)):
                 result = await quote("BESS", session="regular")
 
