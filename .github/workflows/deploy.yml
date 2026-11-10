@@ -152,6 +152,7 @@ jobs:
                     lines.append(name + "=" + value)
             env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             os.chmod(env_path, 0o600)
+            print("FMP analyst-data credentials available:", bool(values["FMP_API_KEY"] or values["FMP_API_KEYS"]) or any(line.startswith(("FMP_API_KEY=", "FMP_API_KEYS=")) for line in lines))
             print("FMP analyst-data credentials synchronized (values hidden).")
             PY
             # Persist SEC contact identity from GitHub Actions Secret without logging the value.
