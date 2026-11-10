@@ -12,3 +12,5 @@ root.querySelectorAll('[data-analyst-filter]').forEach(b=>b.addEventListener('cl
 refresh?.addEventListener('click',load);load();
 })();
 // FMP credentials are supplied by the production deployment workflow; never embed provider keys in this client file.
+
+// Deployment trigger: includes the FMP provider diagnostic added to the production deploy workflow.
