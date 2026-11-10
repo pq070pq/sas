@@ -11,3 +11,4 @@ async function load(){if(busy)return;busy=true;refresh.disabled=true;status.text
 root.querySelectorAll('[data-analyst-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.analystFilter;root.querySelectorAll('[data-analyst-filter]').forEach(x=>x.classList.toggle('active',x===b));render();}));
 refresh?.addEventListener('click',load);load();
 })();
+// FMP credentials are supplied by the production deployment workflow; never embed provider keys in this client file.
