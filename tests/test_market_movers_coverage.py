@@ -1,0 +1,40 @@
+import asyncio
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from app import scanner
+
+
+class MarketMoversCoverageTests(unittest.TestCase):
+    def test_includes_all_us_venues_and_us_scoped_feeds(self):
+        async def run():
+            with (
+                patch("app.scanner._discover_us_exchanges", new=AsyncMock(return_value=[
+                    {"symbol": "NAS1", "name": "Nasdaq One", "price": 1.2, "change_pct": 8, "volume": 900_000, "exchange": "NASDAQ"},
+                    {"symbol": "NYS1", "name": "NYSE One", "price": 2.2, "change_pct": 5, "volume": 800_000, "exchange": "NYSE"},
+                    {"symbol": "AMX1", "name": "AMEX One", "price": 3.2, "change_pct": -4, "volume": 700_000, "exchange": "AMEX"},
+                ])),
+                patch("app.scanner._discover_openterminal", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_twelvedata", new=AsyncMock(return_value=[
+                    {"symbol": "US1", "name": "US Scoped One", "price": 4.2, "change_pct": 3, "volume": 600_000, "exchange": "US"},
+                ])),
+                patch("app.scanner._discover_panwatch", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_licensed_market_data", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_finviz_speculative", new=AsyncMock(return_value=[
+                    {"symbol": "FIN1", "company": "Finviz One", "price": 5.2, "change_pct": 12, "volume": 500_000, "exchange": "US"},
+                    {"symbol": "BAD1", "name": "Bad ETF", "price": 1.5, "change_pct": 10, "volume": 900_000, "exchange": "US", "name": "Example ETF"},
+                ])),
+            ):
+                return await scanner.discover_market_movers()
+
+        result = asyncio.run(run())
+        symbols = {row["symbol"] for row in result["assets"]}
+        self.assertTrue(result["available"])
+        self.assertEqual(symbols, {"NAS1", "NYS1", "AMX1", "US1", "FIN1"})
+        self.assertEqual(result["market_session"], "US")
+        self.assertEqual(result["price_min"], 0.30)
+        self.assertEqual(result["price_max"], 15.00)
+
+
+if __name__ == "__main__":
+    unittest.main()
