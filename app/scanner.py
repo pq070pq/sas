@@ -2653,8 +2653,8 @@ async def _get_intraday_liquidity(symbols):
 
 
 async def discover_market_movers():
-    """Return real NASDAQ-listed equity movers for the Mini App, independent of strategy signals."""
-    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed")
+    """Return verified US-equity movers independently of the SAS confirmation gate."""
+    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "finviz")
     async with httpx.AsyncClient(timeout=min(float(settings.panwatch_timeout_seconds), 10.0)) as client:
         results = await asyncio.gather(
             _discover_us_exchanges(client),
@@ -2662,6 +2662,7 @@ async def discover_market_movers():
             _discover_twelvedata(client),
             _discover_panwatch(client),
             _discover_licensed_market_data(client),
+            _discover_finviz_speculative(client),
             return_exceptions=True,
         )
     merged = {}
@@ -2670,10 +2671,15 @@ async def discover_market_movers():
             logger.warning("MARKET_MOVERS_SOURCE_FAILED source=%s error=%s", source_name, type(rows).__name__)
             continue
         for row in rows or []:
-            if not isinstance(row, dict) or _normalize_exchange(row.get("exchange") or row.get("mic_code")) != "NASDAQ":
+            if not isinstance(row, dict):
+                continue
+            exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
+            # Some adapters are explicitly US-scoped but omit the listing venue.
+            # Keep those as US rather than discarding valid American equity movers.
+            if exchange not in ALLOWED_EXCHANGES and exchange != "US":
                 continue
             symbol = "".join(str(row.get("symbol") or "").upper().split())
-            name = str(row.get("name") or "").strip()
+            name = str(row.get("name") or row.get("company") or "").strip()
             price = _f(row.get("price"), 0)
             change = _f(row.get("change_pct"), float("nan"))
             volume = _f(row.get("volume"), 0)
@@ -2684,8 +2690,8 @@ async def discover_market_movers():
             if volume <= 0:
                 continue
             previous = merged.get(symbol)
-            item = {"symbol": symbol, "name": name, "price": price, "change_pct": round(change, 4),
-                    "volume": volume, "exchange": "NASDAQ", "source": row.get("source") or source_name}
+            item = {"symbol": symbol, "name": name or symbol, "price": price, "change_pct": round(change, 4),
+                    "volume": volume, "exchange": exchange, "source": row.get("source") or source_name}
             # Prefer the record with the strongest reported volume when providers overlap.
             if previous is None or item["volume"] > previous["volume"]:
                 merged[symbol] = item
@@ -2693,9 +2699,10 @@ async def discover_market_movers():
     gainers = sorted((x for x in rows if x["change_pct"] > 0), key=lambda x: x["change_pct"], reverse=True)[:8]
     losers = sorted((x for x in rows if x["change_pct"] < 0), key=lambda x: x["change_pct"])[:8]
     return {"available": bool(rows), "assets": gainers + losers, "gainers": gainers, "losers": losers,
-            "price_min": 0.30, "price_max": 15.00, "market_session": "NASDAQ",
+            "price_min": 0.30, "price_max": 15.00, "market_session": "US",
+            "market_scope": "NASDAQ+NYSE+AMEX+US-scoped feeds",
             "source": "market_data_providers",
-            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة لأسهم ناسداك ضمن نطاق 0.30–15 دولارًا. تحقق من اتصال مزودي بيانات السوق."}
+            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة للأسهم الأمريكية ضمن نطاق 0.30–15 دولارًا. تحقق من اتصال مزودي بيانات السوق."}
 
 
 async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callback=None):
