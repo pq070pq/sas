@@ -2994,7 +2994,7 @@ def _rank_perpequities_movers(assets):
 
 @app.get("/api/market/movers")
 async def perpequities_market_movers(_: dict = Depends(require_pro)):
-    """Independent NASDAQ cash-equity gainers/losers for the current radar session."""
+    """Independent US cash-equity gainers/losers for the current radar session."""
     status = market_status()
     if not stock_radar_enabled():
         return {
@@ -3008,7 +3008,7 @@ async def perpequities_market_movers(_: dict = Depends(require_pro)):
         payload = await asyncio.wait_for(discover_market_movers(), timeout=25)
         return {
             **payload,
-            "source": payload.get("source") or "NASDAQ live market data",
+            "source": payload.get("source") or "US live market data",
             "price_min": 0.30, "price_max": 15.00,
             "market_session": status.get("session"),
             "updated_at": datetime.now(timezone.utc).isoformat(),
