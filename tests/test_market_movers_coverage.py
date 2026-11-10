@@ -22,7 +22,7 @@ class MarketMoversCoverageTests(unittest.TestCase):
                 patch("app.scanner._discover_licensed_market_data", new=AsyncMock(return_value=[])),
                 patch("app.scanner._discover_finviz_speculative", new=AsyncMock(return_value=[
                     {"symbol": "FIN1", "company": "Finviz One", "price": 5.2, "change_pct": 12, "volume": 500_000, "exchange": "US"},
-                    {"symbol": "BAD1", "name": "Bad ETF", "price": 1.5, "change_pct": 10, "volume": 900_000, "exchange": "US", "name": "Example ETF"},
+                    {"symbol": "BAD1", "name": "Example ETF", "price": 1.5, "change_pct": 10, "volume": 900_000, "exchange": "US"},
                 ])),
             ):
                 return await scanner.discover_market_movers()
