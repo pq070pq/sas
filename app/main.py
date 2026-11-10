@@ -5490,3 +5490,75 @@ async def search_sec_disclosures(
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         logger.warning("SEC disclosure search failed: %s", type(exc).__name__)
         raise HTTPException(502, "تعذر جلب بيانات SEC حاليًا. تحقق من الاتصال وإعداد SEC_USER_AGENT.") from exc
+
+
+# Independent analyst-ratings feed. Kept separate from radar decisions and publishing.
+_ANALYST_RATINGS_CACHE = {"expires": 0.0, "payload": None}
+_ANALYST_RATINGS_LOCK = asyncio.Lock()
+
+@app.get("/api/analyst-ratings")
+async def analyst_ratings(_: dict = Depends(require_pro)):
+    """Return recent licensed FMP analyst price-target news; never synthesize records."""
+    now_mono = time.monotonic()
+    cached = _ANALYST_RATINGS_CACHE.get("payload")
+    if cached is not None and now_mono < _ANALYST_RATINGS_CACHE.get("expires", 0):
+        return copy.deepcopy(cached)
+    async with _ANALYST_RATINGS_LOCK:
+        now_mono = time.monotonic()
+        cached = _ANALYST_RATINGS_CACHE.get("payload")
+        if cached is not None and now_mono < _ANALYST_RATINGS_CACHE.get("expires", 0):
+            return copy.deepcopy(cached)
+        keys = [str(settings.fmp_api_key or "").strip()]
+        keys.extend(x.strip() for x in str(settings.fmp_api_keys or "").replace(";", ",").split(",") if x.strip())
+        keys = list(dict.fromkeys(x for x in keys if x))
+        if not keys:
+            return {"configured": False, "items": [], "updated_at": None, "message": "مصدر بيانات المحللين غير مفعّل على الخادم."}
+        payload = None
+        for key in keys:
+            try:
+                async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
+                    response = await client.get("https://financialmodelingprep.com/stable/price-target-latest-news", params={"apikey": key})
+                response.raise_for_status()
+                data = response.json()
+                if isinstance(data, list):
+                    payload = data
+                    break
+            except Exception as exc:
+                logger.warning("ANALYST_RATINGS_PROVIDER_FAILED provider=FMP error=%s", type(exc).__name__)
+        if payload is None:
+            result = {"configured": True, "items": [], "updated_at": utcnow().isoformat(), "message": "تعذر جلب بيانات بيوت الخبرة حالياً؛ لم يتم عرض بيانات بديلة أو تقديرية."}
+            _ANALYST_RATINGS_CACHE.update({"expires": now_mono + 120, "payload": result})
+            return result
+        items = []
+        cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            symbol = str(row.get("symbol") or "").strip().upper()
+            firm = str(row.get("analystCompany") or row.get("gradingCompany") or row.get("firmName") or row.get("analystFirm") or "").strip()
+            target = row.get("priceTarget") or row.get("adjPriceTarget") or row.get("targetPrice")
+            previous = row.get("previousPriceTarget") or row.get("oldPriceTarget") or row.get("previousTarget")
+            raw_date = row.get("publishedDate") or row.get("date") or row.get("publishedAt")
+            try:
+                stamp = datetime.fromisoformat(str(raw_date).replace("Z", "+00:00"))
+                if stamp.tzinfo is None: stamp = stamp.replace(tzinfo=timezone.utc)
+                if stamp < cutoff: continue
+            except Exception:
+                continue
+            try: target = float(target)
+            except (TypeError, ValueError): continue
+            try: previous = float(previous) if previous is not None else None
+            except (TypeError, ValueError): previous = None
+            if not symbol or not firm or target <= 0: continue
+            action_text = str(row.get("action") or row.get("analystAction") or "").lower()
+            if previous is not None and previous > 0:
+                action = "raise" if target > previous else "cut" if target < previous else "maintain"
+            elif any(word in action_text for word in ("raise", "up")): action = "raise"
+            elif any(word in action_text for word in ("cut", "down")): action = "cut"
+            elif any(word in action_text for word in ("maintain", "reiterat")): action = "maintain"
+            else: action = "other"
+            items.append({"symbol": symbol, "company": str(row.get("companyName") or row.get("name") or symbol), "firm": firm, "target": target, "previous_target": previous, "action": action, "recommendation": str(row.get("rating") or row.get("recommendation") or ""), "date": stamp.isoformat(), "url": str(row.get("newsURL") or row.get("url") or ""), "headline": str(row.get("newsTitle") or row.get("title") or "")})
+        items.sort(key=lambda x: x["date"], reverse=True)
+        result = {"configured": True, "items": items[:60], "updated_at": utcnow().isoformat(), "message": "" if items else "لا توجد تغييرات موثقة حديثة ضمن البيانات المتاحة حالياً."}
+        _ANALYST_RATINGS_CACHE.update({"expires": now_mono + 900, "payload": result})
+        return result
