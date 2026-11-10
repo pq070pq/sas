@@ -610,6 +610,9 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
         f"🏷️ <b>نوع الرصد:</b> {html.escape(radar_kind_label)}",
         f"📈 <b>نوع الحركة:</b> {html.escape(move_type)}",
     ]
+    if is_finviz_speculative:
+        lines.append("🧲 <b>فلتر المضاربة:</b> متوسط حجم &gt; 500K | Float &lt; 20M | RVOL &gt; 2 | ارتفاع ≥ 5%")
+        lines.append("ℹ️ <b>مصدر الاكتشاف:</b> Finviz؛ السعر الحي والتأكيد النهائي من SAS PRO")
     if price is not None:
         lines.append(f"💵 <b>السعر:</b> ${fmt_number(price, 4)}")
     if change is not None:
