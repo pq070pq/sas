@@ -147,8 +147,8 @@ jobs:
                 "FMP_API_KEYS": os.environ.get("FMP_API_KEYS", "").strip(),
             }
             for name, value in values.items():
-                lines = [line for line in lines if not line.startswith(name + "=")]
                 if value:
+                    lines = [line for line in lines if not line.startswith(name + "=")]
                     lines.append(name + "=" + value)
             env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             os.chmod(env_path, 0o600)
