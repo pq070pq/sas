@@ -1,4 +1,6 @@
 import asyncio
+import csv
+import io
 
 # RADAR DIAGNOSTIC: deployment workflow runs a one-time live scan for this commit.
 import httpx
@@ -60,6 +62,84 @@ def _f(value, default=0.0):
         return float(value)
     except (TypeError, ValueError):
         return default
+
+
+_finviz_speculative_cache = SmartMemory(300, max_items=1)
+
+
+async def _discover_finviz_speculative(client):
+    """Discover high-RVOL, low-float speculative names from Finviz's public screener export.
+
+    Finviz is discovery-only: its free screener snapshot is not treated as a live quote.
+    Every returned symbol still passes SAS technical analysis and the live quote/channel gate.
+    """
+    cached = _finviz_speculative_cache.get("rows")
+    if cached is not None:
+        return [dict(row) for row in cached]
+    url = "https://finviz.com/export.ashx"
+    params = {
+        "v": "111",
+        "f": "sh_avgvol_o500,sh_float_u20,sh_price_u7,sh_relvol_o2,ta_change_u5",
+        "o": "-change",
+    }
+    try:
+        response = await client.get(
+            url,
+            params=params,
+            headers={
+                "User-Agent": "Mozilla/5.0 (compatible; SASPRO-Radar/1.0; +https://github.com/pq070pq/sas)",
+                "Accept": "text/csv,text/plain,*/*",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+        reader = csv.DictReader(io.StringIO(response.text.lstrip("\\ufeff")))
+        rows = []
+        for raw in reader:
+            item = {str(key or "").strip().lower(): value for key, value in raw.items()}
+            symbol = str(item.get("ticker") or item.get("symbol") or "").strip().upper()
+            if not re.fullmatch(r"[A-Z][A-Z0-9.\\-]{0,9}", symbol):
+                continue
+            def number(*keys):
+                for key in keys:
+                    value = item.get(key)
+                    if value not in (None, "", "-", "N/A"):
+                        cleaned = str(value).replace(",", "").replace("%", "").replace("$", "").strip()
+                        try:
+                            return float(cleaned)
+                        except (TypeError, ValueError):
+                            pass
+                return None
+            price = number("price")
+            change = number("change", "change %", "change_pct")
+            volume = number("volume", "vol")
+            # Preserve the user's existing SAS price universe while using Finviz's < $7 screen.
+            if price is None or not (MIN_PRICE <= price <= min(MAX_PRICE, 6.99)):
+                continue
+            if change is None or change < 5.0 or volume is None or volume <= 0:
+                continue
+            rows.append({
+                "symbol": symbol,
+                "company": item.get("company") or symbol,
+                "price": price,
+                "change_pct": change,
+                "volume": volume,
+                "exchange": "US",
+                "source": "Finviz public screener",
+                "radar_type": "intraday_speculative",
+                "finviz_speculative": True,
+                "finviz_filter": "avgvol>500K,float<20M,price<7,RVOL>2,change>=5%",
+                "finviz_snapshot": True,
+                "finviz_change_pct": change,
+                "finviz_price": price,
+                "finviz_volume": volume,
+            })
+        _finviz_speculative_cache.put("rows", rows)
+        logger.info("RADAR_FINVIZ_SPECULATIVE rows=%d filters=avgvol>500K,float<20M,price<7,RVOL>2,change>=5%%", len(rows))
+        return rows
+    except Exception as exc:
+        logger.warning("RADAR_FINVIZ_SPECULATIVE_FAILED error=%s", type(exc).__name__)
+        return []
 
 
 def _normalize_exchange(value):
@@ -845,7 +925,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
       4) high-dollar-volume names.
     Detailed OHLCV confirmation happens after staging.
     """
-    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "tradingview_mcp")
+    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "tradingview_mcp", "finviz_speculative")
     source_counts = {name: 0 for name in source_names}
     source_errors = {}
 
@@ -858,6 +938,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             _discover_panwatch(client, price_min, price_max),
             _discover_licensed_market_data(client, price_min, price_max),
             discover_tradingview_mcp(price_min, price_max),
+            _discover_finviz_speculative(client),
             return_exceptions=True,
         )
 
@@ -909,8 +990,22 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             if not (price_min <= price <= price_max) or volume <= 0:
                 continue
             current = merged.get(symbol)
+            # Preserve the Finviz lane tag even when another provider supplies
+            # the stronger quote row for the same ticker.
+            if source_name == "finviz_speculative":
+                if current is None:
+                    merged[symbol] = dict(row)
+                else:
+                    current["finviz_speculative"] = True
+                    current["radar_type"] = "intraday_speculative"
+                    current["finviz_filter"] = row.get("finviz_filter")
+                    current["finviz_snapshot"] = True
+                    current["change_pct"] = row.get("change_pct")
+                    current["finviz_change_pct"] = row.get("change_pct")
+                    current["finviz_price"] = row.get("price")
+                    current["finviz_volume"] = row.get("volume")
             # Prefer the row carrying the strongest volume/liquidity evidence.
-            if current is None or (price * volume) > (_f(current.get("price")) * _f(current.get("volume"))):
+            elif current is None or (price * volume) > (_f(current.get("price")) * _f(current.get("volume"))):
                 merged[symbol] = dict(row)
 
     universe = list(merged.values())

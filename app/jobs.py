@@ -599,15 +599,20 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
         "breakout": "اختراق فني",
         "early_mover": "مرشح مبكر — متابعة داخلية",
         "analyst_target": "رادار أهداف المحللين",
-        "intraday_speculative": "مضاربي لحظي",
+        "intraday_speculative": "سهم مضاربي 🚀",
     }
     radar_kind_label = radar_kind_labels.get(radar_kind, move_type)
+    is_finviz_speculative = bool(row.get("finviz_speculative") or row.get("radar_type") == "intraday_speculative")
+    report_title = "🚀 <b>SAS PRO | تقرير سهم مضاربي</b>" if is_finviz_speculative else "⚡ <b>SAS PRO | تقرير رادار مؤهل 📡</b>"
     lines = [
-        "⚡ <b>SAS PRO | تقرير رادار مؤهل 📡</b>",
+        report_title,
         f"🔹 <b>الرمز:</b> {html.escape(str(symbol))} 🇺🇸",
         f"🏷️ <b>نوع الرصد:</b> {html.escape(radar_kind_label)}",
         f"📈 <b>نوع الحركة:</b> {html.escape(move_type)}",
     ]
+    if is_finviz_speculative:
+        lines.append("🧲 <b>فلتر المضاربة:</b> متوسط حجم &gt; 500K | Float &lt; 20M | RVOL &gt; 2 | ارتفاع ≥ 5%")
+        lines.append("ℹ️ <b>مصدر الاكتشاف:</b> Finviz؛ السعر الحي والتأكيد النهائي من SAS PRO")
     if price is not None:
         lines.append(f"💵 <b>السعر:</b> ${fmt_number(price, 4)}")
     if change is not None:
