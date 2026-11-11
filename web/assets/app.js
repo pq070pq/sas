@@ -328,6 +328,12 @@ let momentumRadarLoadedAt=0;
 let momentumRadarLoading=false;
 let momentumRadarTimer=null;
 let momentumRadarRows=[];
+function formatMomentumDetectionTime(value){
+ if(!value)return 'وقت الرصد غير متاح';
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return 'وقت الرصد غير متاح';
+ return date.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
 function renderMomentumRadar(){
  const list=document.getElementById('momentumRadarList');
  if(!list)return;
@@ -338,7 +344,7 @@ function renderMomentumRadar(){
  list.innerHTML=momentumRadarRows.map(row=>{
   const symbol=String(row.symbol||'—');
   const detectedAt=row.created_at||row.evaluated_at||row.detected_at;
-  const detectedLabel=detectedAt?formatDateTime(detectedAt):'وقت الرصد غير متاح';
+  const detectedLabel=formatMomentumDetectionTime(detectedAt);
   return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
  }).join('');
 }
