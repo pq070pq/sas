@@ -438,7 +438,7 @@ async def _fmp_float_shares(client: httpx.AsyncClient, symbol: str) -> float | N
 
 
 async def speculative_radar_cycle() -> dict:
-    """Discover $1-$10 US stocks through existing providers and publish verified matches.
+    """Discover $0.30-$6 US stocks through the combined Finviz + SAS filter and publish verified matches.
 
     Existing discovery feeds provide session-volume candidates; Finnhub supplies
     current price/session open, and FMP supplies actual float shares. Missing or
@@ -452,7 +452,7 @@ async def speculative_radar_cycle() -> dict:
     if not _radar_session_is_scannable(status):
         logger.info("SPECULATIVE_RADAR_SKIPPED session=%s", session)
         return {"status": "outside_market_calendar", "session": session, "sent": 0}
-    logger.info("SPECULATIVE_RADAR_ACTIVE session=%s", session)
+    logger.info("SPECULATIVE_RADAR_ACTIVE session=%s filter=FINVIZ_AND_SAS price=0.30-6.00", session)
 
     # Close prior-session observations deterministically; do not carry an early
     # intraday signal indefinitely into a different NY trading date.
@@ -469,7 +469,7 @@ async def speculative_radar_cycle() -> dict:
         await db.commit()
 
     try:
-        discovered = await discover_low_price_stocks(price_min=1.00, price_max=10.00)
+        discovered = await discover_low_price_stocks(price_min=0.30, price_max=6.00)
     except Exception:
         logger.exception("SPECULATIVE_RADAR_DISCOVERY_FAILED")
         return {"status": "discovery_failed", "sent": 0}
@@ -479,7 +479,8 @@ async def speculative_radar_cycle() -> dict:
     shortlist = [
         row for row in discovered
         if isinstance(row, dict)
-        and 1.00 <= (_number(row.get("price")) or 0) <= 10.00
+        and row.get("finviz_speculative") is True
+        and 0.30 <= (_number(row.get("price")) or 0) <= 6.00
         and (_number(row.get("volume")) or 0) > 0
         and str(row.get("symbol") or "").strip()
     ]
@@ -504,7 +505,7 @@ async def speculative_radar_cycle() -> dict:
                     return {"status": "session_quote_unavailable", "symbol": symbol, "session": session}
                 price = quote["price"]
                 session_open = quote["session_open"]
-                if not (1.00 <= price <= 10.00):
+                if not (0.30 <= price <= 6.00):
                     closed = await _close_observed_speculative_opportunity(
                         symbol, current_session_date, price=price, volume=observed_volume,
                         session_open=session_open, quote_fresh=quote.get("quote_fresh") is True,
