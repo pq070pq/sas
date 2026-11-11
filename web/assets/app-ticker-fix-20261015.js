@@ -438,8 +438,53 @@ async function loadRadarLearning(force=false){
  })();
  return radarLearningLoadPromise;
 }
+let momentumRadarLoadedAt=0;
+let momentumRadarLoading=false;
+let momentumRadarTimer=null;
+let momentumRadarRows=[];
+function formatMomentumDetectionTime(value){
+ if(!value)return 'وقت الرصد غير متاح';
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return 'وقت الرصد غير متاح';
+ return date.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function renderMomentumRadar(){
+ const list=document.getElementById('momentumRadarList');
+ if(!list)return;
+ if(!momentumRadarRows.length){
+  list.innerHTML='<div class="momentum-radar-empty">لا توجد أسهم مرصودة حاليًا.</div>';
+  return;
+ }
+ list.innerHTML=momentumRadarRows.map(row=>{
+  const symbol=String(row.symbol||'—');
+  const detectedAt=row.created_at||row.evaluated_at||row.detected_at;
+  const detectedLabel=formatMomentumDetectionTime(detectedAt);
+  return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
+ }).join('');
+}
+async function loadMomentumRadar(force=false){
+ if(momentumRadarLoading)return;
+ if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
+ const list=document.getElementById('momentumRadarList');
+ momentumRadarLoading=true;
+ if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ تحميل الأسهم المرصودة…</div>';
+ try{
+  const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
+  const active=Array.isArray(data.active)?data.active:[];
+  momentumRadarRows=active
+   .filter(row=>row&&row.radar_type==='speculative')
+   .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
+  momentumRadarLoadedAt=Date.now();
+  renderMomentumRadar();
+ }catch(error){
+  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة. حاول مرة أخرى بعد قليل.</div>';
+  console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
+ }finally{
+  momentumRadarLoading=false;
+ }
+}
 function switchTerminalTab(tab){
- if(!['dashboard','radar','search','analysts','account'].includes(tab))return;
+ if(!['dashboard','radar','search','analysts','momentum','account'].includes(tab))return;
  const previous=terminalState.tab||'dashboard';
  if(tab!==previous&&!window.sasTerminalBackInProgress){
   window.sasTerminalTabHistory.push(previous);
@@ -453,6 +498,13 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  updateTerminalPreviousButton();
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
+ if(tab==='momentum'){
+  void loadMomentumRadar();
+  if(!momentumRadarTimer)momentumRadarTimer=setInterval(()=>loadMomentumRadar(true),30000);
+ }else if(momentumRadarTimer){
+  clearInterval(momentumRadarTimer);
+  momentumRadarTimer=null;
+ }
 }
 function goPreviousTerminalTab(){
  if(terminalState.tab==='dashboard')return;
