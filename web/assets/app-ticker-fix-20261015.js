@@ -471,8 +471,23 @@ async function loadMomentumRadar(force=false){
  try{
   const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
   const active=Array.isArray(data.active)?data.active:[];
-  momentumRadarRows=active
-   .filter(row=>row&&row.radar_type==='speculative')
+  const uniqueBySymbol=new Map();
+  active
+   .filter(row=>row&&row.radar_type==='speculative'&&String(row.symbol||'').trim())
+   .forEach(row=>{
+    const symbol=String(row.symbol).trim().toUpperCase();
+    const previous=uniqueBySymbol.get(symbol);
+    if(!previous){
+     uniqueBySymbol.set(symbol,row);
+     return;
+    }
+    // Keep the first detection timestamp stable; refresh the remaining fields.
+    const firstDetected=[previous.created_at,row.created_at]
+     .filter(Boolean)
+     .sort((a,b)=>new Date(a)-new Date(b))[0]||previous.created_at;
+    uniqueBySymbol.set(symbol,{...row,created_at:firstDetected});
+   });
+  momentumRadarRows=[...uniqueBySymbol.values()]
    .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
   momentumRadarLoadedAt=Date.now();
   renderMomentumRadar();
