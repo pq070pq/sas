@@ -308,7 +308,13 @@ jobs:
 
       - name: Smoke test SAS PRO container
         uses: appleboy/ssh-action@v1.2.2
+        env:
+          DEPLOY_COMMIT_SHA: ${{ github.sha }}
+          DEPLOY_RUN_ID: ${{ github.run_id }}
+          DEPLOY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DEPLOY_RUN_ATTEMPT: ${{ github.run_attempt }}
         with:
+          envs: DEPLOY_COMMIT_SHA,DEPLOY_RUN_ID,DEPLOY_RUN_URL,DEPLOY_RUN_ATTEMPT
           host: ${{ secrets.OVH_HOST }}
           username: ${{ secrets.OVH_USER || 'root' }}
           key_path: ${{ runner.temp }}/ovh_key
@@ -472,6 +478,29 @@ jobs:
             fi
             echo "✅ New JS/CSS assets are present, served with no-store, and referenced by production HTML."
             echo "===== END FRONTEND ASSET VERIFICATION ====="
+
+            # Persist verified deployment metadata inside the existing SAS PRO data volume.
+            # The admin panel reads this local evidence instead of calling GitHub's private Actions API.
+            docker compose exec -T -e DEPLOY_COMMIT_SHA -e DEPLOY_RUN_ID -e DEPLOY_RUN_URL -e DEPLOY_RUN_ATTEMPT saspro python - <<'PY'
+            import json
+            import os
+            from datetime import datetime, timezone
+            from pathlib import Path
+
+            payload = {
+                "status": "success",
+                "commit_sha": os.environ["DEPLOY_COMMIT_SHA"],
+                "workflow_run_id": os.environ["DEPLOY_RUN_ID"],
+                "workflow_url": os.environ["DEPLOY_RUN_URL"],
+                "run_attempt": os.environ["DEPLOY_RUN_ATTEMPT"],
+                "deployed_at": datetime.now(timezone.utc).isoformat(),
+            }
+            target = Path("/app/data/deploy_status.json")
+            temporary = target.with_suffix(".json.tmp")
+            temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            temporary.replace(target)
+            print("Verified deployment metadata recorded:", payload["commit_sha"][:7], "run", payload["workflow_run_id"])
+            PY
 
             # Run a one-time live quote audit only for an explicitly named diagnostic commit (MARKET QUOTE DIAGNOSTIC).
             if git log -1 --pretty=%s | grep -q "MARKET QUOTE DIAGNOSTIC"; then
