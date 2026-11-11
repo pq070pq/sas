@@ -442,6 +442,7 @@ let momentumRadarLoadedAt=0;
 let momentumRadarLoading=false;
 let momentumRadarTimer=null;
 let momentumRadarRows=[];
+let momentumRadarLastError=null;
 function formatMomentumDetectionTime(value){
  if(!value)return 'وقت الرصد غير متاح';
  const date=new Date(value);
@@ -490,14 +491,49 @@ async function loadMomentumRadar(force=false){
   momentumRadarRows=[...uniqueBySymbol.values()]
    .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
   momentumRadarLoadedAt=Date.now();
+  momentumRadarLastError=null;
   renderMomentumRadar();
  }catch(error){
   if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة. حاول مرة أخرى بعد قليل.</div>';
+  momentumRadarLastError=error;
   console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
  }finally{
   momentumRadarLoading=false;
  }
 }
+
+async function searchMomentumRadar(){
+ const button=document.getElementById('momentumRadarSearchBtn');
+ const status=document.getElementById('momentumRadarStatus');
+ const list=document.getElementById('momentumRadarList');
+ if(!button||button.disabled)return;
+ const original=button.innerHTML;
+ button.disabled=true;
+ button.setAttribute('aria-busy','true');
+ button.innerHTML='<span aria-hidden="true">⏳</span><b>جاري البحث…</b>';
+ if(status)status.textContent='جارٍ فحص قائمة Finviz وحفظ الأسهم المطابقة في قائمة الرصد…';
+ if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ البحث عن الأسهم المطابقة…</div>';
+ try{
+  const result=await api('/api/radar/opportunities/search',{method:'POST',timeoutMs:30000,retries:0});
+  if(!result||result.ok!==true)throw new Error(result?.message||'لم يؤكد الخادم اكتمال البحث.');
+  await loadMomentumRadar(true);
+  if(momentumRadarLastError)throw momentumRadarLastError;
+  const count=momentumRadarRows.length;
+  const saved=Number(result.saved||0),refreshed=Number(result.refreshed||0);
+  if(status)status.textContent=count
+   ? 'اكتمل البحث • '+count.toLocaleString('ar-SA')+' سهم مرصود • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA')
+   : 'اكتمل البحث، ولم تظهر أسهم مطابقة لشروط فلتر Finviz حاليًا.';
+ }catch(error){
+  if(status)status.textContent='تعذر إكمال البحث: '+String(error?.message||'خطأ غير معروف');
+  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">فشل البحث. أعد المحاولة بعد قليل.</div>';
+  console.error('SAS PRO manual momentum search failed:',error?.message||error);
+ }finally{
+  button.disabled=false;
+  button.removeAttribute('aria-busy');
+  button.innerHTML=original;
+ }
+}
+
 function switchTerminalTab(tab){
  if(!['dashboard','radar','search','analysts','momentum','account'].includes(tab))return;
  const previous=terminalState.tab||'dashboard';
