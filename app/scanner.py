@@ -113,8 +113,10 @@ async def _discover_finviz_speculative(client):
             price = number("price")
             change = number("change", "change %", "change_pct")
             volume = number("volume", "vol")
-            # Preserve the user's existing SAS price universe while using Finviz's < $7 screen.
-            if price is None or not (MIN_PRICE <= price <= min(MAX_PRICE, 6.99)):
+            # Combined SAS + Finviz lane: keep the requested $0.30-$6.00 universe.
+            # Finviz's screener query already enforces avg volume >500K, float <20M,
+            # relative volume >2, and daily change >=5%.
+            if price is None or not (0.30 <= price <= 6.00):
                 continue
             if change is None or change < 5.0 or volume is None or volume <= 0:
                 continue
@@ -135,7 +137,7 @@ async def _discover_finviz_speculative(client):
                 "finviz_volume": volume,
             })
         _finviz_speculative_cache.put("rows", rows)
-        logger.info("RADAR_FINVIZ_SPECULATIVE rows=%d filters=avgvol>500K,float<20M,price<7,RVOL>2,change>=5%%", len(rows))
+        logger.info("RADAR_FINVIZ_SPECULATIVE rows=%d filters=price=0.30-6.00,avgvol>500K,float<20M,RVOL>2,change>=5%%", len(rows))
         return rows
     except Exception as exc:
         logger.warning("RADAR_FINVIZ_SPECULATIVE_FAILED error=%s", type(exc).__name__)
