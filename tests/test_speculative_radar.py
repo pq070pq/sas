@@ -23,8 +23,8 @@ class SpeculativeRadarTests(unittest.TestCase):
         self.assertIn("SAS PRO | أسهم المضاربي اللحظي", report)
         self.assertIn("+10.00%", report)
 
-    def test_price_range_includes_1_and_10_dollars(self):
-        for price, session_open in ((1.00, 0.90), (10.00, 9.00)):
+    def test_price_range_includes_0_30_and_6_dollars(self):
+        for price, session_open in ((0.30, 0.27), (6.00, 5.40)):
             with self.subTest(price=price):
                 result = evaluate_intraday_candidate(
                     price=price,
@@ -35,7 +35,7 @@ class SpeculativeRadarTests(unittest.TestCase):
                 self.assertTrue(result["eligible"], result["reasons"])
 
     def test_price_outside_range_is_rejected(self):
-        for price in (0.99, 10.01):
+        for price in (0.29, 6.01):
             with self.subTest(price=price):
                 result = evaluate_intraday_candidate(
                     price=price,
@@ -99,8 +99,8 @@ class SpeculativeRadarTests(unittest.TestCase):
 
     def test_excludes_only_when_fresh_observation_breaks_a_known_rule(self):
         self.assertEqual(
-            speculative_exclusion_reason(price=0.95, volume=700_000, session_open=0.90, quote_fresh=True),
-            "خرج السعر من النطاق المحدد: $0.9500",
+            speculative_exclusion_reason(price=0.25, volume=700_000, session_open=0.90, quote_fresh=True),
+            "خرج السعر من النطاق المحدد: $0.2500",
         )
         self.assertEqual(
             speculative_exclusion_reason(price=5.2, volume=400_000, session_open=4.7, quote_fresh=True),
