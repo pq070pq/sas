@@ -2656,12 +2656,14 @@ async def discover_market_movers():
     """Return verified US-equity movers independently of the SAS confirmation gate."""
     source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "finviz")
     async with httpx.AsyncClient(timeout=min(float(settings.panwatch_timeout_seconds), 10.0)) as client:
+        # The movers panel has its own $0.30–$15 universe; do not inherit
+        # the strategy scanner's narrower $0.30–$6 candidate range.
         results = await asyncio.gather(
-            _discover_us_exchanges(client),
-            _discover_openterminal(client),
-            _discover_twelvedata(client),
-            _discover_panwatch(client),
-            _discover_licensed_market_data(client),
+            _discover_us_exchanges(client, 0.30, 15.00),
+            _discover_openterminal(client, 0.30, 15.00),
+            _discover_twelvedata(client, 0.30, 15.00),
+            _discover_panwatch(client, 0.30, 15.00),
+            _discover_licensed_market_data(client, 0.30, 15.00),
             _discover_finviz_speculative(client),
             return_exceptions=True,
         )
