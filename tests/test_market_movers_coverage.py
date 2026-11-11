@@ -35,6 +35,28 @@ class MarketMoversCoverageTests(unittest.TestCase):
         self.assertEqual(result["price_min"], 0.30)
         self.assertEqual(result["price_max"], 15.00)
 
+    def test_movers_sources_use_the_full_movers_price_range(self):
+        async def run():
+            providers = (
+                "_discover_us_exchanges",
+                "_discover_openterminal",
+                "_discover_twelvedata",
+                "_discover_panwatch",
+                "_discover_licensed_market_data",
+            )
+            patches = []
+            for name in providers:
+                mock = AsyncMock(return_value=[])
+                patches.append(patch("app.scanner." + name, new=mock))
+            patches.append(patch("app.scanner._discover_finviz_speculative", new=AsyncMock(return_value=[])))
+            with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5]:
+                await scanner.discover_market_movers()
+                for item in patches[:5]:
+                    item.new.assert_awaited_once()
+                    self.assertEqual(item.new.await_args.args[1:], (0.30, 15.00))
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()
