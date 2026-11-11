@@ -1306,21 +1306,25 @@ async def admin_health(user=Depends(telegram_user), db: AsyncSession = Depends(g
 
     if await has_permission(int(user["id"]), "settings"):
         try:
-            url = "https://api.github.com/repos/pq070pq/sas/actions/runs?per_page=10"
-            async with httpx.AsyncClient(timeout=8, follow_redirects=True) as client:
-                response = await client.get(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "SAS-PRO-Admin"})
-                response.raise_for_status()
-                data = response.json()
-            runs = data.get("workflow_runs") or []
-            deploy = next((x for x in runs if x.get("name") == "Deploy SAS PRO to OVH"), runs[0] if runs else None)
-            if deploy and deploy.get("conclusion") == "failure":
-                add("آخر نشر إلى OVH", "error", "آخر عملية نشر فشلت؛ راجع قسم النشر.")
-            elif deploy:
-                add("آخر نشر إلى OVH", "ok", f"آخر نشر: {deploy.get('status') or 'غير معروف'} — Commit {(deploy.get('head_sha') or '')[:7] or '—'}.")
+            # Read deployment evidence written by the successful OVH smoke test.
+            # This avoids unauthenticated GitHub Actions API calls (404 on private repos).
+            deploy_status_path = Path("/app/data/deploy_status.json")
+            if not deploy_status_path.is_file():
+                add("آخر نشر إلى OVH", "warn", "لا يوجد سجل نشر موثّق بعد؛ سيظهر بعد أول نشر ناجح مع سجل التحقق.")
             else:
-                add("آخر نشر إلى OVH", "warn", "لا توجد عملية نشر مسجلة بعد.")
+                deploy = json.loads(deploy_status_path.read_text(encoding="utf-8"))
+                if deploy.get("status") != "success" or not deploy.get("commit_sha"):
+                    add("آخر نشر إلى OVH", "error", "سجل النشر المحلي غير مكتمل أو لا يؤكد نجاح اختبار الحاوية.")
+                else:
+                    short_sha = str(deploy.get("commit_sha") or "")[:7]
+                    deployed_at = str(deploy.get("deployed_at") or "وقت غير مسجل")
+                    run_id = str(deploy.get("workflow_run_id") or "")
+                    message = f"آخر نشر ناجح ومختبَر: {short_sha} — {deployed_at}"
+                    if run_id:
+                        message += f" — Run #{run_id}"
+                    add("آخر نشر إلى OVH", "ok", message, deploy.get("workflow_url"))
         except Exception as exc:
-            add("آخر نشر إلى OVH", "warn", "تعذر قراءة حالة GitHub Actions؛ هذا لا يعني أن SAS PRO متوقف.", exc)
+            add("آخر نشر إلى OVH", "warn", "تعذر قراءة سجل النشر المحلي؛ هذا لا يعني أن SAS PRO متوقف.", exc)
 
     return out
 
