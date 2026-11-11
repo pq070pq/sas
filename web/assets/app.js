@@ -348,6 +348,24 @@ function renderMomentumRadar(){
   return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
  }).join('');
 }
+async function searchMomentumRadar(){
+ const button=document.getElementById('momentumRadarSearchBtn');
+ const list=document.getElementById('momentumRadarList');
+ const status=document.getElementById('momentumRadarStatus');
+ if(terminalState.radarScanning||momentumRadarLoading)return;
+ if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<span aria-hidden="true">⏳</span><b>جاري البحث…</b>';}
+ if(status)status.textContent='يجري فحص الأسهم الأمريكية وتحديث نتائج رادار الزخم…';
+ if(list)list.innerHTML='<div class="momentum-radar-empty">📡 الرادار يمسح الأسهم الآن… ستظهر الأسهم المطابقة هنا بعد انتهاء الفحص.</div>';
+ try{
+  await runRadar(false,true);
+  await loadMomentumRadar(true);
+  if(status)status.textContent=momentumRadarRows.length?'اكتمل البحث • '+momentumRadarRows.length.toLocaleString('ar-SA')+' سهم مرصود':'اكتمل البحث • لا توجد أسهم زخم مستوفية للشروط حاليًا';
+ }catch(error){
+  if(status)status.textContent='تعذر إكمال البحث: '+String(error?.message||'خطأ غير معروف');
+ }finally{
+  if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML='<span aria-hidden="true">⌕</span><b>بحث عن الأسهم</b>';}
+ }
+}
 async function loadMomentumRadar(force=false){
  if(momentumRadarLoading)return;
  if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
@@ -363,7 +381,7 @@ async function loadMomentumRadar(force=false){
   momentumRadarLoadedAt=Date.now();
   renderMomentumRadar();
  }catch(error){
-  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة. حاول مرة أخرى بعد قليل.</div>';
+  if(list)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة: '+escHtml(String(error?.message||'حاول مرة أخرى بعد قليل'))+'</div>';
   console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
  }finally{
   momentumRadarLoading=false;
@@ -885,7 +903,7 @@ function renderMacro(){
  }
 
 }
-async function runRadar(show=true){
+async function runRadar(show=true,keepCurrentTab=false){
  if(terminalState.radarScanning)return;
  terminalState.radarScanning=true;
  document.querySelectorAll('.sas-radar-showcase,.sas-radar-visual,.terminal-page').forEach(el=>el.classList.add('sas-radar-scanning'));
@@ -1064,7 +1082,7 @@ async function runRadar(show=true){
    ? 'اكتمل المسح بنجاح — تم العثور على '+found.toLocaleString('ar-SA')+' فرصة مطابقة للشروط، وتظهر الأسهم أدناه.'
    : 'اكتمل المسح دون فرص مستوفية للشروط حاليًا. لا نعرض أسهمًا غير مؤكدة؛ يمكنك إعادة المسح لاحقًا.';
   if(statusText)statusText.textContent=found?'اكتمل المسح':'اكتمل المسح • لا توجد فرص';
-  if(!show&&dashboardGrid){
+  if(!show&&!keepCurrentTab&&dashboardGrid){
    dashboardGrid.setAttribute('aria-live','polite');
    dashboardGrid.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
   }
