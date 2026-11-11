@@ -2714,6 +2714,10 @@ async def radar_opportunities(_: dict = Depends(require_pro), db: AsyncSession =
             "delivery_status": opportunity.delivery_status,
             "telegram_message_id": opportunity.telegram_message_id,
             "change_from_open_pct": details.get("change_from_open_pct"),
+            "volume": details.get("volume"),
+            "float_shares": details.get("float_shares"),
+            "session_open": details.get("session_open"),
+            "quote_source": details.get("quote_source"),
         }
         (history if item["status"] == "closed" else active).append(item)
 

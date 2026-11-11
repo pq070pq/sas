@@ -324,6 +324,66 @@ async function loadRadarSnapshot(){
  })();
  return radarSnapshotLoadPromise;
 }
+let momentumRadarView='active';
+let momentumRadarLoadedAt=0;
+let momentumRadarLoading=false;
+let momentumRadarData={active:[],history:[]};
+function setMomentumRadarView(view){
+ momentumRadarView=view==='history'?'history':'active';
+ document.querySelectorAll('[data-momentum-view]').forEach(button=>button.classList.toggle('active',button.dataset.momentumView===momentumRadarView));
+ renderMomentumRadar();
+}
+function renderMomentumRadar(){
+ const list=document.getElementById('momentumRadarList');
+ const active=momentumRadarData.active||[];
+ const history=momentumRadarData.history||[];
+ const activeCount=document.getElementById('momentumActiveCount');
+ const historyCount=document.getElementById('momentumHistoryCount');
+ if(activeCount)activeCount.textContent=active.length.toLocaleString('ar-SA');
+ if(historyCount)historyCount.textContent=history.length.toLocaleString('ar-SA');
+ const summary=document.getElementById('momentumRadarSummary');
+ if(summary)summary.innerHTML='<div><small>فرص نشطة</small><b>'+active.length.toLocaleString('ar-SA')+'</b></div><div><small>فرص في السجل</small><b>'+history.length.toLocaleString('ar-SA')+'</b></div><div><small>آخر تحديث</small><b>'+escHtml(momentumRadarData.checked_at?formatDateTime(momentumRadarData.checked_at):'—')+'</b></div>';
+ if(!list)return;
+ const rows=momentumRadarView==='history'?history:active;
+ if(!rows.length){list.innerHTML='<div class="momentum-radar-empty">'+(momentumRadarView==='history'?'لا توجد فرص زخم منتهية في السجل حتى الآن.':'لا توجد فرص زخم مؤكدة حاليًا. يستمر الرادار الآلي في الفحص خلال جلسات السوق.')+'</div>';return;}
+ list.innerHTML=rows.map(row=>{
+  const symbol=String(row.symbol||'—');
+  const price=Number(row.current_price??row.entry_price);
+  const change=Number(row.change_from_open_pct);
+  const volume=Number(row.volume);
+  const floatShares=Number(row.float_shares);
+  const date=row.evaluated_at||row.created_at;
+  const money=Number.isFinite(price)&&price>0?"$"+price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
+  const changeText=Number.isFinite(change)?(change>=0?'+':'')+change.toFixed(2)+'%':'—';
+  const volumeText=Number.isFinite(volume)&&volume>0?volume.toLocaleString('en-US'):'غير متاح';
+  const floatText=Number.isFinite(floatShares)&&floatShares>0?(floatShares/1000000).toFixed(2)+'M':'غير متاح';
+  const status=momentumRadarView==='history'?'منتهية':'نشطة';
+  return '<article class="momentum-stock-card"><div class="momentum-stock-top"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-change">'+escHtml(changeText)+' من الافتتاح</span></div><div class="momentum-stock-meta"><div><small>السعر الحالي</small><b>'+escHtml(money)+'</b></div><div><small>حجم التداول</small><b>'+escHtml(volumeText)+'</b></div><div><small>الأسهم الحرة</small><b>'+escHtml(floatText)+'</b></div></div><div class="momentum-stock-foot"><span>الحالة: '+status+'</span><span>آخر تحقق: '+escHtml(date?formatDateTime(date):'—')+'</span><span>القناة: '+(row.delivery_status==='sent'?'تم الإرسال':row.delivery_status==='pending'?'بانتظار الإرسال':'غير مرسل')+'</span></div></article>';
+ }).join('');
+}
+async function loadMomentumRadar(force=false){
+ if(momentumRadarLoading)return;
+ if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
+ const status=document.getElementById('momentumRadarStatus');
+ const button=document.getElementById('momentumRadarRefresh');
+ momentumRadarLoading=true;
+ if(button)button.disabled=true;
+ if(status)status.innerHTML='<i></i><span>جارٍ جلب آخر نتائج رادار الزخم…</span>';
+ try{
+  const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
+  const onlySpeculative=items=>(Array.isArray(items)?items:[]).filter(row=>row&&row.radar_type==='speculative');
+  momentumRadarData={active:onlySpeculative(data.active),history:onlySpeculative(data.history),checked_at:data.checked_at||new Date().toISOString()};
+  momentumRadarLoadedAt=Date.now();
+  renderMomentumRadar();
+  if(status)status.innerHTML='<i></i><span>متصل — آخر تحقق '+escHtml(formatDateTime(momentumRadarData.checked_at))+' بتوقيت الرياض · التحديث التلقائي كل 30 ثانية أثناء فتح القسم</span>';
+ }catch(error){
+  if(status)status.innerHTML='<i></i><span>تعذر تحديث الرادار: '+escHtml(error?.message||'خطأ اتصال')+' — احتفظنا بالنتائج السابقة</span>';
+  renderMomentumRadar();
+ }finally{
+  momentumRadarLoading=false;
+  if(button)button.disabled=false;
+ }
+}
 function switchTerminalTab(tab){
  if(tab!=='search'&&activeSymbolSearchController){activeSymbolSearchController.abort();activeSymbolSearchController=null;}
  terminalState.tab=tab;
@@ -331,6 +391,7 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.terminal-tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
+ if(tab==='momentum'){void loadMomentumRadar();}
 
 }
 async function initTerminal(){
@@ -1448,7 +1509,7 @@ async function analyzeSymbol(){
  if(!symbol){if(actionBtn){actionBtn.disabled=false;actionBtn.classList.remove('is-working');actionBtn.removeAttribute('aria-busy');}return;}
  const el=document.getElementById('symbolResult');
  startStockAnalysisLoader(el,symbol);
- const [qR,chartR,newsR,analysisR,miniR,shariahR,perpR,cuspR,analystR]=await Promise.allSettled([
+ const [qR,chartR,newsR,analysisR,miniR,shariahR,perpR,cuspR]=await Promise.allSettled([
    api('/api/stocks/'+encodeURIComponent(symbol)+'/quote',{signal:searchController.signal}),
    api('/api/stocks/'+encodeURIComponent(symbol)+'/chart',{signal:searchController.signal}),
    api('/api/stocks/'+encodeURIComponent(symbol)+'/news',{signal:searchController.signal}),
@@ -1457,7 +1518,6 @@ async function analyzeSymbol(){
    api('/api/stocks/'+encodeURIComponent(symbol)+'/shariah',{timeoutMs:12000}),
    api('/api/stocks/'+encodeURIComponent(symbol)+'/perpequities',{timeoutMs:10000,signal:searchController.signal}),
    api('/api/stocks/'+encodeURIComponent(symbol)+'/cusp',{timeoutMs:9000,signal:searchController.signal}),
-   api('/api/stocks/'+encodeURIComponent(symbol)+'/analyst-consensus',{timeoutMs:14000,signal:searchController.signal})
  ]);
  stopStockAnalysisLoader();
  if(searchController.signal.aborted){if(actionBtn){actionBtn.disabled=false;actionBtn.classList.remove('is-working');actionBtn.removeAttribute('aria-busy');}return;}
@@ -1484,8 +1544,6 @@ async function analyzeSymbol(){
  const cusp=cuspR.status==='fulfilled'&&cuspR.value&&typeof cuspR.value==='object'?cuspR.value:{symbol,available:false,source_url:'https://cuspwealth.com/ar/asset/'+encodeURIComponent(symbol),message_ar:'تعذر تحميل بيانات CUSP الآن.'};
  const cuspMetricsHtml=renderCuspWealthMetrics(cusp);
  const cuspFundamentalSummary=renderCuspFundamentalSummary(cusp,q.price);
- const analyst=analystR.status==='fulfilled'&&analystR.value&&typeof analystR.value==='object'?analystR.value:{available:false};
- const analystConsensusHtml=renderAnalystConsensus(analyst,q.price);
 
  const cuspHasData=Boolean((cusp.available&&(cusp.title||cusp.description))||cuspMetricsHtml.includes('cusp-metrics-grid'));
  const cuspHtml=cuspHasData?'<section class="ai-box cusp-research-card"><div class="cusp-research-head"><b>🏦 CUSP Wealth · بيانات مالية إضافية</b>'+(me?.admin?'<a href="'+escHtml(safeNewsUrl(cusp.source_url)||('https://cuspwealth.com/ar/asset/'+encodeURIComponent(symbol)))+'" target="_blank" rel="noopener noreferrer">فتح صفحة السهم ↗</a>':'')+'</div>'+
@@ -1540,14 +1598,13 @@ const miniAnalysisHtml=
    '<div class="sas-stock-terminal">'+
     '<header class="sas-terminal-stock-head"><button class="sas-terminal-back" type="button" onclick="document.getElementById(\'symbolResult\').innerHTML=\'\';document.getElementById(\'symbolSearch\').focus()" aria-label="رجوع">‹</button><div class="sas-terminal-brand"><b>SAS <span>PRO</span></b><small>تحليل الأسهم الأمريكية</small></div></header>'+
     '<section class="sas-terminal-hero"><div class="sas-terminal-company"><div class="sas-terminal-symbol">'+escHtml(symbol.slice(0,4))+'</div><div><span class="eyebrow">SAS PRO · STOCK ANALYSIS</span><h2>'+escHtml(symbol)+'</h2><p>'+escHtml(q.name||q.company_name||q.company||'سهم أمريكي')+'</p><div class="sas-terminal-tags"><span>'+escHtml(q.exchange||q.mic||'السوق الأمريكي')+'</span><span>'+escHtml(q.currency||'USD')+'</span></div></div></div><div class="sas-terminal-price"><strong>'+quotePriceDisplay+'</strong><span class="'+quoteChangeClass+'">'+quoteChangeDisplay+'</span><small>السعر حسب البيانات المستلمة</small><span class="sas-terminal-live '+(q.is_delayed||String(q.source||'').toLowerCase().includes('cusp')?'sas-quote-delayed':'')+'"><i></i>'+escHtml((q.is_delayed||String(q.source||'').toLowerCase().includes('cusp'))?'CUSP Wealth · آخر سعر منشور':(q.source||'مصدر السعر غير متاح'))+'</span><span class=\"sas-terminal-live sas-quote-delayed sas-price-freshness\"><i></i>قد يختلف وقت تحديث السعر عن وقت التحليل، وفقًا لمصدر البيانات وتوقيت التحديث.</span></div></section>'+
-    '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalChart">الشارت</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasAnalystConsensus">بيوت الخبرة</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalShariah">الشرعية</a></nav>'+
+    '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalChart">الشارت</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalShariah">الشرعية</a></nav>'+
     notice+
     renderSasQualityPanel(classification,tech,q,entry,stop,target1,rr)+
     renderStockTerminalQuickMetrics(classification,tech,mini)+
     renderStockTerminalAverages(classification,tech)+
     renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك SAS PRO',[['الدخول',Number.isFinite(entry)&&entry>0?'$'+money(entry):null],['وقف الخسارة',Number.isFinite(stop)&&stop>0?'$'+money(stop):null],['الهدف الأول',Number.isFinite(target1)&&target1>0?'$'+money(target1):null],['العائد/المخاطرة',rr==='—'?null:rr]])+
     (Array.isArray(chart.candles)&&chart.candles.length?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>شموع السعر وحجم التداول · SAS PRO</small></div>'+(me?.admin?'<a class="gocharting-link" href="https://gocharting.com/stock/'+encodeURIComponent(symbol)+'" target="_blank" rel="noopener noreferrer">فتح الشارت الكامل ↗</a>':'')+'</div><div class="chart-box"><canvas id="stockCanvas" height="290"></canvas></div><div id="perpEquitiesAnalysis"></div></section>':'')+
-    '<section class="sas-terminal-panel" id="sasAnalystConsensus">'+analystConsensusHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار المتاحة من المصادر</small></div></div><div class="news-list">'+renderNewsItems(newsFromAnalysis,5,Array.isArray(ai.news_summaries)?ai.news_summaries:[])+'</div></section>'+
     '<section class="sas-terminal-panel" id="sasTerminalShariah">'+shHtml+'</section>'+
@@ -1619,32 +1676,6 @@ function renderVerifiedTechnicalCards(classification,targets,mini){
  if(!cards.length)return '';
  return '<div class="sas-indicator-grid">'+cards.map(([label,value,note])=>'<div class="sas-indicator-card"><small>'+escHtml(label)+'</small><b>'+escHtml(value)+'</b><span>'+escHtml(note)+'</span></div>').join('')+'</div><small class="sas-data-integrity">✓ تُعرض المؤشرات التي وصلت بقيم فعلية فقط؛ لا تُعرض القيم المفقودة أو المخمّنة.</small>';
 }
-function renderAnalystConsensus(data,currentPrice){
- const d=data&&typeof data==='object'?data:{};
- const counts=d.counts&&typeof d.counts==='object'?d.counts:{};
- const percentages=d.percentages&&typeof d.percentages==='object'?d.percentages:{};
- const targets=d.targets&&typeof d.targets==='object'?d.targets:{};
- const n=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value):null;
- const moneyValue=value=>{const amount=n(value);return amount!==null&&amount>0?'$'+amount.toFixed(2):'—';};
- const total=n(d.analyst_count)||Object.values(counts).reduce((sum,value)=>sum+(n(value)||0),0);
- const current=n(currentPrice);
- const mean=n(targets.mean);
- const upside=current!==null&&current>0&&mean!==null&&mean>0?(mean-current)/current*100:null;
- const rows=[
-  ['شراء قوي',counts.strong_buy,percentages.strong_buy],
-  ['شراء',counts.buy,percentages.buy],
-  ['احتفاظ',counts.hold,percentages.hold],
-  ['بيع',counts.sell,percentages.sell],
-  ['بيع قوي',counts.strong_sell,percentages.strong_sell]
- ].filter(row=>n(row[1])!==null||n(row[2])!==null);
- const ratingHtml=rows.map(row=>'<div class="analyst-rating-row"><span>'+escHtml(row[0])+'</span><b>'+escHtml(n(row[1])===null?'—':String(n(row[1])))+'</b><small>'+escHtml(n(row[2])===null?'—':n(row[2]).toFixed(1)+'%')+'</small></div>').join('');
- return '<div class="analyst-consensus-card"><div class="analyst-consensus-head"><b>إجماع المحللين</b><span>عدد المحللين: '+escHtml(total?String(total):'—')+'</span></div>'+
-  (ratingHtml?'<div class="analyst-rating-list">'+ratingHtml+'</div>':'<p class="analyst-empty">لا تتوفر أعداد تقييمات مفصلة للفترة الحالية.</p>')+
-  '<div class="analyst-target-grid"><div><small>أعلى مستهدف</small><b>'+moneyValue(targets.high)+'</b></div><div><small>متوسط المستهدف</small><b>'+moneyValue(targets.mean)+'</b></div><div><small>أدنى مستهدف</small><b>'+moneyValue(targets.low)+'</b></div><div><small>الهدف الوسيط</small><b>'+moneyValue(targets.median)+'</b></div></div>'+
-  (upside===null?'':'<p class="analyst-upside">الفرق الحسابي عن السعر الحالي: <b class="'+(upside>=0?'up':'down')+'">'+(upside>=0?'+':'')+upside.toFixed(1)+'%</b></p>')+
-  '<small>المصدر: Finnhub · أهداف المحللين ليست ضمانًا للسعر المستقبلي.</small></div>';
-}
-
 function renderCuspWealthMetrics(cusp){
  const data=cusp&&typeof cusp==='object'?cusp:{};
  const metrics=data.metrics&&typeof data.metrics==='object'?data.metrics:{};
@@ -3122,3 +3153,6 @@ async function continueTerms(){
   alert(e.message);
  }
 }
+
+// Keep the dedicated momentum feed fresh only while its tab is open.
+setInterval(()=>{if(document.visibilityState==='visible'&&terminalState?.tab==='momentum')void loadMomentumRadar(true);},30000);
