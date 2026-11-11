@@ -927,7 +927,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
       4) high-dollar-volume names.
     Detailed OHLCV confirmation happens after staging.
     """
-    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "tradingview_mcp", "finviz_speculative")
+    source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "tradingview_mcp")
     source_counts = {name: 0 for name in source_names}
     source_errors = {}
 
@@ -940,7 +940,6 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             _discover_panwatch(client, price_min, price_max),
             _discover_licensed_market_data(client, price_min, price_max),
             discover_tradingview_mcp(price_min, price_max),
-            _discover_finviz_speculative(client),
             return_exceptions=True,
         )
 
@@ -1067,17 +1066,10 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
     # not the confirmation or anti-chase rules.
     staging_limit = min(max(settings.radar_staging_limit, 180), 300)
     candidates_by_symbol = {}
-    finviz_lane = sorted(
-        [row for row in universe if row.get("finviz_speculative") is True],
-        key=lambda row: (
-            _f(row.get("change_pct")),
-            _f(row.get("price")) * _f(row.get("volume")),
-        ),
-        reverse=True,
-    )
     lane_plan = (
-        # Reserve explicit staging capacity for the user's combined Finviz filter.
-        (finviz_lane, min(60, max(20, staging_limit // 3))),
+        # The legacy SAS discovery lanes run throughout supported market sessions.
+        # Finviz is intentionally kept out of this all-day scan and runs only in
+        # the separate premarket watchlist job.
         (quiet, max(35, staging_limit // 4)),
         (gainers, max(35, staging_limit // 4)),
         (by_volume, max(25, staging_limit // 6)),
