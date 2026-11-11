@@ -1,40 +1,12 @@
-/* SAS PRO — momentum radar replacement for analyst tab */
-.momentum-radar-panel{padding:16px;border:1px solid rgba(66,232,210,.22);border-radius:20px;background:linear-gradient(145deg,rgba(6,24,34,.94),rgba(2,10,17,.98));}
-.momentum-radar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.momentum-radar-heading{display:flex;align-items:center;gap:12px;min-width:0}
-.momentum-radar-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border:1px solid rgba(66,232,210,.35);border-radius:15px;background:rgba(66,232,210,.08);font-size:25px;color:#42e8d2}
-.momentum-radar-kicker{display:block;color:#42e8d2;font-size:9px;font-weight:900;letter-spacing:1px}
-.momentum-radar-heading h2{margin:3px 0;color:#effcff;font-size:20px}
-.momentum-radar-heading p{margin:0;color:#8ea9b3;font-size:11px;line-height:1.6}
-.momentum-radar-refresh{flex:0 0 auto;border:1px solid rgba(66,232,210,.35);border-radius:12px;padding:10px 13px;background:rgba(66,232,210,.08);color:#baf8ef;font-weight:900}
-.momentum-radar-refresh:disabled{opacity:.55;cursor:wait}
-.momentum-radar-rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:15px 0}
-.momentum-radar-rules>div{padding:12px 10px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(255,255,255,.025);min-width:0}
-.momentum-radar-rules small,.momentum-radar-rules b{display:block}
-.momentum-radar-rules small{color:#8ea9b3;font-size:9px}
-.momentum-radar-rules b{margin-top:6px;color:#eafcff;font-size:13px}
-.momentum-radar-status{display:flex;align-items:center;gap:9px;padding:11px 13px;border:1px solid rgba(66,232,210,.15);border-radius:12px;background:rgba(66,232,210,.045);color:#a9c4cc;font-size:10px}
-.momentum-radar-status i{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#42e8d2;box-shadow:0 0 9px #42e8d2}
-.momentum-radar-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
-.momentum-radar-summary>div{padding:11px;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.025)}
-.momentum-radar-summary small,.momentum-radar-summary b{display:block}
-.momentum-radar-summary small{color:#819ba5;font-size:9px}
-.momentum-radar-summary b{margin-top:5px;color:#effcff;font-size:17px}
-.momentum-radar-filters{display:flex;gap:7px;margin:14px 0 10px}
-.momentum-radar-filters button{border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:9px 13px;background:rgba(255,255,255,.025);color:#9fb7bf;font-size:10px;font-weight:850}
-.momentum-radar-filters button.active{border-color:rgba(66,232,210,.42);background:rgba(66,232,210,.1);color:#c9fff5}
-.momentum-radar-filters button span{display:inline-grid;place-items:center;min-width:19px;margin-right:5px;padding:2px 5px;border-radius:8px;background:rgba(255,255,255,.08)}
-.momentum-radar-list{display:grid;gap:9px}
-.momentum-stock-card{padding:13px;border:1px solid rgba(66,232,210,.15);border-radius:15px;background:linear-gradient(135deg,rgba(7,29,38,.88),rgba(2,12,19,.94))}
-.momentum-stock-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.momentum-stock-symbol{font-size:17px;font-weight:1000;color:#f2ffff}
-.momentum-stock-change{color:#42e8a7;font-size:13px;font-weight:950;direction:ltr}
-.momentum-stock-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
-.momentum-stock-meta>div{padding:8px;border-radius:10px;background:rgba(255,255,255,.025)}
-.momentum-stock-meta small,.momentum-stock-meta b{display:block}
-.momentum-stock-meta small{color:#829ca6;font-size:8px}
-.momentum-stock-meta b{margin-top:4px;color:#dff9fc;font-size:11px}
-.momentum-stock-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;color:#79949e;font-size:9px}
-.momentum-radar-empty{padding:25px 14px;border:1px dashed rgba(66,232,210,.2);border-radius:14px;text-align:center;color:#91a9b2;font-size:11px;line-height:1.8}
-.momentum-radar-disclaimer{margin:13px 0 0;color:#718b95;font-size:9px;line-height:1.8}
-@media(max-width:600px){.momentum-radar-panel{padding:12px}.momentum-radar-head{align-items:flex-start}.momentum-radar-heading{gap:8px}.momentum-radar-icon{flex-basis:40px;height:40px;border-radius:12px}.momentum-radar-heading h2{font-size:16px}.momentum-radar-heading p{font-size:9px}.momentum-radar-refresh{padding:8px 9px;font-size:10px}.momentum-radar-rules{grid-template-columns:repeat(2,minmax(0,1fr))}.momentum-stock-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* SAS PRO — clean momentum radar list */
+.momentum-radar-panel{padding:16px;border:1px solid rgba(66,232,210,.2);border-radius:18px;background:linear-gradient(145deg,rgba(6,24,34,.94),rgba(2,10,17,.98))}
+.momentum-radar-title{margin:0 0 18px;color:#effcff;font-size:20px;font-weight:950}
+.momentum-radar-list-title{margin:0 0 10px;color:#a8c6cf;font-size:13px;font-weight:850}
+.momentum-radar-list{display:grid;gap:8px}
+.momentum-stock-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border:1px solid rgba(66,232,210,.14);border-radius:13px;background:rgba(255,255,255,.025)}
+.momentum-stock-symbol{color:#f2ffff;font-size:16px;font-weight:1000;direction:ltr}
+.momentum-stock-detected{display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:#dff9fc;text-align:right}
+.momentum-stock-detected small{color:#829ca6;font-size:9px}
+.momentum-stock-detected time{font-size:11px;font-weight:750;direction:rtl}
+.momentum-radar-empty{padding:22px 14px;border:1px dashed rgba(66,232,210,.2);border-radius:13px;text-align:center;color:#91a9b2;font-size:11px;line-height:1.8}
+@media(max-width:600px){.momentum-radar-panel{padding:12px}.momentum-radar-title{font-size:18px}.momentum-stock-row{padding:11px 12px}.momentum-stock-symbol{font-size:15px}.momentum-stock-detected time{font-size:10px}}

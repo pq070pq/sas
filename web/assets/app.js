@@ -324,64 +324,49 @@ async function loadRadarSnapshot(){
  })();
  return radarSnapshotLoadPromise;
 }
-let momentumRadarView='active';
 let momentumRadarLoadedAt=0;
 let momentumRadarLoading=false;
-let momentumRadarData={active:[],history:[]};
-function setMomentumRadarView(view){
- momentumRadarView=view==='history'?'history':'active';
- document.querySelectorAll('[data-momentum-view]').forEach(button=>button.classList.toggle('active',button.dataset.momentumView===momentumRadarView));
- renderMomentumRadar();
+let momentumRadarTimer=null;
+let momentumRadarRows=[];
+function formatMomentumDetectionTime(value){
+ if(!value)return 'وقت الرصد غير متاح';
+ const date=new Date(value);
+ if(Number.isNaN(date.getTime()))return 'وقت الرصد غير متاح';
+ return date.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 }
 function renderMomentumRadar(){
  const list=document.getElementById('momentumRadarList');
- const active=momentumRadarData.active||[];
- const history=momentumRadarData.history||[];
- const activeCount=document.getElementById('momentumActiveCount');
- const historyCount=document.getElementById('momentumHistoryCount');
- if(activeCount)activeCount.textContent=active.length.toLocaleString('ar-SA');
- if(historyCount)historyCount.textContent=history.length.toLocaleString('ar-SA');
- const summary=document.getElementById('momentumRadarSummary');
- if(summary)summary.innerHTML='<div><small>فرص نشطة</small><b>'+active.length.toLocaleString('ar-SA')+'</b></div><div><small>فرص في السجل</small><b>'+history.length.toLocaleString('ar-SA')+'</b></div><div><small>آخر تحديث</small><b>'+escHtml(momentumRadarData.checked_at?formatDateTime(momentumRadarData.checked_at):'—')+'</b></div>';
  if(!list)return;
- const rows=momentumRadarView==='history'?history:active;
- if(!rows.length){list.innerHTML='<div class="momentum-radar-empty">'+(momentumRadarView==='history'?'لا توجد فرص زخم منتهية في السجل حتى الآن.':'لا توجد فرص زخم مؤكدة حاليًا. يستمر الرادار الآلي في الفحص خلال جلسات السوق.')+'</div>';return;}
- list.innerHTML=rows.map(row=>{
+ if(!momentumRadarRows.length){
+  list.innerHTML='<div class="momentum-radar-empty">لا توجد أسهم مرصودة حاليًا.</div>';
+  return;
+ }
+ list.innerHTML=momentumRadarRows.map(row=>{
   const symbol=String(row.symbol||'—');
-  const price=Number(row.current_price??row.entry_price);
-  const change=Number(row.change_from_open_pct);
-  const volume=Number(row.volume);
-  const floatShares=Number(row.float_shares);
-  const date=row.evaluated_at||row.created_at;
-  const money=Number.isFinite(price)&&price>0?"$"+price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
-  const changeText=Number.isFinite(change)?(change>=0?'+':'')+change.toFixed(2)+'%':'—';
-  const volumeText=Number.isFinite(volume)&&volume>0?volume.toLocaleString('en-US'):'غير متاح';
-  const floatText=Number.isFinite(floatShares)&&floatShares>0?(floatShares/1000000).toFixed(2)+'M':'غير متاح';
-  const status=momentumRadarView==='history'?'منتهية':'نشطة';
-  return '<article class="momentum-stock-card"><div class="momentum-stock-top"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-change">'+escHtml(changeText)+' من الافتتاح</span></div><div class="momentum-stock-meta"><div><small>السعر الحالي</small><b>'+escHtml(money)+'</b></div><div><small>حجم التداول</small><b>'+escHtml(volumeText)+'</b></div><div><small>الأسهم الحرة</small><b>'+escHtml(floatText)+'</b></div></div><div class="momentum-stock-foot"><span>الحالة: '+status+'</span><span>آخر تحقق: '+escHtml(date?formatDateTime(date):'—')+'</span><span>القناة: '+(row.delivery_status==='sent'?'تم الإرسال':row.delivery_status==='pending'?'بانتظار الإرسال':'غير مرسل')+'</span></div></article>';
+  const detectedAt=row.created_at||row.evaluated_at||row.detected_at;
+  const detectedLabel=formatMomentumDetectionTime(detectedAt);
+  return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
  }).join('');
 }
 async function loadMomentumRadar(force=false){
  if(momentumRadarLoading)return;
  if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
- const status=document.getElementById('momentumRadarStatus');
- const button=document.getElementById('momentumRadarRefresh');
+ const list=document.getElementById('momentumRadarList');
  momentumRadarLoading=true;
- if(button)button.disabled=true;
- if(status)status.innerHTML='<i></i><span>جارٍ جلب آخر نتائج رادار الزخم…</span>';
+ if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ تحميل الأسهم المرصودة…</div>';
  try{
   const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
-  const onlySpeculative=items=>(Array.isArray(items)?items:[]).filter(row=>row&&row.radar_type==='speculative');
-  momentumRadarData={active:onlySpeculative(data.active),history:onlySpeculative(data.history),checked_at:data.checked_at||new Date().toISOString()};
+  const active=Array.isArray(data.active)?data.active:[];
+  momentumRadarRows=active
+   .filter(row=>row&&row.radar_type==='speculative')
+   .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
   momentumRadarLoadedAt=Date.now();
   renderMomentumRadar();
-  if(status)status.innerHTML='<i></i><span>متصل — آخر تحقق '+escHtml(formatDateTime(momentumRadarData.checked_at))+' بتوقيت الرياض · التحديث التلقائي كل 30 ثانية أثناء فتح القسم</span>';
  }catch(error){
-  if(status)status.innerHTML='<i></i><span>تعذر تحديث الرادار: '+escHtml(error?.message||'خطأ اتصال')+' — احتفظنا بالنتائج السابقة</span>';
-  renderMomentumRadar();
+  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة. حاول مرة أخرى بعد قليل.</div>';
+  console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
  }finally{
   momentumRadarLoading=false;
-  if(button)button.disabled=false;
  }
 }
 function switchTerminalTab(tab){
@@ -391,8 +376,13 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.terminal-tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
- if(tab==='momentum'){void loadMomentumRadar();}
-
+ if(tab==='momentum'){
+  void loadMomentumRadar();
+  if(!momentumRadarTimer)momentumRadarTimer=setInterval(()=>loadMomentumRadar(true),30000);
+ }else if(momentumRadarTimer){
+  clearInterval(momentumRadarTimer);
+  momentumRadarTimer=null;
+ }
 }
 async function initTerminal(){
  const backBtn=document.getElementById('adminBackBtn');
