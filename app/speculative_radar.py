@@ -437,6 +437,77 @@ async def _fmp_float_shares(client: httpx.AsyncClient, symbol: str) -> float | N
     return None
 
 
+async def premarket_watchlist_scan() -> dict:
+    """Build the daily pre-open website watchlist without sending Telegram messages.
+
+    Runs from the combined Finviz discovery lane and stores one row per ticker
+    and New York trading date. The regular verified publisher can later promote
+    an eligible watchlist row to a channel report using the same idempotency key.
+    """
+    from .scanner import discover_low_price_stocks
+
+    session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    discovered = await discover_low_price_stocks(price_min=0.30, price_max=6.00)
+    unique = {}
+    for row in discovered or []:
+        if not isinstance(row, dict) or row.get("finviz_speculative") is not True:
+            continue
+        symbol = str(row.get("symbol") or "").upper().strip()
+        price = _number(row.get("price"))
+        volume = _number(row.get("volume"))
+        if not symbol or price is None or not 0.30 <= price <= 6.00 or volume is None:
+            continue
+        unique.setdefault(symbol, row)
+
+    saved = 0
+    refreshed = 0
+    async with SessionLocal() as db:
+        for symbol, row in unique.items():
+            key = speculative_report_key(symbol, session_date)
+            payload = {
+                "symbol": symbol,
+                "price": _number(row.get("price")),
+                "volume": _number(row.get("volume")),
+                "quote_source": row.get("source") or "Finviz public screener",
+                "radar_type": "speculative",
+                "premarket_watchlist": True,
+                "finviz_filter": row.get("finviz_filter") or "avgvol>500K,float<20M,RVOL>2,change>=5%",
+            }
+            opportunity = (await db.execute(
+                select(SpeculativeOpportunity).where(SpeculativeOpportunity.report_key == key)
+            )).scalars().first()
+            if opportunity is None:
+                db.add(SpeculativeOpportunity(
+                    symbol=symbol,
+                    session_date=session_date,
+                    report_key=key,
+                    payload=json.dumps(payload, ensure_ascii=False),
+                    status="active",
+                    delivery_status="watchlist",
+                    entry_price=payload["price"],
+                    current_price=payload["price"],
+                ))
+                saved += 1
+            elif opportunity.status == "active" and opportunity.delivery_status == "watchlist":
+                # Refresh the observation without changing the original detection time.
+                opportunity.payload = json.dumps(payload, ensure_ascii=False)
+                opportunity.current_price = payload["price"]
+                opportunity.evaluated_at = datetime.now(ZoneInfo("UTC"))
+                refreshed += 1
+        await db.commit()
+
+    result = {
+        "status": "completed",
+        "session_date": session_date,
+        "discovered": len(unique),
+        "saved": saved,
+        "refreshed": refreshed,
+        "telegram_sent": 0,
+    }
+    logger.info("SPECULATIVE_PREMARKET_WATCHLIST %s", result)
+    return result
+
+
 async def speculative_radar_cycle() -> dict:
     """Discover $0.30-$6 US stocks through the combined Finviz + SAS filter and publish verified matches.
 
