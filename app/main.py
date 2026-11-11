@@ -2996,13 +2996,8 @@ def _rank_perpequities_movers(assets):
 async def perpequities_market_movers(_: dict = Depends(require_pro)):
     """Independent US cash-equity gainers/losers for the current radar session."""
     status = market_status()
-    if not stock_radar_enabled():
-        return {
-            "available": False, "assets": [], "gainers": [], "losers": [],
-            "price_min": 0.30, "price_max": 15.00,
-            "market_session": status.get("session"),
-            "message_ar": "تظهر حركة الأسهم عند توفر جلسة رصد وبيانات سوق موثوقة.",
-        }
+    # Market movers should remain visible outside live scan windows too.
+    # Providers return the latest available session snapshot while US markets are closed.
     try:
         from .scanner import discover_market_movers
         payload = await asyncio.wait_for(discover_market_movers(), timeout=25)
@@ -3011,15 +3006,17 @@ async def perpequities_market_movers(_: dict = Depends(require_pro)):
             "source": payload.get("source") or "US live market data",
             "price_min": 0.30, "price_max": 15.00,
             "market_session": status.get("session"),
+            "market_status": status.get("label_ar"),
+            "is_live_session": bool(stock_radar_enabled()),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
     except Exception as exc:
-        logger.warning("NASDAQ market movers failed: %s", type(exc).__name__)
+        logger.warning("US market movers failed: %s", type(exc).__name__)
         return {
             "available": False, "assets": [], "gainers": [], "losers": [],
             "price_min": 0.30, "price_max": 15.00,
             "market_session": status.get("session"),
-            "message_ar": "تعذر جلب بيانات حركة ناسداك مؤقتًا؛ ستتم المحاولة في التحديث التالي.",
+            "message_ar": "تعذر جلب بيانات الأسهم الأمريكية مؤقتًا؛ ستتم المحاولة في التحديث التالي.",
         }
 
 
