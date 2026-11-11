@@ -214,11 +214,8 @@ async def scheduler():
                             retry_number,
                         )
 
-                try:
-                    from .speculative_radar import speculative_radar_cycle
-                    await speculative_radar_cycle()
-                except Exception:
-                    logger.exception("Speculative radar cycle failed; main radar remains unaffected.")
+                # Finviz is a premarket-only watchlist filter. The legacy SAS radar
+                # above remains the all-day scanner and keeps its existing channel gate.
 
             await weekly_radar_report()
             logger.info(
