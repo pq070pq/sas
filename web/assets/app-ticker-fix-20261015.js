@@ -285,11 +285,11 @@ function readLocalJson(key,fallback){
  try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback;}
  catch(error){console.warn('SAS PRO local cache ignored:',key,error?.message||error);return fallback;}
 }
-const savedRadarSnapshot=readLocalJson('saspro_radar_snapshot',[]);
-const savedPreliminarySnapshot=readLocalJson('saspro_preliminary_radar_snapshot',null);
+const savedRadarSnapshot=[]; // Server scan response is authoritative; never seed current opportunities from a browser cache.
+const savedPreliminarySnapshot=null; // Avoid showing old preliminary candidates after a new empty scan.
 const currentUsSessionDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const savedPreliminaryRows=Array.isArray(savedPreliminarySnapshot?.stocks)&&String(savedPreliminarySnapshot?.session_date||'')===currentUsSessionDate?savedPreliminarySnapshot.stocks:[];
-const terminalState={ticker:[],radar:Array.isArray(savedRadarSnapshot)?savedRadarSnapshot:[],radarLifecycle:{active:[],history:[]},preliminaryRadar:savedPreliminaryRows.filter(x=>x&&String(x.symbol||'').trim()).slice(0,12).map(x=>({...x,_radar_preliminary_candidate:true})),perpAssets:{},watch:readLocalJson('saspro_watchlist',[]),timer:null,moversTimer:null,newsTimer:null,newsItems:[],newsFilter:'all',moversRefreshing:false,tab:'dashboard',refreshing:false,radarScanning:false};
+const terminalState={ticker:[],radar:[],radarLifecycle:{active:[],history:[]},preliminaryRadar:savedPreliminaryRows.filter(x=>x&&String(x.symbol||'').trim()).slice(0,12).map(x=>({...x,_radar_preliminary_candidate:true})),perpAssets:{},watch:readLocalJson('saspro_watchlist',[]),timer:null,moversTimer:null,newsTimer:null,newsItems:[],newsFilter:'all',moversRefreshing:false,tab:'dashboard',refreshing:false,radarScanning:false};
 let radarSnapshotLastChecked=0;
 let radarSnapshotLoadPromise=null;
 function escHtml(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
@@ -339,20 +339,7 @@ async function loadRadarSnapshot(){
  if(radarSnapshotLoadPromise)return radarSnapshotLoadPromise;
  radarSnapshotLastChecked=Date.now();
  radarSnapshotLoadPromise=(async()=>{
-  let cachedConfirmed=[],cachedPreliminary=[],cacheIsCurrentSession=false;
-  try{
-   const savedConfirmed=JSON.parse(localStorage.getItem('saspro_radar_snapshot')||'[]');
-   const savedPreliminary=JSON.parse(localStorage.getItem('saspro_preliminary_radar_snapshot')||'null');
-   cacheIsCurrentSession=!!savedPreliminary&&String(savedPreliminary.session_date||'')===String(currentUsSessionDate||'');
-   if(cacheIsCurrentSession){
-    if(Array.isArray(savedConfirmed))cachedConfirmed=savedConfirmed;
-    if(Array.isArray(savedPreliminary.stocks))cachedPreliminary=savedPreliminary.stocks
-     .filter(stock=>stock&&String(stock.symbol||stock.ticker||'').trim())
-     .slice(0,12).map(stock=>({...stock,_radar_preliminary_candidate:true}));
-    if(!terminalState.radar.length&&cachedConfirmed.length)terminalState.radar=cachedConfirmed;
-    if(!terminalState.preliminaryRadar.length&&cachedPreliminary.length)terminalState.preliminaryRadar=cachedPreliminary;
-   }
-  }catch(e){console.warn('SAS PRO local radar snapshot unavailable:',e?.message||e);}
+  // No local opportunity fallback: stale browser snapshots must never appear as current radar results.
   try{
    // Normal page opening reads the saved server snapshot; it must not launch a slow scan.
    const [d,lifecycle]=await Promise.all([api('/api/radar/scan',{timeoutMs:12000,retries:0}),api('/api/radar/opportunities',{timeoutMs:12000,retries:0}).catch(()=>null)]);
@@ -362,16 +349,9 @@ async function loadRadarSnapshot(){
     const serverPreliminary=Array.isArray(d.preliminary_stocks)
      ?d.preliminary_stocks.filter(stock=>stock&&String(stock.symbol||stock.ticker||'').trim()).slice(0,12).map(stock=>({...stock,_radar_preliminary_candidate:true}))
      :null;
-    const sameServerSession=String(d.session_date||currentUsSessionDate||'')===String(currentUsSessionDate||'');
-    // Do not erase a valid same-session snapshot when an empty response arrives during a transient server/data gap.
-    terminalState.radar=serverConfirmed.length?serverConfirmed:(cacheIsCurrentSession&&cachedConfirmed.length?cachedConfirmed:[]);
-    if(serverPreliminary&&serverPreliminary.length){
-     terminalState.preliminaryRadar=serverPreliminary;
-    }else if(serverPreliminary&&serverPreliminary.length===0){
-     terminalState.preliminaryRadar=(cacheIsCurrentSession&&sameServerSession&&cachedPreliminary.length)?cachedPreliminary:[];
-    }else{
-     terminalState.preliminaryRadar=cacheIsCurrentSession&&sameServerSession?cachedPreliminary:[];
-    }
+    // Empty server results are meaningful: clear stale opportunities instead of restoring localStorage.
+    terminalState.radar=serverConfirmed;
+    terminalState.preliminaryRadar=serverPreliminary||[];
     try{
      localStorage.setItem('saspro_radar_snapshot',JSON.stringify(terminalState.radar));
      localStorage.setItem('saspro_preliminary_radar_snapshot',JSON.stringify({
@@ -594,9 +574,8 @@ function renderMarketStrip(s){
 }
 function renderDashboard(d){
  const r=d.radar||{};
- // Keep fresh manual-scan results when the background dashboard endpoint still has an empty/stale snapshot.
- // A completed manual scan is newer than the persisted dashboard snapshot; do not let polling erase it.
- if(Array.isArray(r.stocks) && (r.stocks.length>0 || terminalState.radar.length===0)) terminalState.radar=r.stocks;
+ // Radar opportunities are owned by /api/radar/scan and the completed scan job.
+ // The dashboard summary can lag behind a manual scan; never let it reinsert older symbols.
  const historical=Boolean(r.historical);
  const enabled=Boolean(r.enabled);
  const market=d.market||{};
@@ -740,8 +719,18 @@ function renderDashboard(d){
 function renderRadarMovementSignals(){
  const el=document.getElementById('liveMovers');
  if(!el)return;
- const stocks=(Array.isArray(terminalState.radar)?terminalState.radar:[])
+ // Include real preliminary scan candidates as watch-only rows; do not wait for a confirmed signal.
+ const bySymbol=new Map();
+ [...(Array.isArray(terminalState.radar)?terminalState.radar:[]),
+  ...(Array.isArray(terminalState.preliminaryRadar)?terminalState.preliminaryRadar:[])]
   .filter(x=>x&&String(x.symbol||x.ticker||'').trim())
+  .forEach(x=>{
+   const symbol=String(x.symbol||x.ticker).trim().toUpperCase();
+   const previous=bySymbol.get(symbol);
+   const confirmed=(x.opportunity_status||x.classification?.opportunity_status)==='confirmed'||x.radar_tier==='confirmed';
+   if(!previous||confirmed)bySymbol.set(symbol,{...x,_preliminary:!confirmed&&Boolean(x._radar_preliminary_candidate)});
+  });
+ const stocks=[...bySymbol.values()]
   .map(x=>({...x,_move:Number(x.live_change_pct??x.change_pct??x.change_percent??x.day_change_pct??x.change)}))
   .filter(x=>{
    const exchange=String(x.exchange||'').toUpperCase();
@@ -754,6 +743,7 @@ function renderRadarMovementSignals(){
  const price=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?'$'+n.toFixed(2):'—';};
  const conditionTags=x=>{
   const c=x.radar_checks||{},cl=x.classification||{},tags=[];
+  if(x._preliminary)tags.push('مرشح أولي • غير مؤكد');
   if(c.momentum_label)tags.push('الزخم: '+c.momentum_label);
   else if(c.momentum)tags.push('زخم مرصود');
   if(c.sas_core)tags.push('اجتاز SAS Core');
@@ -786,7 +776,7 @@ function renderRadarMovementSignals(){
   const score=Number(x.opening_opportunity_score);
   const tags=conditionTags(x);
   return '<button type="button" class="sas-radar-mover-card" data-symbol="'+safe+'" aria-label="فتح تحليل '+safe+'">'+
-   '<span class="sas-radar-mover-rank">'+String(index+1).padStart(2,'0')+'</span>'+
+   '<span class="sas-radar-mover-rank">'+String(index+1).padStart(2,'0')+'</span>'+ (x._preliminary?'<span class="sas-radar-mover-watch">مراقبة</span>':'')+
    '<span class="sas-radar-mover-main"><span class="sas-radar-mover-heading"><b>'+safe+'</b><em class="'+(positive?'is-up':'is-down')+'">'+pct(change)+'</em></span>'+
    '<span class="sas-radar-mover-meta"><span>السعر <b>'+px+'</b></span>'+
    (Number.isFinite(volume)&&volume>0?'<span>الحجم <b>'+volume.toLocaleString('en-US',{maximumFractionDigits:0})+'</b></span>':'')+
@@ -845,12 +835,12 @@ function renderPerpEquitiesMovers(data){
  const assets=Array.isArray(data.assets)?data.assets:[];
  terminalState.perpAssets=Object.fromEntries(assets.map(x=>[String(x?.symbol||'').toUpperCase(),x]));
  const fmtUsd=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
- if(!data.available){
+ if(!data.available && !assets.length){
   if(gainersCount)gainersCount.textContent='0 سهم';if(losersCount)losersCount.textContent='0 سهم';
-  const empty=escHtml(data.message_ar||'لا توجد بيانات أسعار ضمن النطاق المحدد حاليًا.');
+  const empty=escHtml(data.message_ar||'لا تتوفر بيانات حركة موثوقة من مزودي السوق حاليًا.');
   gainers.innerHTML='<div class="sas-perp-movers-empty">'+empty+'</div>';losers.innerHTML='<div class="sas-perp-movers-empty">'+empty+'</div>';
   if(updated)updated.textContent='بانتظار تحديث الأسعار';
-  if(state)state.textContent='نطاق السعر $0.30–$15.00 • بيانات السوق';
+  if(state)state.textContent='نطاق السعر $0.30–$15.00 • آخر بيانات موثوقة';
   return;
  }
  const makeRows=(items,direction,emptyLabel)=>items.length?items.map((item,index)=>{
@@ -867,7 +857,7 @@ function renderPerpEquitiesMovers(data){
  if(losersCount)losersCount.textContent=losersList.length.toLocaleString('ar-SA-u-nu-latn')+' سهم';
  if(updated&&data.updated_at){const date=new Date(data.updated_at);updated.textContent='آخر تحديث: '+(Number.isFinite(date.getTime())?new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',hour12:true}).format(date)+' بتوقيت الرياض':'—');}
  else if(updated)updated.textContent='وقت التحديث غير متاح';
- if(state)state.textContent=!['premarket','regular','afterhours','night'].includes(data.market_session)?'الرادار ينتظر جلسة الرصد التالية':'مصادر بيانات السوق • $0.30–$15.00';
+ if(state)state.textContent=(!['premarket','regular','afterhours','night'].includes(data.market_session)?'آخر إغلاق متاح • ':'بيانات الجلسة الحالية • ')+'مصادر بيانات السوق • $0.30–$15.00';
 }
 function renderMacro(){
  const wanted=[

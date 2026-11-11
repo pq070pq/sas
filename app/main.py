@@ -2994,32 +2994,29 @@ def _rank_perpequities_movers(assets):
 
 @app.get("/api/market/movers")
 async def perpequities_market_movers(_: dict = Depends(require_pro)):
-    """Independent NASDAQ cash-equity gainers/losers for the current radar session."""
+    """Independent US cash-equity gainers/losers for the current radar session."""
     status = market_status()
-    if not stock_radar_enabled():
-        return {
-            "available": False, "assets": [], "gainers": [], "losers": [],
-            "price_min": 0.30, "price_max": 15.00,
-            "market_session": status.get("session"),
-            "message_ar": "تظهر حركة الأسهم عند توفر جلسة رصد وبيانات سوق موثوقة.",
-        }
+    # Market movers should remain visible outside live scan windows too.
+    # Providers return the latest available session snapshot while US markets are closed.
     try:
         from .scanner import discover_market_movers
         payload = await asyncio.wait_for(discover_market_movers(), timeout=25)
         return {
             **payload,
-            "source": payload.get("source") or "NASDAQ live market data",
+            "source": payload.get("source") or "US live market data",
             "price_min": 0.30, "price_max": 15.00,
             "market_session": status.get("session"),
+            "market_status": status.get("label_ar"),
+            "is_live_session": bool(stock_radar_enabled()),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
     except Exception as exc:
-        logger.warning("NASDAQ market movers failed: %s", type(exc).__name__)
+        logger.warning("US market movers failed: %s", type(exc).__name__)
         return {
             "available": False, "assets": [], "gainers": [], "losers": [],
             "price_min": 0.30, "price_max": 15.00,
             "market_session": status.get("session"),
-            "message_ar": "تعذر جلب بيانات حركة ناسداك مؤقتًا؛ ستتم المحاولة في التحديث التالي.",
+            "message_ar": "تعذر جلب بيانات الأسهم الأمريكية مؤقتًا؛ ستتم المحاولة في التحديث التالي.",
         }
 
 
@@ -3471,12 +3468,20 @@ async def radar_scan(fresh: int = 0, _: dict = Depends(require_pro)):
                     snapshot = await db.get(Setting, "radar_preliminary_snapshot")
                     saved = json.loads(snapshot.value or "{}") if snapshot else {}
                 if isinstance(saved, dict) and saved.get("session_date") == session_date:
-                    preliminary_stocks = [
-                        {**stock, "_radar_preliminary_candidate": True}
-                        for stock in (saved.get("stocks") or [])
-                        if isinstance(stock, dict) and str(stock.get("symbol") or stock.get("ticker") or "").strip()
-                    ][:app_limit]
-                    preliminary_scan_at = saved.get("scan_at")
+                    raw_scan_at = str(saved.get("scan_at") or "").strip()
+                    parsed_scan_at = datetime.fromisoformat(raw_scan_at.replace("Z", "+00:00")) if raw_scan_at else None
+                    if parsed_scan_at and parsed_scan_at.tzinfo is None:
+                        parsed_scan_at = parsed_scan_at.replace(tzinfo=timezone.utc)
+                    snapshot_age = (datetime.now(timezone.utc) - parsed_scan_at) if parsed_scan_at else timedelta.max
+                    # Preliminary candidates are a live watchlist, not an archive.
+                    # Expire them when the last successful scan is older than 45 minutes.
+                    if timedelta(0) <= snapshot_age <= timedelta(minutes=45):
+                        preliminary_stocks = [
+                            {**stock, "_radar_preliminary_candidate": True}
+                            for stock in (saved.get("stocks") or [])
+                            if isinstance(stock, dict) and str(stock.get("symbol") or stock.get("ticker") or "").strip()
+                        ][:app_limit]
+                        preliminary_scan_at = saved.get("scan_at")
             except Exception:
                 logger.exception("Failed to load preliminary radar snapshot")
             return {
