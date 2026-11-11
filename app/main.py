@@ -3468,12 +3468,20 @@ async def radar_scan(fresh: int = 0, _: dict = Depends(require_pro)):
                     snapshot = await db.get(Setting, "radar_preliminary_snapshot")
                     saved = json.loads(snapshot.value or "{}") if snapshot else {}
                 if isinstance(saved, dict) and saved.get("session_date") == session_date:
-                    preliminary_stocks = [
-                        {**stock, "_radar_preliminary_candidate": True}
-                        for stock in (saved.get("stocks") or [])
-                        if isinstance(stock, dict) and str(stock.get("symbol") or stock.get("ticker") or "").strip()
-                    ][:app_limit]
-                    preliminary_scan_at = saved.get("scan_at")
+                    raw_scan_at = str(saved.get("scan_at") or "").strip()
+                    parsed_scan_at = datetime.fromisoformat(raw_scan_at.replace("Z", "+00:00")) if raw_scan_at else None
+                    if parsed_scan_at and parsed_scan_at.tzinfo is None:
+                        parsed_scan_at = parsed_scan_at.replace(tzinfo=timezone.utc)
+                    snapshot_age = (datetime.now(timezone.utc) - parsed_scan_at) if parsed_scan_at else timedelta.max
+                    # Preliminary candidates are a live watchlist, not an archive.
+                    # Expire them when the last successful scan is older than 45 minutes.
+                    if timedelta(0) <= snapshot_age <= timedelta(minutes=45):
+                        preliminary_stocks = [
+                            {**stock, "_radar_preliminary_candidate": True}
+                            for stock in (saved.get("stocks") or [])
+                            if isinstance(stock, dict) and str(stock.get("symbol") or stock.get("ticker") or "").strip()
+                        ][:app_limit]
+                        preliminary_scan_at = saved.get("scan_at")
             except Exception:
                 logger.exception("Failed to load preliminary radar snapshot")
             return {
