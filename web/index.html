@@ -18,7 +18,7 @@
 <script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9" defer></script>
 <script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11" defer></script>
 
-<link rel="stylesheet" href="/assets/momentum-radar.css?v=20261111-1">
+<link rel="stylesheet" href="/assets/momentum-radar.css?v=20261111-2">
 </head>
 <body>
 <div id="sasWelcomeOverlay" class="sas-welcome-overlay" hidden aria-live="polite" role="status">
@@ -227,11 +227,12 @@
       <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • الرسم • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، الرسم، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div></section>
 
       <section id="tab-momentum" class="terminal-tab momentum-radar-panel" aria-labelledby="momentumRadarTitle">
-        <h2 id="momentumRadarTitle" class="momentum-radar-title">رادار الزخم</h2>
-        <h3 class="momentum-radar-list-title">الأسهم المرصودة</h3>
-        <div id="momentumRadarList" class="momentum-radar-list" role="status" aria-live="polite">
-          <div class="momentum-radar-empty">جارٍ تحميل الأسهم المرصودة…</div>
+        <div class="momentum-radar-head">
+          <div><h2 id="momentumRadarTitle" class="momentum-radar-title">رادار الزخم</h2><h3 class="momentum-radar-list-title">الأسهم المرصودة</h3></div>
+          <button id="momentumRadarSearchBtn" class="primary-btn momentum-radar-search-btn" type="button" onclick="searchMomentumRadar()"><span aria-hidden="true">⌕</span><b>بحث عن الأسهم</b></button>
         </div>
+        <div id="momentumRadarStatus" class="momentum-radar-status" role="status" aria-live="polite">آخر الأسهم المرصودة المحفوظة</div>
+        <div id="momentumRadarList" class="momentum-radar-list" role="status" aria-live="polite"><div class="momentum-radar-empty">اضغط «بحث عن الأسهم» لبدء الرصد وعرض النتائج هنا.</div></div>
       </section>
       <section id="tab-account" class="terminal-tab">
         <div class="account-terminal sas-profile-shell">

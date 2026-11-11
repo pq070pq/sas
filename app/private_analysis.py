@@ -9,6 +9,7 @@ from .ai_radar import analyze_stock
 from .smart_memory import dedupe_records
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze
 from .sec_edgar import sec_company_intelligence
+from .panwatch import gann_analysis
 
 
 def _safe_http_url(value):
@@ -342,7 +343,7 @@ async def build_private_analysis(symbol: str):
         except Exception:
             return fallback
 
-    quote_data, tech, events, news, fundamentals, tipranks, sec_data = await asyncio.gather(
+    quote_data, tech, events, news, fundamentals, tipranks, sec_data, gann_data = await asyncio.gather(
         bounded(quote(symbol), 8, {"symbol": symbol}),
         bounded(technical_targets(symbol), 10, {"status": "watch", "targets": []}),
         bounded(corporate_events(symbol), 10, {"splits": [], "earnings": [], "dividends": [], "material_events": []}),
@@ -350,6 +351,7 @@ async def build_private_analysis(symbol: str):
         bounded(company_fundamentals(symbol), 8, {}),
         bounded(tipranks_analysis(symbol), 10, {}),
         bounded(sec_company_intelligence(symbol), 9, {"available": False, "status": "timeout", "filings": []}),
+        bounded(gann_analysis(symbol), 12, {"status": "unavailable"}),
     )
 
     def value(result, fallback):
@@ -372,6 +374,9 @@ async def build_private_analysis(symbol: str):
     fundamentals = value(fundamentals, {})
     tipranks = value(tipranks, {})
     sec_data = value(sec_data, {"available": False, "status": "unavailable", "filings": []})
+    gann_data = value(gann_data, {"status": "unavailable"})
+    if not isinstance(gann_data, dict):
+        gann_data = {"status": "unavailable"}
     # Normalize provider results so a transient/empty response cannot abort
     # the whole private report.
     if not isinstance(quote_data, dict):
@@ -597,6 +602,22 @@ async def build_private_analysis(symbol: str):
 
     news_text = _format_news(news, ai)
 
+    gann_lines = []
+    if gann_data.get("status") == "ok":
+        pivot = gann_data.get("anchor") or {}
+        gann_lines.append(f"• المرجع: {pivot.get('type')} — {pivot.get('date')} — {_money(pivot.get('price'))}")
+        gann_lines.append(f"• المدة من المرجع: {gann_data.get('elapsed_calendar_days')} يوماً")
+        for item in (gann_data.get("time_windows") or []):
+            gann_lines.append(f"• نافذة {item.get('cycle_days')} يوماً: {item.get('date')} — متبقي {item.get('days_from_latest')} يوم")
+        if gann_data.get("square_levels"):
+            gann_lines.append("• مستويات سعرية هندسية مرجعية: " + " / ".join(_money(x) for x in gann_data["square_levels"][:8]))
+        if gann_data.get("fan_references"):
+            gann_lines.append("• مراجع زوايا السعر: " + " / ".join(f"{x['ratio']} = {_money(x['reference_price'])}" for x in gann_data["fan_references"]))
+        gann_lines.extend("• " + x for x in gann_data.get("method_notes", []))
+    else:
+        gann_lines.append("• بيانات تاريخية غير كافية لحساب الدورات بصورة مسؤولة.")
+    gann_text = "\\n".join(gann_lines)
+
     report = (
         f"🚀 <b>SAS PRO | التحليل الخاص — {html.escape(symbol)}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
@@ -611,6 +632,9 @@ async def build_private_analysis(symbol: str):
         f"🛑 الوقف: <b>{_money(stop_n)}</b>\n"
         f"{target_text}\n"
         f"{rr_block}\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "🧭 <b>الدورات والمستويات الزمنية والسعرية</b>\n"
+        f"{gann_text}\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "📰 <b>أخبار السهم</b>\n"
         f"{news_text}\n"
