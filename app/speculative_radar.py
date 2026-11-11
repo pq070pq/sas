@@ -444,10 +444,14 @@ async def premarket_watchlist_scan() -> dict:
     and New York trading date. The regular verified publisher can later promote
     an eligible watchlist row to a channel report using the same idempotency key.
     """
-    from .scanner import discover_low_price_stocks
+    from .scanner import _discover_finviz_speculative
 
     session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
-    discovered = await discover_low_price_stocks(price_min=0.30, price_max=6.00)
+    # Use the dedicated Finviz screener result directly so every ticker that
+    # passes the combined discovery filter appears in the watchlist, even before
+    # the regular-session SAS confirmation gate can evaluate live session data.
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        discovered = await _discover_finviz_speculative(client)
     unique = {}
     for row in discovered or []:
         if not isinstance(row, dict) or row.get("finviz_speculative") is not True:
