@@ -5,6 +5,7 @@ import time
 import httpx
 from .config import settings
 from .twelve_guard import call as twelve_call
+from .gann_engine import analyze_gann
 
 
 # Failed optional providers must not consume a full timeout for every symbol.
@@ -519,3 +520,10 @@ async def technical_targets(symbol: str):
         "exit": round(exit_level, 4) if exit_level is not None else None,
         "method": "swing-resistance + ATR + volume confirmation",
     }
+
+
+async def gann_analysis(symbol: str):
+    """Analyze daily price/time cycles independently of radar selection gates."""
+    history = await ohlcv(symbol, days=365, interval="1d")
+    rows = history.get("candles", []) if isinstance(history, dict) else []
+    return analyze_gann(rows)
