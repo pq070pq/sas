@@ -2731,6 +2731,27 @@ async def radar_opportunities(_: dict = Depends(require_pro), db: AsyncSession =
     }
 
 
+
+@app.post("/api/radar/opportunities/search")
+async def radar_opportunities_search(_: dict = Depends(require_pro)):
+    """Run the Finviz-only watchlist discovery for the Momentum Radar UI.
+
+    This records eligible observations as watchlist rows only. It never sends
+    Telegram messages or bypasses the normal live confirmation/publishing gate.
+    """
+    try:
+        from .speculative_radar import premarket_watchlist_scan
+        result = await premarket_watchlist_scan()
+        if not isinstance(result, dict) or result.get("status") != "completed":
+            raise HTTPException(502, "تعذر إكمال البحث عن الأسهم المرصودة.")
+        return {"ok": True, **result}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Manual momentum watchlist search failed: %s", exc)
+        raise HTTPException(502, f"فشل البحث عن الأسهم: {type(exc).__name__}") from exc
+
+
 @app.get("/api/radar/learning-profile")
 async def radar_learning_profile_api(user=Depends(telegram_user)):
     """Admin-only read of the persisted learning profile; never triggers a scan or provider request."""
