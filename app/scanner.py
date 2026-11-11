@@ -420,7 +420,7 @@ def _is_excluded_security(row):
     security_type = str(row.get("security_type") or "").upper()
     excluded = (
         "PREFERRED", "PREF ", "WARRANT", "RIGHT", "UNIT",
-        "DEPOSITARY", "ADR", "AMERICAN DEPOSITARY", "SPAC",
+        "DEPOSITARY", "ADR", "AMERICAN DEPOSITARY", "SPAC", "ETF", "FUND", "TRUST",
         "SPECIAL PURPOSE ACQUISITION",
     )
     if any(token in name for token in excluded):
