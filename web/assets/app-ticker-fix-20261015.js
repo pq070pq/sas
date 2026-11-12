@@ -511,19 +511,29 @@ async function searchMomentumRadar(){
  button.disabled=true;
  button.setAttribute('aria-busy','true');
  button.innerHTML='<span aria-hidden="true">⏳</span><b>جاري البحث…</b>';
- if(status)status.textContent='جارٍ فحص قائمة Finviz وحفظ الأسهم المطابقة في قائمة الرصد…';
+ if(status)status.textContent='جارٍ فحص مصادر الأسهم الأمريكية والتحقق من شروط رادار الزخم…';
  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ البحث عن الأسهم المطابقة…</div>';
  try{
-  const result=await api('/api/radar/opportunities/search',{method:'POST',timeoutMs:30000,retries:0});
+  const result=await api('/api/radar/opportunities/search',{method:'POST',timeoutMs:120000,retries:0});
   if(!result||result.ok!==true)throw new Error(result?.message||'لم يؤكد الخادم اكتمال البحث.');
   await loadMomentumRadar(true);
   if(momentumRadarLastError)throw momentumRadarLastError;
   const count=momentumRadarRows.length;
   const saved=Number(result.saved||0),refreshed=Number(result.refreshed||0),discovered=Number(result.discovered||0);
   const source=result.source_diagnostics||{};
+  const fallback=source.fallback||{};
   if(status){
-   if(source.status==='error')status.textContent='فشل الاتصال بمصدر Finviz: '+String(source.error||'سبب غير محدد')+' • HTTP '+String(source.http_status||'—');
+   if(fallback.used){
+    const checked=Number(fallback.candidates_checked||0);
+    const verified=Number(fallback.float_verified||discovered);
+    const fallbackError=fallback.fallback_error||source.fallback_error;
+    if(fallbackError)status.textContent='Finviz أعاد صفحة حماية HTML • تعذر تشغيل المصدر البديل: '+String(fallbackError);
+    else if(discovered===0)status.textContent='Finviz محجوب حالياً • تم تشغيل مصادر SAS البديلة وفحص '+checked.toLocaleString('ar-SA')+' مرشحاً • اجتاز شرط الأسهم الحرة '+verified.toLocaleString('ar-SA')+' • لم يجتز أي سهم جميع شروط الرادار.';
+    else if(count===0)status.textContent='المصدر البديل أكد '+discovered.toLocaleString('ar-SA')+' سهماً، لكن قائمة العرض أعادت '+count.toLocaleString('ar-SA')+' • محفوظ جديداً: '+saved.toLocaleString('ar-SA')+' • يرجى مراجعة تحميل القائمة.';
+    else status.textContent='Finviz محجوب • المصدر البديل أكد '+discovered.toLocaleString('ar-SA')+' سهماً • ظاهر في القائمة: '+count.toLocaleString('ar-SA')+' • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA');
+   }else if(source.status==='error')status.textContent='فشل الاتصال بمصدر Finviz: '+String(source.error||'سبب غير محدد')+' • HTTP '+String(source.http_status||'—');
    else if(discovered===0)status.textContent='اكتمل الاتصال بالمصدر • صفوف مستلمة: '+Number(source.rows_received||0).toLocaleString('ar-SA')+' • لا توجد مطابقات للنطاق والشروط الحالية.';
+   else if(count===0)status.textContent='المصدر أكد '+discovered.toLocaleString('ar-SA')+' سهماً، لكن القائمة لم تعرضها • محفوظ جديداً: '+saved.toLocaleString('ar-SA');
    else status.textContent='اكتمل البحث • '+count.toLocaleString('ar-SA')+' سهم مرصود • مطابقات المصدر: '+discovered.toLocaleString('ar-SA')+' • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA');
   }
  }catch(error){
