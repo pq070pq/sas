@@ -324,69 +324,6 @@ async function loadRadarSnapshot(){
  })();
  return radarSnapshotLoadPromise;
 }
-let momentumRadarLoadedAt=0;
-let momentumRadarLoading=false;
-let momentumRadarTimer=null;
-let momentumRadarRows=[];
-function formatMomentumDetectionTime(value){
- if(!value)return 'وقت الرصد غير متاح';
- const date=new Date(value);
- if(Number.isNaN(date.getTime()))return 'وقت الرصد غير متاح';
- return date.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-}
-function renderMomentumRadar(){
- const list=document.getElementById('momentumRadarList');
- if(!list)return;
- if(!momentumRadarRows.length){
-  list.innerHTML='<div class="momentum-radar-empty">لا توجد أسهم مرصودة حاليًا.</div>';
-  return;
- }
- list.innerHTML=momentumRadarRows.map(row=>{
-  const symbol=String(row.symbol||'—');
-  const detectedAt=row.created_at||row.evaluated_at||row.detected_at;
-  const detectedLabel=formatMomentumDetectionTime(detectedAt);
-  return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
- }).join('');
-}
-async function searchMomentumRadar(){
- const button=document.getElementById('momentumRadarSearchBtn');
- const list=document.getElementById('momentumRadarList');
- const status=document.getElementById('momentumRadarStatus');
- if(terminalState.radarScanning||momentumRadarLoading)return;
- if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<span aria-hidden="true">⏳</span><b>جاري البحث…</b>';}
- if(status)status.textContent='يجري فحص الأسهم الأمريكية وتحديث نتائج رادار الزخم…';
- if(list)list.innerHTML='<div class="momentum-radar-empty">📡 الرادار يمسح الأسهم الآن… ستظهر الأسهم المطابقة هنا بعد انتهاء الفحص.</div>';
- try{
-  await runRadar(false,true);
-  await loadMomentumRadar(true);
-  if(status)status.textContent=momentumRadarRows.length?'اكتمل البحث • '+momentumRadarRows.length.toLocaleString('ar-SA')+' سهم مرصود':'اكتمل البحث • لا توجد أسهم زخم مستوفية للشروط حاليًا';
- }catch(error){
-  if(status)status.textContent='تعذر إكمال البحث: '+String(error?.message||'خطأ غير معروف');
- }finally{
-  if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML='<span aria-hidden="true">⌕</span><b>بحث عن الأسهم</b>';}
- }
-}
-async function loadMomentumRadar(force=false){
- if(momentumRadarLoading)return;
- if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
- const list=document.getElementById('momentumRadarList');
- momentumRadarLoading=true;
- if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ تحميل الأسهم المرصودة…</div>';
- try{
-  const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
-  const active=Array.isArray(data.active)?data.active:[];
-  momentumRadarRows=active
-   .filter(row=>row&&row.radar_type==='speculative')
-   .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
-  momentumRadarLoadedAt=Date.now();
-  renderMomentumRadar();
- }catch(error){
-  if(list)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة: '+escHtml(String(error?.message||'حاول مرة أخرى بعد قليل'))+'</div>';
-  console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
- }finally{
-  momentumRadarLoading=false;
- }
-}
 function switchTerminalTab(tab){
  if(tab!=='search'&&activeSymbolSearchController){activeSymbolSearchController.abort();activeSymbolSearchController=null;}
  terminalState.tab=tab;
@@ -394,13 +331,6 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.terminal-tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
- if(tab==='momentum'){
-  void loadMomentumRadar();
-  if(!momentumRadarTimer)momentumRadarTimer=setInterval(()=>loadMomentumRadar(true),30000);
- }else if(momentumRadarTimer){
-  clearInterval(momentumRadarTimer);
-  momentumRadarTimer=null;
- }
 }
 async function initTerminal(){
  const backBtn=document.getElementById('adminBackBtn');
@@ -3162,5 +3092,3 @@ async function continueTerms(){
  }
 }
 
-// Keep the dedicated momentum feed fresh only while its tab is open.
-setInterval(()=>{if(document.visibilityState==='visible'&&terminalState?.tab==='momentum')void loadMomentumRadar(true);},30000);

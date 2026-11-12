@@ -83,36 +83,6 @@ async def recover_interrupted_radar_runs():
     return recovered
 
 
-_last_premarket_watchlist_date = None
-
-
-async def run_daily_premarket_watchlist_if_due(status: dict | None = None) -> bool:
-    """Run the Finviz/SAS watchlist once daily, one hour before the NY open."""
-    global _last_premarket_watchlist_date
-    et = ZoneInfo("America/New_York")
-    now_et = datetime.now(et)
-    if now_et.weekday() >= 5 or not (now_et.hour == 8 and now_et.minute >= 30 or now_et.hour == 9 and now_et.minute < 30):
-        return False
-    status = status or market_status()
-    if bool(status.get("holiday")) or str(status.get("session") or "").lower() != "premarket":
-        return False
-    session_date = now_et.strftime("%Y-%m-%d")
-    if _last_premarket_watchlist_date == session_date:
-        return False
-    # Mark before awaiting the scan so overlapping scheduler cycles cannot start duplicates.
-    _last_premarket_watchlist_date = session_date
-    try:
-        from .speculative_radar import premarket_watchlist_scan
-        result = await premarket_watchlist_scan()
-        logger.info("Daily premarket momentum scan finished: %s", result)
-        return True
-    except Exception:
-        # Allow a later scheduler cycle in the same pre-open window to retry.
-        _last_premarket_watchlist_date = None
-        logger.exception("Daily premarket momentum scan failed.")
-        return False
-
-
 async def scheduler():
     """Run the recurring SAS PRO orchestration loop."""
     # Lazy import avoids a module cycle: jobs keeps the compatibility export
@@ -174,7 +144,6 @@ async def scheduler():
             logger.info("Scheduler: market brief cycle completed.")
 
             status = market_status()
-            await run_daily_premarket_watchlist_if_due(status)
             if status["holiday"] or status["session"] == "weekend":
                 logger.info("Scheduler mode: holiday/weekend radar.")
                 # ثلاث رسائل مستقلة: مؤشرات السوق، بيتكوين، وموجز الأخبار.
@@ -213,9 +182,6 @@ async def scheduler():
                             "RADAR_AUTO_RETRY attempt=%d/2 failed; scheduler will continue.",
                             retry_number,
                         )
-
-                # Finviz is a premarket-only watchlist filter. The legacy SAS radar
-                # above remains the all-day scanner and keeps its existing channel gate.
 
             await weekly_radar_report()
             logger.info(
