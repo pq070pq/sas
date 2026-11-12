@@ -438,117 +438,8 @@ async function loadRadarLearning(force=false){
  })();
  return radarLearningLoadPromise;
 }
-let momentumRadarLoadedAt=0;
-let momentumRadarLoading=false;
-let momentumRadarTimer=null;
-let momentumRadarRows=[];
-let momentumRadarLastError=null;
-function formatMomentumDetectionTime(value){
- if(!value)return 'وقت الرصد غير متاح';
- const date=new Date(value);
- if(Number.isNaN(date.getTime()))return 'وقت الرصد غير متاح';
- return date.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-}
-function renderMomentumRadar(){
- const list=document.getElementById('momentumRadarList');
- if(!list)return;
- if(!momentumRadarRows.length){
-  list.innerHTML='<div class="momentum-radar-empty">لا توجد أسهم مرصودة حاليًا.</div>';
-  return;
- }
- list.innerHTML=momentumRadarRows.map(row=>{
-  const symbol=String(row.symbol||'—');
-  const detectedAt=row.created_at||row.evaluated_at||row.detected_at;
-  const detectedLabel=formatMomentumDetectionTime(detectedAt);
-  return '<article class="momentum-stock-row"><b class="momentum-stock-symbol">'+escHtml(symbol)+'</b><span class="momentum-stock-detected"><small>وقت الرصد</small><time>'+escHtml(detectedLabel)+'</time></span></article>';
- }).join('');
-}
-async function loadMomentumRadar(force=false){
- if(momentumRadarLoading)return;
- if(!force&&Date.now()-momentumRadarLoadedAt<20000)return;
- const list=document.getElementById('momentumRadarList');
- momentumRadarLoading=true;
- if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ تحميل الأسهم المرصودة…</div>';
- try{
-  const data=await api('/api/radar/opportunities',{timeoutMs:12000,retries:0});
-  const active=Array.isArray(data.active)?data.active:[];
-  const uniqueBySymbol=new Map();
-  active
-   .filter(row=>row&&row.radar_type==='speculative'&&String(row.symbol||'').trim())
-   .forEach(row=>{
-    const symbol=String(row.symbol).trim().toUpperCase();
-    const previous=uniqueBySymbol.get(symbol);
-    if(!previous){
-     uniqueBySymbol.set(symbol,row);
-     return;
-    }
-    // Keep the first detection timestamp stable; refresh the remaining fields.
-    const firstDetected=[previous.created_at,row.created_at]
-     .filter(Boolean)
-     .sort((a,b)=>new Date(a)-new Date(b))[0]||previous.created_at;
-    uniqueBySymbol.set(symbol,{...row,created_at:firstDetected});
-   });
-  momentumRadarRows=[...uniqueBySymbol.values()]
-   .sort((a,b)=>new Date(b.created_at||b.evaluated_at||0)-new Date(a.created_at||a.evaluated_at||0));
-  momentumRadarLoadedAt=Date.now();
-  momentumRadarLastError=null;
-  renderMomentumRadar();
- }catch(error){
-  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">تعذر تحميل الأسهم المرصودة. حاول مرة أخرى بعد قليل.</div>';
-  momentumRadarLastError=error;
-  console.warn('SAS PRO momentum radar refresh failed:',error?.message||error);
- }finally{
-  momentumRadarLoading=false;
- }
-}
-
-async function searchMomentumRadar(){
- const button=document.getElementById('momentumRadarSearchBtn');
- const status=document.getElementById('momentumRadarStatus');
- const list=document.getElementById('momentumRadarList');
- if(!button||button.disabled)return;
- const original=button.innerHTML;
- button.disabled=true;
- button.setAttribute('aria-busy','true');
- button.innerHTML='<span aria-hidden="true">⏳</span><b>جاري البحث…</b>';
- if(status)status.textContent='جارٍ فحص مصادر الأسهم الأمريكية والتحقق من شروط رادار الزخم…';
- if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">جارٍ البحث عن الأسهم المطابقة…</div>';
- try{
-  const result=await api('/api/radar/opportunities/search',{method:'POST',timeoutMs:120000,retries:0});
-  if(!result||result.ok!==true)throw new Error(result?.message||'لم يؤكد الخادم اكتمال البحث.');
-  await loadMomentumRadar(true);
-  if(momentumRadarLastError)throw momentumRadarLastError;
-  const count=momentumRadarRows.length;
-  const saved=Number(result.saved||0),refreshed=Number(result.refreshed||0),discovered=Number(result.discovered||0);
-  const source=result.source_diagnostics||{};
-  const fallback=source.fallback||{};
-  if(status){
-   if(fallback.used){
-    const checked=Number(fallback.candidates_checked||0);
-    const verified=Number(fallback.float_verified||discovered);
-    const fallbackError=fallback.fallback_error||source.fallback_error;
-    if(fallbackError)status.textContent='Finviz أعاد صفحة حماية HTML • تعذر تشغيل المصدر البديل: '+String(fallbackError);
-    else if(discovered===0)status.textContent='Finviz محجوب حالياً • تم تشغيل مصادر SAS البديلة وفحص '+checked.toLocaleString('ar-SA')+' مرشحاً • اجتاز شرط الأسهم الحرة '+verified.toLocaleString('ar-SA')+' • لم يجتز أي سهم جميع شروط الرادار.';
-    else if(count===0)status.textContent='المصدر البديل أكد '+discovered.toLocaleString('ar-SA')+' سهماً، لكن قائمة العرض أعادت '+count.toLocaleString('ar-SA')+' • محفوظ جديداً: '+saved.toLocaleString('ar-SA')+' • يرجى مراجعة تحميل القائمة.';
-    else status.textContent='Finviz محجوب • المصدر البديل أكد '+discovered.toLocaleString('ar-SA')+' سهماً • ظاهر في القائمة: '+count.toLocaleString('ar-SA')+' • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA');
-   }else if(source.status==='error')status.textContent='فشل الاتصال بمصدر Finviz: '+String(source.error||'سبب غير محدد')+' • HTTP '+String(source.http_status||'—');
-   else if(discovered===0)status.textContent='اكتمل الاتصال بالمصدر • صفوف مستلمة: '+Number(source.rows_received||0).toLocaleString('ar-SA')+' • لا توجد مطابقات للنطاق والشروط الحالية.';
-   else if(count===0)status.textContent='المصدر أكد '+discovered.toLocaleString('ar-SA')+' سهماً، لكن القائمة لم تعرضها • محفوظ جديداً: '+saved.toLocaleString('ar-SA');
-   else status.textContent='اكتمل البحث • '+count.toLocaleString('ar-SA')+' سهم مرصود • مطابقات المصدر: '+discovered.toLocaleString('ar-SA')+' • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA');
-  }
- }catch(error){
-  if(status)status.textContent='تعذر إكمال البحث: '+String(error?.message||'خطأ غير معروف');
-  if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">فشل البحث. أعد المحاولة بعد قليل.</div>';
-  console.error('SAS PRO manual momentum search failed:',error?.message||error);
- }finally{
-  button.disabled=false;
-  button.removeAttribute('aria-busy');
-  button.innerHTML=original;
- }
-}
-
 function switchTerminalTab(tab){
- if(!['dashboard','radar','search','analysts','momentum','account'].includes(tab))return;
+ if(!['dashboard','radar','search','analysts','account'].includes(tab))return;
  const previous=terminalState.tab||'dashboard';
  if(tab!==previous&&!window.sasTerminalBackInProgress){
   window.sasTerminalTabHistory.push(previous);
@@ -562,13 +453,6 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  updateTerminalPreviousButton();
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
- if(tab==='momentum'){
-  void loadMomentumRadar();
-  if(!momentumRadarTimer)momentumRadarTimer=setInterval(()=>loadMomentumRadar(true),30000);
- }else if(momentumRadarTimer){
-  clearInterval(momentumRadarTimer);
-  momentumRadarTimer=null;
- }
 }
 function goPreviousTerminalTab(){
  if(terminalState.tab==='dashboard')return;
