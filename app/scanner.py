@@ -65,40 +65,40 @@ def _f(value, default=0.0):
 
 
 _finviz_speculative_cache = SmartMemory(300, max_items=1)
+_finviz_speculative_diagnostics = {"status": "not_run", "http_status": None, "rows_received": 0, "rows_accepted": 0, "error": None}
 
 
 async def _discover_finviz_speculative(client):
-    """Discover high-RVOL, low-float speculative names from Finviz's public screener export.
-
-    Finviz is discovery-only: its free screener snapshot is not treated as a live quote.
-    Every returned symbol still passes SAS technical analysis and the live quote/channel gate.
-    """
+    """Discover high-RVOL, low-float speculative names and retain source diagnostics."""
+    global _finviz_speculative_diagnostics
     cached = _finviz_speculative_cache.get("rows")
     if cached is not None:
+        _finviz_speculative_diagnostics = {**_finviz_speculative_diagnostics, "status": "cache", "rows_accepted": len(cached), "error": None}
         return [dict(row) for row in cached]
     url = "https://finviz.com/export.ashx"
-    params = {
-        "v": "111",
-        "f": "sh_avgvol_o500,sh_float_u20,sh_price_u7,sh_relvol_o2,ta_change_u5",
-        "o": "-change",
-    }
+    params = {"v": "111", "f": "sh_avgvol_o500,sh_float_u20,sh_price_u7,sh_relvol_o2,ta_change_u5", "o": "-change"}
     try:
-        response = await client.get(
-            url,
-            params=params,
-            headers={
-                "User-Agent": "Mozilla/5.0 (compatible; SASPRO-Radar/1.0; +https://github.com/pq070pq/sas)",
-                "Accept": "text/csv,text/plain,*/*",
-            },
-            timeout=10,
-        )
+        response = await client.get(url, params=params, headers={
+            "User-Agent": "Mozilla/5.0 (compatible; SASPRO-Radar/1.0; +https://github.com/pq070pq/sas)",
+            "Accept": "text/csv,text/plain,*/*",
+        }, timeout=10)
         response.raise_for_status()
-        reader = csv.DictReader(io.StringIO(response.text.lstrip("\\ufeff")))
+        body = response.text.lstrip("\ufeff")
+        if not body.strip():
+            raise ValueError("Finviz returned an empty response")
+        if "<html" in body[:500].lower() or "<!doctype" in body[:500].lower():
+            raise ValueError("Finviz returned HTML instead of CSV")
+        reader = csv.DictReader(io.StringIO(body))
+        headers = [str(value or "").strip().lower().lstrip("\ufeff") for value in (reader.fieldnames or [])]
+        if not ({"ticker", "symbol"} & set(headers)):
+            raise ValueError("Finviz CSV is missing the ticker/symbol column")
         rows = []
+        received = 0
         for raw in reader:
-            item = {str(key or "").strip().lower(): value for key, value in raw.items()}
+            received += 1
+            item = {str(key or "").strip().lower().lstrip("\ufeff"): value for key, value in raw.items()}
             symbol = str(item.get("ticker") or item.get("symbol") or "").strip().upper()
-            if not re.fullmatch(r"[A-Z][A-Z0-9.\\-]{0,9}", symbol):
+            if not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", symbol):
                 continue
             def number(*keys):
                 for key in keys:
@@ -113,34 +113,32 @@ async def _discover_finviz_speculative(client):
             price = number("price")
             change = number("change", "change %", "change_pct")
             volume = number("volume", "vol")
-            # Combined SAS + Finviz lane: keep the requested $0.30-$6.00 universe.
-            # Finviz's screener query already enforces avg volume >500K, float <20M,
-            # relative volume >2, and daily change >=5%.
             if price is None or not (0.30 <= price <= 6.00):
                 continue
             if change is None or change < 5.0 or volume is None or volume <= 0:
                 continue
             rows.append({
-                "symbol": symbol,
-                "company": item.get("company") or symbol,
-                "price": price,
-                "change_pct": change,
-                "volume": volume,
-                "exchange": "US",
-                "source": "Finviz public screener",
-                "radar_type": "intraday_speculative",
-                "finviz_speculative": True,
+                "symbol": symbol, "company": item.get("company") or symbol,
+                "price": price, "change_pct": change, "volume": volume,
+                "exchange": "US", "source": "Finviz public screener",
+                "radar_type": "intraday_speculative", "finviz_speculative": True,
                 "finviz_filter": "avgvol>500K,float<20M,price<7,RVOL>2,change>=5%",
-                "finviz_snapshot": True,
-                "finviz_change_pct": change,
-                "finviz_price": price,
-                "finviz_volume": volume,
+                "finviz_snapshot": True, "finviz_change_pct": change,
+                "finviz_price": price, "finviz_volume": volume,
             })
+        _finviz_speculative_diagnostics = {
+            "status": "ok", "http_status": response.status_code,
+            "rows_received": received, "rows_accepted": len(rows), "error": None,
+        }
         _finviz_speculative_cache.put("rows", rows)
-        logger.info("RADAR_FINVIZ_SPECULATIVE rows=%d filters=price=0.30-6.00,avgvol>500K,float<20M,RVOL>2,change>=5%%", len(rows))
+        logger.info("RADAR_FINVIZ_SPECULATIVE diagnostics=%s", _finviz_speculative_diagnostics)
         return rows
     except Exception as exc:
-        logger.warning("RADAR_FINVIZ_SPECULATIVE_FAILED error=%s", type(exc).__name__)
+        _finviz_speculative_diagnostics = {
+            **_finviz_speculative_diagnostics, "status": "error",
+            "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+        }
+        logger.warning("RADAR_FINVIZ_SPECULATIVE_FAILED diagnostics=%s", _finviz_speculative_diagnostics)
         return []
 
 
