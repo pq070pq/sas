@@ -543,3 +543,68 @@ nav.terminal-tabs>button[data-tab="analysts"] .terminal-tab-label{
 @media(max-width:380px){
   nav.terminal-tabs>button[data-tab="analysts"] .terminal-tab-label{font-size:7px!important}
 }
+
+/* Five-item navigation: evenly distribute the remaining primary destinations. */
+nav.terminal-tabs{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  justify-items:stretch!important;
+  align-items:center!important;
+  gap:clamp(2px,.7vw,8px)!important;
+  width:calc(100% - 16px)!important;
+  max-width:1040px!important;
+  margin-inline:auto!important;
+  padding-inline:clamp(5px,1vw,12px)!important;
+  box-sizing:border-box!important;
+}
+nav.terminal-tabs>button,
+nav.terminal-tabs>button:hover,
+nav.terminal-tabs>button:focus-visible,
+nav.terminal-tabs>button.active{
+  flex:initial!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding-inline:1px!important;
+}
+nav.terminal-tabs>button .terminal-tab-icon{
+  width:clamp(38px,8vw,64px)!important;
+  height:clamp(38px,8vw,64px)!important;
+  min-width:38px!important;
+  min-height:38px!important;
+}
+nav.terminal-tabs>button .terminal-tab-icon svg{
+  width:72%!important;
+  height:72%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:72%!important;
+  max-height:72%!important;
+}
+nav.terminal-tabs>button .terminal-tab-label{
+  font-size:clamp(10px,1.25vw,16px)!important;
+  letter-spacing:0!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+@media(max-width:480px){
+  nav.terminal-tabs{
+    width:calc(100% - 12px)!important;
+    gap:0!important;
+    padding-inline:3px!important;
+  }
+  nav.terminal-tabs>button{gap:4px!important}
+  nav.terminal-tabs>button .terminal-tab-icon{
+    width:clamp(34px,9vw,42px)!important;
+    height:clamp(34px,9vw,42px)!important;
+    min-width:34px!important;
+    min-height:34px!important;
+  }
+  nav.terminal-tabs>button .terminal-tab-label{
+    font-size:clamp(9px,2.5vw,11px)!important;
+  }
+}
+
