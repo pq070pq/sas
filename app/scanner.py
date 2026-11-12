@@ -75,13 +75,13 @@ async def _discover_finviz_speculative(client):
     if cached is not None:
         _finviz_speculative_diagnostics = {**_finviz_speculative_diagnostics, "status": "cache", "rows_accepted": len(cached), "error": None}
         return [dict(row) for row in cached]
-    url = "https://finviz.com/export.ashx"
+    url = "https://finviz.com/export"
     params = {"v": "111", "f": "sh_avgvol_o500,sh_float_u20,sh_price_u7,sh_relvol_o2,ta_change_u5", "o": "-change"}
     try:
         response = await client.get(url, params=params, headers={
             "User-Agent": "Mozilla/5.0 (compatible; SASPRO-Radar/1.0; +https://github.com/pq070pq/sas)",
             "Accept": "text/csv,text/plain,*/*",
-        }, timeout=10)
+        }, timeout=10, follow_redirects=True)
         response.raise_for_status()
         body = response.text.lstrip("\ufeff")
         if not body.strip():
