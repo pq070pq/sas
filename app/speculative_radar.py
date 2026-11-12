@@ -444,14 +444,64 @@ async def premarket_watchlist_scan() -> dict:
     and New York trading date. The regular verified publisher can later promote
     an eligible watchlist row to a channel report using the same idempotency key.
     """
-    from .scanner import _discover_finviz_speculative
+    from .scanner import _discover_finviz_speculative, discover_low_price_stocks
+    from .scanner import _finviz_speculative_diagnostics
 
     session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
-    # Use the dedicated Finviz screener result directly so every ticker that
-    # passes the combined discovery filter appears in the watchlist, even before
-    # the regular-session SAS confirmation gate can evaluate live session data.
     async with httpx.AsyncClient(timeout=12.0) as client:
         discovered = await _discover_finviz_speculative(client)
+
+    source_diagnostics = dict(_finviz_speculative_diagnostics)
+    fallback_used = False
+    # Finviz may return an anti-bot HTML page instead of CSV. Use independent
+    # SAS US feeds plus technical candle RVOL, but retain every original gate.
+    if not discovered:
+        fallback_used = True
+        try:
+            candidates = await discover_low_price_stocks(price_min=0.30, price_max=6.00)
+        except Exception as exc:
+            logger.exception("SPECULATIVE_PREMARKET_FALLBACK_DISCOVERY_FAILED")
+            candidates = []
+            source_diagnostics["fallback_error"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+
+        candidates = [
+            row for row in (candidates or [])
+            if isinstance(row, dict)
+            and str(row.get("symbol") or "").strip()
+            and 0.30 <= (_number(row.get("price")) or 0) <= 6.00
+            and (_number(row.get("change_pct")) or 0) >= 5.0
+            and (_number(row.get("volume")) or 0) > 500_000
+            and (_number(row.get("momentum_rvol_10d")) or 0) >= 2.0
+        ][:80]
+
+        semaphore = asyncio.Semaphore(6)
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as float_client:
+            async def verify_float(row):
+                async with semaphore:
+                    shares = await _fmp_float_shares(float_client, str(row.get("symbol") or "").upper())
+                if shares is None or shares >= 20_000_000:
+                    return None
+                return {
+                    **row,
+                    "float_shares": shares,
+                    "finviz_speculative": True,
+                    "radar_type": "intraday_speculative",
+                    "finviz_filter": "SAS fallback: price $0.30-$6, change>=5%, volume>500K, RVOL>=2, float<20M",
+                    "source": f"SAS fallback / {row.get('source') or 'US market feed'}",
+                    "finviz_snapshot": False,
+                }
+
+            verified = await asyncio.gather(*(verify_float(row) for row in candidates))
+        discovered = [row for row in verified if row]
+        source_diagnostics["fallback"] = {
+            "used": True,
+            "candidates_checked": len(candidates),
+            "float_verified": len(discovered),
+            "required_rvol": 2.0,
+            "required_float_shares_below": 20_000_000,
+        }
+    else:
+        source_diagnostics["fallback"] = {"used": False}
     unique = {}
     for row in discovered or []:
         if not isinstance(row, dict) or row.get("finviz_speculative") is not True:
@@ -476,6 +526,9 @@ async def premarket_watchlist_scan() -> dict:
                 "radar_type": "speculative",
                 "premarket_watchlist": True,
                 "finviz_filter": row.get("finviz_filter") or "avgvol>500K,float<20M,RVOL>2,change>=5%",
+                "float_shares": _number(row.get("float_shares")),
+                "rvol": _number(row.get("momentum_rvol_10d")),
+                "discovery_source": row.get("source"),
             }
             opportunity = (await db.execute(
                 select(SpeculativeOpportunity).where(SpeculativeOpportunity.report_key == key)
@@ -504,11 +557,12 @@ async def premarket_watchlist_scan() -> dict:
     result = {
         "status": "completed",
         "session_date": session_date,
-        "source_diagnostics": dict(_finviz_speculative_diagnostics),
+        "source_diagnostics": source_diagnostics,
         "discovered": len(unique),
         "saved": saved,
         "refreshed": refreshed,
         "telegram_sent": 0,
+        "fallback_used": fallback_used,
     }
     logger.info("SPECULATIVE_PREMARKET_WATCHLIST %s", result)
     return result
