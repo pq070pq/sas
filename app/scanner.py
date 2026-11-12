@@ -145,9 +145,9 @@ async def _discover_finviz_speculative(client):
 def _normalize_exchange(value):
     exchange = str(value or "").upper().strip()
     exchange = exchange.replace("_", " ").replace("-", " ")
-    if exchange in {"NASDAQ", "NMS", "NGM", "NCM"}:
+    if exchange in {"NASDAQ", "NMS", "NGM", "NCM", "XNAS"}:
         return "NASDAQ"
-    if exchange in {"NYSE", "NYQ", "NYS"}:
+    if exchange in {"NYSE", "NYQ", "NYS", "XNYS"}:
         return "NYSE"
     if exchange in {"AMEX", "ASE", "XASE"}:
         return "AMEX"
