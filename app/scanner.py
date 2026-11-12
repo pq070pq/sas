@@ -155,11 +155,13 @@ def _normalize_exchange(value):
 
 
 def _is_allowed_exchange(row):
+    """Accept only rows with an explicitly identified supported listing venue.
+
+    A US-scoped feed is not proof that a symbol is listed on NASDAQ, NYSE, or
+    AMEX. Unknown/aggregate venues must not enter the listed-equity radar.
+    """
     exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
-    # Some US-wide movers feeds (PanWatch/Twelve Data) omit the venue.
-    # Their endpoint is already scoped to US equities, so retain the row as
-    # "US" rather than silently eliminating the candidate before staging.
-    return exchange in ALLOWED_EXCHANGES or exchange == "US"
+    return exchange in ALLOWED_EXCHANGES
 
 
 def _extract_candle_rows(payload):
@@ -831,11 +833,10 @@ async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE)
     out = []
     for row in rows:
         exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
-        # Twelve Data movers may omit exchange; the endpoint is explicitly USA.
-        # Keep the row for the US radar and preserve the exchange as unknown
-        # instead of silently deleting an otherwise valid live mover.
+        # A country-scoped movers feed does not prove an exchange listing.
+        # Unknown venues are rejected by the listed-equity universe guard.
         if exchange not in ALLOWED_EXCHANGES:
-            exchange = "US"
+            continue
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("last"), -1)
         if symbol and price_min <= price <= price_max:
@@ -905,11 +906,10 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
         if not symbol or not (price_min <= price <= price_max):
             continue
         exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
-        # PanWatch US discovery is explicitly scoped to the US market and its
-        # EastMoney adapter does not expose the exchange field. Do not discard
-        # valid US movers merely because that metadata is absent.
+        # US market scope alone is not evidence of a NASDAQ/NYSE/AMEX
+        # listing. Keep the radar limited to rows with a verified venue.
         if exchange not in ALLOWED_EXCHANGES:
-            exchange = "US"
+            continue
         out.append({**row, "exchange": exchange, "source": "PanWatch"})
     return out
 
