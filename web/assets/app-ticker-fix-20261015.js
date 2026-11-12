@@ -519,10 +519,13 @@ async function searchMomentumRadar(){
   await loadMomentumRadar(true);
   if(momentumRadarLastError)throw momentumRadarLastError;
   const count=momentumRadarRows.length;
-  const saved=Number(result.saved||0),refreshed=Number(result.refreshed||0);
-  if(status)status.textContent=count
-   ? 'اكتمل البحث • '+count.toLocaleString('ar-SA')+' سهم مرصود • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA')
-   : 'اكتمل البحث، ولم تظهر أسهم مطابقة لشروط فلتر Finviz حاليًا.';
+  const saved=Number(result.saved||0),refreshed=Number(result.refreshed||0),discovered=Number(result.discovered||0);
+  const source=result.source_diagnostics||{};
+  if(status){
+   if(source.status==='error')status.textContent='فشل الاتصال بمصدر Finviz: '+String(source.error||'سبب غير محدد')+' • HTTP '+String(source.http_status||'—');
+   else if(discovered===0)status.textContent='اكتمل الاتصال بالمصدر • صفوف مستلمة: '+Number(source.rows_received||0).toLocaleString('ar-SA')+' • لا توجد مطابقات للنطاق والشروط الحالية.';
+   else status.textContent='اكتمل البحث • '+count.toLocaleString('ar-SA')+' سهم مرصود • مطابقات المصدر: '+discovered.toLocaleString('ar-SA')+' • جديد: '+saved.toLocaleString('ar-SA')+' • تم تحديث: '+refreshed.toLocaleString('ar-SA');
+  }
  }catch(error){
   if(status)status.textContent='تعذر إكمال البحث: '+String(error?.message||'خطأ غير معروف');
   if(list&&!momentumRadarRows.length)list.innerHTML='<div class="momentum-radar-empty">فشل البحث. أعد المحاولة بعد قليل.</div>';

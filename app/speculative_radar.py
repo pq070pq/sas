@@ -500,9 +500,11 @@ async def premarket_watchlist_scan() -> dict:
                 refreshed += 1
         await db.commit()
 
+    from .scanner import _finviz_speculative_diagnostics
     result = {
         "status": "completed",
         "session_date": session_date,
+        "source_diagnostics": dict(_finviz_speculative_diagnostics),
         "discovered": len(unique),
         "saved": saved,
         "refreshed": refreshed,
