@@ -1796,7 +1796,7 @@ async def stock_radar_cycle():
 
 
 async def weekly_radar_report():
-    """Saturday 12:00 Saudi report based only on persisted live outcome records."""
+    """Saturday report reconciled from persisted radar signals, outcomes and scan runs."""
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return
     now = datetime.now(ZoneInfo("Asia/Riyadh"))
@@ -1809,45 +1809,90 @@ async def weekly_radar_report():
         )).scalars().first()
         if exists:
             return
+
+        end = now.date().isoformat()
         start = (now.date() - timedelta(days=6)).isoformat()
-        outcomes = (await db.execute(
-            select(RadarOutcome).where(RadarOutcome.session_date >= start).order_by(RadarOutcome.session_date.asc())
-        )).scalars().all()
-        reached = [x for x in outcomes if int(x.achieved_target or 0) > 0]
-        # Quality Score is evaluated only against persisted live outcomes.
-        outcome_ids = {x.radar_signal_id for x in outcomes}
+
+        # RadarSignal is the source of truth for opportunities saved by the radar.
+        # Do not derive the weekly total from RadarOutcome: outcome rows may be
+        # missing while an opportunity is still validly persisted.
         signals = (await db.execute(
-            select(RadarSignal).where(RadarSignal.id.in_(outcome_ids))
-        )).scalars().all() if outcome_ids else []
-        signal_by_id = {x.id: x for x in signals}
-        quality_records = []
-        for outcome in outcomes:
-            signal = signal_by_id.get(outcome.radar_signal_id)
-            if not signal:
-                continue
+            select(RadarSignal)
+            .where(RadarSignal.session_date >= start, RadarSignal.session_date <= end)
+            .order_by(RadarSignal.session_date.asc(), RadarSignal.created_at.asc())
+        )).scalars().all()
+        signal_ids = [x.id for x in signals]
+        outcomes = (await db.execute(
+            select(RadarOutcome)
+            .where(RadarOutcome.radar_signal_id.in_(signal_ids))
+            .order_by(RadarOutcome.session_date.asc())
+        )).scalars().all() if signal_ids else []
+        outcome_by_signal = {x.radar_signal_id: x for x in outcomes}
+
+        # Include run diagnostics so a zero-signal week can be distinguished
+        # from a radar that did not execute or whose discovery sources failed.
+        runs = (await db.execute(
+            select(RadarRun)
+            .where(RadarRun.session_date >= start, RadarRun.session_date <= end)
+            .order_by(RadarRun.started_at.asc())
+        )).scalars().all()
+
+        signal_payloads = {}
+        channel_qualified = []
+        for signal in signals:
             try:
                 payload = json.loads(signal.payload or "{}")
             except (TypeError, ValueError):
                 payload = {}
-            quality_records.append({
-                "quality_score": payload.get("quality_score"),
-                "status": outcome.status,
-                "achieved_target": outcome.achieved_target,
-            })
-        quality_summary = summarize_quality_outcomes(quality_records)
+            if not isinstance(payload, dict):
+                payload = {}
+            signal_payloads[signal.id] = payload
+            gate = payload.get("channel_gate") or {}
+            if isinstance(gate, dict) and gate.get("passed") is True:
+                channel_qualified.append(signal)
+
+        reached = [x for x in outcomes if int(x.achieved_target or 0) > 0]
         stopped = [x for x in outcomes if x.status == "failed"]
         active = [x for x in outcomes if x.status in ("active", "target1", "target2", "target3", "target4")]
-        expired = [x for x in outcomes if x.status == "expired"]
+        expired_without_target = [x for x in outcomes if x.status == "expired" and not int(x.achieved_target or 0)]
+        untracked = [x for x in signals if x.id not in outcome_by_signal]
+
+        quality_records = []
+        for signal in signals:
+            payload = signal_payloads[signal.id]
+            outcome = outcome_by_signal.get(signal.id)
+            quality_records.append({
+                "quality_score": payload.get("quality_score"),
+                "status": outcome.status if outcome is not None else "untracked",
+                "achieved_target": outcome.achieved_target if outcome is not None else 0,
+            })
+        quality_summary = summarize_quality_outcomes(quality_records)
+
+        run_candidates = sum(int(x.candidates or 0) for x in runs)
+        run_shortlist = sum(int(x.shortlist or 0) for x in runs)
+        run_passed = sum(int(x.passed or 0) for x in runs)
+        run_gate_passed = sum(int(x.channel_gate_passed or 0) for x in runs)
+        run_sent = sum(int(x.channel_sent or 0) for x in runs)
+        run_errors = sum(int(x.errors or 0) for x in runs)
         lines = [
             "📊 <b>SAS PRO | التقرير الأسبوعي</b>",
-            f"📅 الفترة: {start} → {now.strftime('%Y-%m-%d')}",
+            f"📅 الفترة: {start} → {end}",
             "🕛 السبت | 12:00 ظهرًا 🇸🇦",
             "",
-            f"📌 فرص الرادار المسجلة: <b>{len(outcomes)}</b>",
+            f"🔄 دورات الفحص المسجلة: <b>{len(runs)}</b>",
+            f"🔎 إجمالي المرشحين في دورات الفحص: <b>{run_candidates}</b>",
+            f"🧪 القائمة المختصرة: <b>{run_shortlist}</b>",
+            f"🛡️ اجتازت بوابة القناة حسب سجلات الدورات: <b>{run_gate_passed}</b>",
+            f"📨 رسائل القناة المرسلة حسب سجلات الدورات: <b>{run_sent}</b>",
+            f"⚠️ أخطاء الفحص المسجلة: <b>{run_errors}</b>",
+            "",
+            f"📌 سجلات الأسهم المحفوظة في الرادار: <b>{len(signals)}</b>",
+            f"✅ إشارات اجتازت بوابة القناة: <b>{len(channel_qualified)}</b>",
             f"🎯 حققت هدفًا فعليًا: <b>{len(reached)}</b>",
-            f"🛑 أوقفت/ألغيت: <b>{len(stopped)}</b>",
-            f"⏳ تحت المتابعة: <b>{len(active)}</b>",
-            f"⌛ انتهت مدة الرصد دون هدف: <b>{len([x for x in expired if not int(x.achieved_target or 0)])}</b>",
+            f"🛑 أوقفت/فشلت: <b>{len(stopped)}</b>",
+            f"⏳ لها سجل متابعة نشط: <b>{len(active)}</b>",
+            f"⌛ انتهت مدة الرصد دون هدف: <b>{len(expired_without_target)}</b>",
+            f"🧾 محفوظة دون سجل نتائج متابعة: <b>{len(untracked)}</b>",
             "",
             "🧪 <b>جودة الرادار حسب Quality Score</b>",
         ]
@@ -1855,12 +1900,9 @@ async def weekly_radar_report():
             q = quality_summary[label]
             rate = f"{q['success_rate']:.1f}%" if q["success_rate"] is not None else "لا توجد حالات مكتملة"
             lines.append(
-                f"• {label}: حققت هدفًا {q['success']} | فشل/وقف {q['failure']} | نشطة {q['active']} | منتهية بلا هدف {q['expired']} | غير مصنفة {q['unclassified']} | نسبة الهدف {rate}"
+                f"• {label}: حققت هدفًا {q['success']} | فشل/وقف {q['failure']} | نشطة {q['active']} | منتهية بلا هدف {q['expired']} | غير مصنفة/غير متابعة {q['unclassified']} | نسبة الهدف {rate}"
             )
-        lines.extend([
-            "",
-            "🏆 <b>الأسهم التي حققت أهدافها</b>",
-        ])
+        lines.extend(["", "🏆 <b>الأسهم التي حققت أهدافها</b>"])
         if reached:
             lines.extend(
                 f"• {x.symbol} — تحقق الهدف {int(x.achieved_target)}"
@@ -1872,7 +1914,8 @@ async def weekly_radar_report():
         lines += [
             "",
             "━━━━━━━━━━━━━━━━━━",
-            "⚠️ نسبة الهدف = الإشارات التي لامست هدفًا ÷ (الإشارات التي لامست هدفًا + حالات الوقف). المنتهية بلا هدف والنشطة مستبعدة من المقام.",
+            "ℹ️ إجمالي الأسهم المحفوظة مأخوذ من radar_signals، ونتائج الأهداف من radar_outcomes، وتشخيص الفحص من radar_runs. السجل الذي لا يملك نتيجة متابعة لا يُحسب فشلًا ولا نجاحًا.",
+            "⚠️ نسبة الهدف = الإشارات التي لامست هدفًا ÷ (الإشارات التي لامست هدفًا + حالات الوقف). المنتهية بلا هدف والنشطة وغير المتابعة مستبعدة من المقام.",
             "لا يعد هذا التقرير توصية شراء أو بيع ويبقى قرار التداول وإدارة المخاطر مسؤولية المتداول ⚠️",
         ]
         await send_message(settings.telegram_channel_id, "\n".join(lines))
