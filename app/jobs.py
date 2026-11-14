@@ -1861,8 +1861,11 @@ async def weekly_radar_report():
         for signal in signals:
             payload = signal_payloads[signal.id]
             outcome = outcome_by_signal.get(signal.id)
+            quality_value = payload.get("quality_score")
+            if isinstance(quality_value, dict):
+                quality_value = quality_value.get("score")
             quality_records.append({
-                "quality_score": payload.get("quality_score"),
+                "quality_score": quality_value,
                 "status": outcome.status if outcome is not None else "untracked",
                 "achieved_target": outcome.achieved_target if outcome is not None else 0,
             })
@@ -1882,6 +1885,7 @@ async def weekly_radar_report():
             f"🔄 دورات الفحص المسجلة: <b>{len(runs)}</b>",
             f"🔎 إجمالي المرشحين في دورات الفحص: <b>{run_candidates}</b>",
             f"🧪 القائمة المختصرة: <b>{run_shortlist}</b>",
+            f"✅ اجتازت الفلاتر الفنية حسب سجلات الدورات: <b>{run_passed}</b>",
             f"🛡️ اجتازت بوابة القناة حسب سجلات الدورات: <b>{run_gate_passed}</b>",
             f"📨 رسائل القناة المرسلة حسب سجلات الدورات: <b>{run_sent}</b>",
             f"⚠️ أخطاء الفحص المسجلة: <b>{run_errors}</b>",
