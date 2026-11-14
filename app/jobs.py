@@ -1800,9 +1800,10 @@ async def weekly_radar_report():
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return
     now = datetime.now(ZoneInfo("Asia/Riyadh"))
-    if now.weekday() != 5 or now.hour != 12:
+    if now.weekday() != 5 or now.hour < 12:
         return
-    report_key = f"weekly-radar:{now.strftime('%Y-%m-%d')}"
+    # Versioned key permits one corrected replacement after the legacy report.
+    report_key = f"weekly-radar-v2:{now.strftime('%Y-%m-%d')}"
     async with SessionLocal() as db:
         exists = (await db.execute(
             select(ScheduledReport).where(ScheduledReport.report_key == report_key)
