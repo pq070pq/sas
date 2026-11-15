@@ -1,7 +1,7 @@
 /* SAS PRO premium interactive navigation — mobile-first, accessible, RTL */
 .terminal-tabs{
   position:relative!important;isolation:isolate;display:grid!important;
-  grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;align-items:stretch;
   gap:clamp(5px,1.6vw,12px)!important;padding:clamp(7px,2vw,12px)!important;
   margin:clamp(10px,2.5vw,18px) 0!important;border:1px solid rgba(37,220,255,.34)!important;
   border-radius:clamp(20px,4vw,30px)!important;
