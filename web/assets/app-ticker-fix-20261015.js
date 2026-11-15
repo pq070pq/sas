@@ -3425,6 +3425,41 @@ function shortSqueezeNumber(value, suffix=''){
 function shortSqueezeEscape(value){
  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
+function shortSqueezeAssessment(borrow,technical){
+ const latest=borrow?.latest||{};
+ const fee=Number(latest.borrow_fee_pct);
+ const available=Number(latest.available_shares);
+ const feePts=Number.isFinite(fee)?(fee>=100?25:fee>=50?21:fee>=20?16:fee>=5?10:4):null;
+ const sharesPts=Number.isFinite(available)?(available===0?25:available<=10000?22:available<=100000?18:available<=1000000?12:5):null;
+ const pressureAvailable=feePts!==null&&sharesPts!==null;
+ const pressure=pressureAvailable?Math.round(feePts+sharesPts):null;
+ const cls=technical?.sas_pro?.classification||{};
+ const quality=Number(cls.quality_score);
+ const technicalAvailable=Number.isFinite(quality)&&quality>=0&&quality<=100;
+ const totalAvailable=pressureAvailable&&technicalAvailable;
+ const score=totalAvailable?Math.round(quality*.6+pressure*.4):null;
+ const label=value=>value>=80?'ضغط مرتفع جدًا':value>=65?'ضغط مرتفع':value>=45?'ضغط متوسط':'ضغط منخفض';
+ const rating=value=>value>=80?'قوي للمراقبة':value>=65?'جيد للمراقبة':value>=50?'متوسط':'ضعيف حاليًا';
+ const tone=value=>value>=65?'is-high':value>=45?'is-mid':'is-low';
+ return {feePts,sharesPts,pressure,pressureAvailable,quality,technicalAvailable,score,totalAvailable,pressureLabel:pressure===null?'غير مكتمل':label(pressure),rating:score===null?'تقييم غير مكتمل':rating(score),tone:tone(score??pressure??0)};
+}
+function renderShortSqueezeAssessment(borrow,technical,mode){
+ const a=shortSqueezeAssessment(borrow,technical);
+ const bar=(value)=>value===null?'—':value+'/100';
+ if(mode!=='pro'||!a.totalAvailable){
+  return '<section class="short-squeeze-assessment '+a.tone+'">'+
+   '<div class="short-squeeze-assessment-top"><div><small>'+(mode==='pro'?'التقييم العام':'مؤشر ضغط الاقتراض')+'</small><h3>'+(mode==='pro'?'لا يمكن إكمال التقييم':'مؤشر ضغط الاقتراض')+'</h3></div><strong>'+(a.pressure===null?'—':a.pressure+'/100')+'</strong></div>'+
+   '<p>'+(a.pressureAvailable?'درجة الضغط: '+a.pressureLabel+'. ':'لا تتوفر بيانات كافية لحساب ضغط الاقتراض. ')+(mode==='pro'?'ينقصنا تقييم الجودة الفنية من التحليل المتكامل لإصدار تقييم عام.':'هذا المؤشر يقيس ضغط الاقتراض فقط، ولا يعني أن السهم فرصة شراء.')+'</p>'+
+   '<div class="short-squeeze-score-breakdown"><span>تكلفة الاقتراض <b>'+(a.feePts===null?'غير متاح':a.feePts+'/25')+'</b></span><span>ندرة الأسهم المتاحة <b>'+(a.sharesPts===null?'غير متاح':a.sharesPts+'/25')+'</b></span></div>'+
+   '<small class="short-squeeze-score-foot">مؤشر وصفي مبسط من بيانات الاقتراض المنشورة، وليس احتمالًا لحدوث Short Squeeze.</small></section>';
+ }
+ return '<section class="short-squeeze-assessment '+a.tone+'">'+
+  '<div class="short-squeeze-assessment-top"><div><small>التقييم العام • SAS PRO</small><h3>'+a.rating+'</h3></div><strong>'+a.score+'/100</strong></div>'+
+  '<div class="short-squeeze-score-track"><i style="width:'+a.score+'%"></i></div>'+
+  '<p>التقييم يجمع بين جودة التحليل الفني (60%) وضغط الاقتراض (40%). النتيجة المرتفعة تعني أن المعطيات تستحق المتابعة، ولا تعني توصية شراء أو ضمان حدوث ضغط شورت.</p>'+
+  '<div class="short-squeeze-score-breakdown"><span>الجودة الفنية <b>'+Math.round(a.quality)+'/100 • وزن 60%</b></span><span>ضغط الاقتراض <b>'+a.pressure+'/100 • وزن 40%</b></span></div>'+
+  '<small class="short-squeeze-score-foot">ضغط الاقتراض: تكلفة الاقتراض 25 نقطة + قلة الأسهم المتاحة 25 نقطة. جودة التحليل من محرك SAS الحالي.</small></section>';
+}
 function renderShortSqueezeBorrow(data){
  const latest=data.latest||{};
  const history=Array.isArray(data.history)?data.history:[];
@@ -3489,15 +3524,17 @@ async function loadShortSqueezeRadar(mode='free'){
  try{
   const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
   let html=renderShortSqueezeBorrow(borrow);
+  let technical=null;
   if(mode==='pro'){
    status.textContent='تم جلب الاقتراض؛ جارٍ ربطه بالتحليل الفني الحالي…';
    try{
-    const technical=await api('/api/stocks/'+encodeURIComponent(symbol)+'/analyze',{method:'POST',timeoutMs:35000});
+    technical=await api('/api/stocks/'+encodeURIComponent(symbol)+'/analyze',{method:'POST',timeoutMs:35000});
     html+=renderShortSqueezePro(technical);
    }catch(error){
     html+='<section class="short-squeeze-card"><h3>التحليل الفني</h3><p class="short-squeeze-note">بيانات الاقتراض متاحة، لكن تعذر جلب التحليل الفني: '+shortSqueezeEscape(error?.message||'غير متاح')+'</p></section>';
    }
   }
+  html=renderShortSqueezeAssessment(borrow,technical,mode)+html;
   results.innerHTML=html;
   status.textContent='آخر تحديث منشور: '+String(borrow.as_of||'غير متوفر')+' • المصدر: ChartExchange / Interactive Brokers';
  }catch(error){
