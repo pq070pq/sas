@@ -124,3 +124,23 @@
   #tab-short-squeeze .short-squeeze-metric{padding:9px}
   #tab-short-squeeze .short-squeeze-metric b{font-size:15px}
 }
+
+/* Clear, accessible stock assessment card */
+.short-squeeze-assessment{border:1px solid rgba(45,244,255,.28);border-radius:18px;padding:16px;background:linear-gradient(145deg,rgba(5,31,42,.96),rgba(2,12,20,.98));box-shadow:0 10px 28px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);min-width:0}
+.short-squeeze-assessment-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.short-squeeze-assessment-top small{display:block;color:#80cbd0;font-size:11px;font-weight:900}
+.short-squeeze-assessment-top h3{margin:5px 0 0;font-size:18px;color:#effcff}
+.short-squeeze-assessment-top>strong{flex:0 0 auto;font-size:clamp(25px,7vw,34px);font-weight:1000;color:#69e8dd;direction:ltr}
+.short-squeeze-assessment p{margin:12px 0;color:#b6cbd2;font-size:12px;line-height:1.9}
+.short-squeeze-score-track{height:8px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:13px}
+.short-squeeze-score-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#1597a5,#61e8d8);box-shadow:0 0 12px rgba(45,244,255,.3)}
+.short-squeeze-score-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.short-squeeze-score-breakdown span{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid rgba(45,244,255,.12);border-radius:11px;background:rgba(0,8,14,.42);color:#91adb7;font-size:10px;min-width:0}
+.short-squeeze-score-breakdown b{color:#e9fbff;font-size:12px;overflow-wrap:anywhere}
+.short-squeeze-score-foot{display:block;margin-top:10px;color:#819ba5;font-size:10px;line-height:1.8}
+.short-squeeze-assessment.is-high{border-color:rgba(67,221,170,.4)}
+.short-squeeze-assessment.is-high .short-squeeze-assessment-top>strong{color:#61e5b6}
+.short-squeeze-assessment.is-mid{border-color:rgba(255,202,89,.36)}
+.short-squeeze-assessment.is-mid .short-squeeze-assessment-top>strong{color:#ffd477}
+.short-squeeze-assessment.is-low{border-color:rgba(45,244,255,.2)}
+@media(max-width:380px){.short-squeeze-assessment{padding:13px}.short-squeeze-score-breakdown{gap:6px}.short-squeeze-score-breakdown span{padding:8px}}
