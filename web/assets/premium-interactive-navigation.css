@@ -608,3 +608,10 @@ nav.terminal-tabs>button .terminal-tab-label{
   }
 }
 
+
+/* Final six-destination layout: all primary icons stay on one row, including account. */
+nav.terminal-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:center!important;justify-items:stretch!important;gap:clamp(1px,.45vw,6px)!important;width:calc(100% - 12px)!important;padding-inline:4px!important;box-sizing:border-box!important}
+nav.terminal-tabs>button,nav.terminal-tabs>button:hover,nav.terminal-tabs>button:focus-visible,nav.terminal-tabs>button.active{grid-column:auto!important;width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;padding-inline:0!important;box-sizing:border-box!important}
+nav.terminal-tabs>button .terminal-tab-icon{width:clamp(30px,7.8vw,48px)!important;height:clamp(30px,7.8vw,48px)!important;min-width:0!important;min-height:0!important}
+nav.terminal-tabs>button .terminal-tab-icon svg{width:72%!important;height:72%!important;min-width:0!important;min-height:0!important;max-width:72%!important;max-height:72%!important}
+nav.terminal-tabs>button .terminal-tab-label{width:100%!important;font-size:clamp(8px,2.35vw,12px)!important;line-height:1.2!important;letter-spacing:-.15px!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
