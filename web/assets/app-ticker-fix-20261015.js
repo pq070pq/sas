@@ -439,7 +439,7 @@ async function loadRadarLearning(force=false){
  return radarLearningLoadPromise;
 }
 function switchTerminalTab(tab){
- if(!['dashboard','radar','search','analysts','account'].includes(tab))return;
+ if(!['dashboard','radar','search','analysts','account','short-squeeze'].includes(tab))return;
  const previous=terminalState.tab||'dashboard';
  if(tab!==previous&&!window.sasTerminalBackInProgress){
   window.sasTerminalTabHistory.push(previous);
@@ -453,6 +453,7 @@ function switchTerminalTab(tab){
  document.querySelectorAll('.sas-mobile-dock button').forEach(x=>x.classList.toggle('is-active',x.getAttribute('onclick')?.includes("'"+tab+"'")));
  updateTerminalPreviousButton();
  if(tab==='radar'){renderRadar();void loadRadarSnapshot();}
+ if(tab==='short-squeeze'){void loadShortSqueezeRadar('free');}
 }
 function goPreviousTerminalTab(){
  if(terminalState.tab==='dashboard')return;
@@ -3413,4 +3414,97 @@ function pruneUnavailableAnalysis(root){
  root.querySelectorAll('.sas-terminal-panel').forEach(panel=>{
   if(panel.id==='sasTerminalResearch'&&!panel.querySelector('.cusp-metrics-grid > div')&&!panel.querySelector('.cusp-fundamental-summary p')&&!panel.querySelector('.ai-box p'))panel.remove();
  });
+}
+
+
+/* ChartExchange borrow-fee / short-squeeze workspace. */
+function shortSqueezeNumber(value, suffix=''){
+ if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return 'غير متوفر';
+ return Number(value).toLocaleString('en-US',{maximumFractionDigits:2})+suffix;
+}
+function shortSqueezeEscape(value){
+ return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function renderShortSqueezeBorrow(data){
+ const latest=data.latest||{};
+ const history=Array.isArray(data.history)?data.history:[];
+ const rows=history.slice(0,25).map(item=>'<tr><td>'+shortSqueezeEscape(item.updated_at)+'</td><td>'+shortSqueezeNumber(item.borrow_fee_pct,'%')+'</td><td>'+shortSqueezeNumber(item.available_shares)+'</td><td>'+shortSqueezeNumber(item.rebate_pct,'%')+'</td></tr>').join('');
+ return '<section class="short-squeeze-card">'+
+  '<div class="short-squeeze-symbol"><strong>'+shortSqueezeEscape(data.symbol)+' <small>'+shortSqueezeEscape(data.exchange)+'</small></strong><span class="short-squeeze-source-pill">ChartExchange • IBKR</span></div>'+
+  '<div class="short-squeeze-metrics">'+
+   '<div class="short-squeeze-metric fee"><small>Borrow Fee • تكلفة الاقتراض</small><b>'+shortSqueezeNumber(latest.borrow_fee_pct,'%')+'</b></div>'+
+   '<div class="short-squeeze-metric"><small>Available Shares • المتاح للاقتراض</small><b>'+shortSqueezeNumber(latest.available_shares)+'</b></div>'+
+   '<div class="short-squeeze-metric"><small>Rebate • العائد</small><b>'+shortSqueezeNumber(latest.rebate_pct,'%')+'</b></div>'+
+   '<div class="short-squeeze-metric"><small>تاريخ آخر تحديث</small><b style="font-size:12px">'+shortSqueezeEscape(latest.updated_at||data.as_of||'غير متوفر')+'</b></div>'+
+  '</div>'+
+  '<p class="short-squeeze-note">'+shortSqueezeEscape(data.note||'')+' • التحديث المنشور من IBKR قد يكون كل 15 دقيقة.</p>'+
+  '<h3 style="margin-top:18px">السجل التاريخي للاقتراض</h3>'+
+  (rows?'<div class="short-squeeze-history-wrap"><table class="short-squeeze-history"><thead><tr><th>التاريخ</th><th>Borrow Fee</th><th>Available</th><th>Rebate</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="short-squeeze-note">لا يوجد سجل تاريخي قابل للقراءة في استجابة المصدر.</p>')+
+ '</section>';
+}
+function renderShortSqueezePro(data){
+ const sas=data?.sas_pro||{};
+ const targets=sas.targets||{};
+ const cls=sas.classification||{};
+ const quote=data?.quote||{};
+ const indicators=targets.indicators||{};
+ const levels=[
+  ['السعر الحالي',quote.price],
+  ['الدعم',targets.support],
+  ['المقاومة',targets.resistance],
+  ['وقف الخسارة',targets.exit],
+  ['الهدف الأول',targets.target1||(Array.isArray(targets.targets)?targets.targets[0]:null)],
+  ['RSI',indicators.rsi14],
+  ['RVOL',cls.rvol],
+  ['درجة الجودة',cls.quality_score]
+ ];
+ const cards=levels.map(([label,value])=>'<div class="short-squeeze-tech-item"><small>'+label+'</small><b>'+shortSqueezeNumber(value,label==='RSI'||label==='RVOL'?'':'')+'</b></div>').join('');
+ const reason=cls.reason||cls.recommendation||sas.report?.summary||'لا تتوفر خلاصة فنية موثوقة حاليًا.';
+ const targetList=Array.isArray(targets.targets)?targets.targets.filter(x=>x!==null&&x!==undefined).map(x=>shortSqueezeNumber(x)).join(' • '):'';
+ return '<section class="short-squeeze-card"><h3>التحليل الفني المتكامل • SAS PRO</h3>'+
+  '<div class="short-squeeze-tech-grid">'+cards+'</div>'+
+  '<p class="short-squeeze-note"><b>خلاصة SAS:</b> '+shortSqueezeEscape(reason)+'</p>'+
+  (targetList?'<p class="short-squeeze-note"><b>الأهداف الفنية المنشورة:</b> '+shortSqueezeEscape(targetList)+'</p>':'')+
+  '<p class="short-squeeze-note">هذه مستويات المحرك الفني الحالي؛ لا تُنشأ مستويات بديلة عند غياب البيانات.</p></section>';
+}
+async function loadShortSqueezeRadar(mode='free'){
+ const symbolInput=document.getElementById('shortSqueezeSymbol');
+ const exchangeInput=document.getElementById('shortSqueezeExchange');
+ const status=document.getElementById('shortSqueezeStatus');
+ const results=document.getElementById('shortSqueezeResults');
+ const searchBtn=document.getElementById('shortSqueezeSearchBtn');
+ if(!symbolInput||!status||!results)return;
+ const symbol=String(symbolInput.value||'').trim().toUpperCase().replace(/[^A-Z0-9.\-]/g,'');
+ const exchange=String(exchangeInput?.value||'nasdaq');
+ document.querySelectorAll('[data-squeeze-mode]').forEach(button=>{
+  const active=button.dataset.squeezeMode===mode;
+  button.classList.toggle('is-active',active);
+  button.setAttribute('aria-selected',String(active));
+ });
+ if(!symbol){status.textContent='أدخل رمز السهم أولاً.';status.classList.add('is-error');results.replaceChildren();return;}
+ if(searchBtn){searchBtn.disabled=true;searchBtn.textContent='جارٍ البحث…';}
+ status.classList.remove('is-error');
+ status.textContent='جارٍ جلب سجل الاقتراض من ChartExchange…';
+ results.innerHTML='<div class="loading">جارٍ قراءة تكلفة الاقتراض والأسهم المتاحة والتاريخ…</div>';
+ try{
+  const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+  let html=renderShortSqueezeBorrow(borrow);
+  if(mode==='pro'){
+   status.textContent='تم جلب الاقتراض؛ جارٍ ربطه بالتحليل الفني الحالي…';
+   try{
+    const technical=await api('/api/stocks/'+encodeURIComponent(symbol)+'/analyze',{method:'POST',timeoutMs:35000});
+    html+=renderShortSqueezePro(technical);
+   }catch(error){
+    html+='<section class="short-squeeze-card"><h3>التحليل الفني</h3><p class="short-squeeze-note">بيانات الاقتراض متاحة، لكن تعذر جلب التحليل الفني: '+shortSqueezeEscape(error?.message||'غير متاح')+'</p></section>';
+   }
+  }
+  results.innerHTML=html;
+  status.textContent='آخر تحديث منشور: '+String(borrow.as_of||'غير متوفر')+' • المصدر: ChartExchange / Interactive Brokers';
+ }catch(error){
+  results.replaceChildren();
+  status.textContent=error?.message||'تعذر جلب بيانات الاقتراض.';
+  status.classList.add('is-error');
+ }finally{
+  if(searchBtn){searchBtn.disabled=false;searchBtn.textContent='بحث';}
+ }
 }
