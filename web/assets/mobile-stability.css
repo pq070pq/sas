@@ -1,0 +1,110 @@
+/* SAS PRO mobile viewport + scrolling stability patch */
+*,*::before,*::after{box-sizing:border-box}
+html,body{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:clip;
+}
+body{margin:0}
+#app,.app,.terminal-page,#terminalPage{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:clip;
+}
+.terminal-page{min-height:100svh}
+.terminal-main{
+  width:100%;
+  max-width:1050px;
+  min-width:0;
+  margin-inline:auto;
+  padding-inline:clamp(8px,2.5vw,24px);
+}
+.terminal-main>section,
+.terminal-main>div,
+#sasMarketPulse,
+#sasMarketPulse>section{
+  min-width:0;
+  max-width:100%;
+}
+.terminal-main :where(.metric-grid,.stock-grid,.macro-grid,.level-grid,.candidate-grid,.report-grid,.short-squeeze-metrics,.short-squeeze-tech-grid){
+  min-width:0;
+  max-width:100%;
+}
+.terminal-main :where(.metric-grid,.stock-grid,.macro-grid,.level-grid,.candidate-grid,.report-grid)>*{min-width:0}
+#sasMarketPulse{
+  width:100%;
+  overflow:hidden;
+}
+#sasMarketPulse :where(.sas-news-viewport,.sas-index-viewport){
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overflow-y:hidden;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+#sasMarketPulse :where(.sas-news-viewport,.sas-index-viewport)::-webkit-scrollbar{display:none}
+#sasMarketPulse :where(.sas-pulse-heading,.sas-index-heading,.sas-news-footer){
+  min-width:0;
+  max-width:100%;
+}
+.terminal-main :where(img,video,canvas,svg,iframe){max-width:100%}
+.terminal-main :where(input,select,textarea,button){max-width:100%;min-width:0}
+.terminal-main :where(.section-title,.terminal-panel-head,.detail-head){min-width:0;max-width:100%;gap:8px}
+.terminal-main :where(.section-title)>*,
+.terminal-main :where(.terminal-panel-head)>*,
+.terminal-main :where(.detail-head)>*{min-width:0}
+.terminal-tabs{
+  width:calc(100% - 12px)!important;
+  max-width:1000px;
+  min-width:0;
+  margin-inline:auto!important;
+  overflow:visible;
+}
+.terminal-tabs>button{min-width:0!important}
+@media(max-width:700px){
+  html{scroll-behavior:auto!important;scroll-padding-top:8px}
+  body{
+    background-attachment:scroll!important;
+    overscroll-behavior-y:contain;
+  }
+  .terminal-page:before,.app:before{
+    background-attachment:scroll!important;
+    pointer-events:none!important;
+  }
+  .terminal-main{padding:8px!important}
+  #sasMarketPulse{border-radius:18px}
+  #sasMarketPulse :where(.sas-news-viewport,.sas-index-viewport){
+    scroll-snap-type:x proximity;
+    touch-action:pan-x pan-y;
+  }
+  .terminal-tabs{
+    position:relative!important;
+    top:auto!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    contain:layout paint;
+  }
+  .terminal-tabs>button,
+  .terminal-tabs>button .terminal-tab-icon,
+  .terminal-tabs>button .terminal-tab-icon svg{
+    animation:none!important;
+    transition:none!important;
+  }
+  .terminal-main :where(.stock-card,.macro-card,.metric-grid>div,.news-card){
+    min-width:0;
+    max-width:100%;
+  }
+}
+@media(max-width:380px){
+  .terminal-main{padding:6px!important}
+  .terminal-tabs{width:calc(100% - 8px)!important;padding-inline:2px!important}
+  .terminal-tabs>button .terminal-tab-label{font-size:clamp(7px,2.1vw,9px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
