@@ -38,3 +38,89 @@
 .short-squeeze-disclaimer{margin:0;color:#839da8;font-size:10px;line-height:1.8}
 .short-squeeze-source{justify-self:start;color:#63dce0;text-decoration:none;font-size:11px;font-weight:800}
 @media(max-width:480px){.short-squeeze-search-row{grid-template-columns:1fr 1fr}.short-squeeze-search-row input{grid-column:1/-1}.short-squeeze-search-row button{min-height:42px}.short-squeeze-page{padding:10px}.short-squeeze-header{padding:15px}}
+
+
+/* Responsive integration with the SAS PRO terminal shell */
+#tab-short-squeeze{
+  display:none;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  overflow-x:clip;
+}
+#tab-short-squeeze.active{display:block}
+#tab-short-squeeze .short-squeeze-page{
+  display:grid;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin:0 auto;
+  padding:clamp(10px,2.2vw,18px);
+  box-sizing:border-box;
+  overflow-x:clip;
+  gap:12px;
+}
+#tab-short-squeeze .short-squeeze-header,
+#tab-short-squeeze .short-squeeze-search,
+#tab-short-squeeze .short-squeeze-status,
+#tab-short-squeeze .short-squeeze-card{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+#tab-short-squeeze .short-squeeze-header{
+  text-align:right;
+  padding:clamp(14px,3vw,20px);
+  border-radius:20px;
+}
+#tab-short-squeeze .short-squeeze-header p{
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+#tab-short-squeeze .short-squeeze-search-row{
+  width:100%;
+  min-width:0;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+#tab-short-squeeze .short-squeeze-search-row input{
+  grid-column:1/-1;
+  min-width:0;
+}
+#tab-short-squeeze .short-squeeze-search-row select,
+#tab-short-squeeze .short-squeeze-search-row button{
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  box-sizing:border-box;
+}
+#tab-short-squeeze .short-squeeze-modes{
+  width:100%;
+  min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#tab-short-squeeze .short-squeeze-modes button{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#tab-short-squeeze .short-squeeze-symbol,
+#tab-short-squeeze .short-squeeze-metrics,
+#tab-short-squeeze .short-squeeze-tech-grid{
+  min-width:0;
+  width:100%;
+}
+#tab-short-squeeze .short-squeeze-metric{min-width:0;overflow:hidden}
+#tab-short-squeeze .short-squeeze-metric b{overflow-wrap:anywhere}
+#tab-short-squeeze .short-squeeze-source,
+#tab-short-squeeze .short-squeeze-disclaimer{
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+@media(max-width:380px){
+  #tab-short-squeeze .short-squeeze-page{padding:9px;gap:10px}
+  #tab-short-squeeze .short-squeeze-header h2{font-size:22px}
+  #tab-short-squeeze .short-squeeze-metric{padding:9px}
+  #tab-short-squeeze .short-squeeze-metric b{font-size:15px}
+}
