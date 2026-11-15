@@ -3427,14 +3427,17 @@ function shortSqueezeEscape(value){
 }
 function shortSqueezeAssessment(borrow,technical){
  const latest=borrow?.latest||{};
- const fee=Number(latest.borrow_fee_pct);
- const available=Number(latest.available_shares);
+ const feeRaw=latest.borrow_fee_pct;
+ const availableRaw=latest.available_shares;
+ const fee=feeRaw===null||feeRaw===undefined||feeRaw===''?NaN:Number(feeRaw);
+ const available=availableRaw===null||availableRaw===undefined||availableRaw===''?NaN:Number(availableRaw);
  const feePts=Number.isFinite(fee)?(fee>=100?25:fee>=50?21:fee>=20?16:fee>=5?10:4):null;
  const sharesPts=Number.isFinite(available)?(available===0?25:available<=10000?22:available<=100000?18:available<=1000000?12:5):null;
  const pressureAvailable=feePts!==null&&sharesPts!==null;
  const pressure=pressureAvailable?Math.round(feePts+sharesPts):null;
  const cls=technical?.sas_pro?.classification||{};
- const quality=Number(cls.quality_score);
+ const qualityRaw=cls.quality_score;
+ const quality=qualityRaw===null||qualityRaw===undefined||qualityRaw===''?NaN:Number(qualityRaw);
  const technicalAvailable=Number.isFinite(quality)&&quality>=0&&quality<=100;
  const totalAvailable=pressureAvailable&&technicalAvailable;
  const score=totalAvailable?Math.round(quality*.6+pressure*.4):null;
