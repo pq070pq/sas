@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import json
+import html
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -48,16 +49,33 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
     if not result["eligible"]:
         return None, result
 
+    related_news = candidate.get("related_news")
+    news_line = ""
+    if isinstance(related_news, dict) and related_news.get("title") and related_news.get("url"):
+        news_date = related_news.get("published")
+        if isinstance(news_date, datetime):
+            news_time = news_date.astimezone(ZoneInfo("Asia/Riyadh")).strftime("%Y-%m-%d %H:%M")
+        else:
+            news_time = "وقت النشر غير متاح"
+        news_line = (
+            "\n📰 <b>خبر مرتبط بالسهم:</b> " + html.escape(str(related_news["title"])) +
+            "\n🧭 التصنيف: " + html.escape(str(related_news.get("sentiment") or "يحتاج تقييم")) +
+            " | " + html.escape(str(related_news.get("category") or "GlobeNewswire")) +
+            "\n🕐 " + news_time + " بتوقيت الرياض" +
+            "\n🔗 <a href=\"" + html.escape(str(related_news["url"]), quote=True) + "\">المصدر</a>"
+        )
+
     report = (
-        "🔥 <b>SAS PRO | أسهم المضاربي اللحظي</b>\n"
+        "📊 <b>رصد أخبار وحركة السهم | SAS PRO</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
         f"📌 السهم: <b>${symbol}</b>\n"
         f"💵 السعر الحالي: <b>${float(candidate['price']):,.4f}</b>\n"
         f"📈 الارتفاع من افتتاح الجلسة: <b>+{result['change_from_open_pct']:.2f}%</b>\n"
         f"📊 حجم التداول: <b>{int(float(candidate['volume'])):,}</b> سهم\n"
         f"🪙 الأسهم الحرة: <b>{int(float(candidate['float_shares'])):,}</b>\n"
+        f"{news_line}\n"
         "✅ اجتاز شروط فلتر الأسهم المضاربية\n"
-        "⚠️ رصد آلي تعليمي وليس توصية شراء أو بيع. الأسهم المضاربية عالية المخاطر."
+        "⚠️ الخبر مرتبط بالسهم ولا يعني أنه سبب الحركة. الرصد آلي وتعليمي وليس توصية شراء أو بيع."
     )
     return report, result
 
@@ -78,6 +96,16 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
     is deduplicated by the NY-session report key.
     """
     symbol = str(candidate.get("symbol") or "").upper().strip()
+    # Enrich an already-detected candidate with a recent, explicit ticker match.
+    # This lookup is best-effort and never changes eligibility or blocks delivery.
+    try:
+        from .globenewswire import find_recent_news_for_symbol
+        related_news = await find_recent_news_for_symbol(symbol)
+        if related_news:
+            candidate = {**candidate, "related_news": related_news}
+    except Exception:
+        logger.exception("Related-news enrichment failed symbol=%s; publishing market data only.", symbol)
+
     report, evaluation = build_speculative_report(candidate)
     if not report:
         return {"status": "not_eligible", "symbol": symbol, "evaluation": evaluation}
