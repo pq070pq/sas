@@ -22,6 +22,7 @@ from sqlalchemy import delete
 from .config import settings
 from .db import RadarSignal, ScheduledReport, SessionLocal, SpeculativeOpportunity
 from .finviz_intraday_filter import evaluate_intraday_candidate
+from .news import company_news, select_catalyst
 from .telegram import send_message
 
 logger = logging.getLogger(__name__)
@@ -33,8 +34,8 @@ def speculative_report_key(symbol: str, session_date: str) -> str:
     return f"spec:{session_date}:{normalized}"[:64]
 
 
-def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
-    """Build a channel report only when every configured threshold is verified."""
+def build_speculative_report(candidate: dict, catalyst: dict | None = None) -> tuple[str | None, dict]:
+    """Build a source-attributed channel report; omit every unavailable metric."""
     symbol = str(candidate.get("symbol") or "").upper().strip()
     if not symbol:
         return None, {"eligible": False, "reasons": ["رمز السهم غير متوفر"]}
@@ -48,18 +49,61 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
     if not result["eligible"]:
         return None, result
 
-    report = (
-        "🔥 <b>SAS PRO | أسهم المضاربي اللحظي</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"📌 السهم: <b>${symbol}</b>\n"
-        f"💵 السعر الحالي: <b>${float(candidate['price']):,.4f}</b>\n"
-        f"📈 الارتفاع من افتتاح الجلسة: <b>+{result['change_from_open_pct']:.2f}%</b>\n"
-        f"📊 حجم التداول: <b>{int(float(candidate['volume'])):,}</b> سهم\n"
-        f"🪙 الأسهم الحرة: <b>{int(float(candidate['float_shares'])):,}</b>\n"
-        "✅ اجتاز شروط فلتر الأسهم المضاربية\n"
-        "⚠️ رصد آلي تعليمي وليس توصية شراء أو بيع. الأسهم المضاربية عالية المخاطر."
+    def metric(label, value, formatter=str):
+        return f"{label}: <b>{formatter(value)}</b>" if value is not None else None
+
+    price = _number(candidate.get("price"))
+    float_shares = _number(candidate.get("float_shares"))
+    volume = _number(candidate.get("volume"))
+    market_cap = _number(candidate.get("market_cap"))
+    rvol = _number(candidate.get("rvol"))
+    minute_volume = _number(candidate.get("completed_minute_volume"))
+    vwap = _number(candidate.get("vwap"))
+    change = result.get("change_from_open_pct")
+    observed_at = datetime.now(ZoneInfo("Asia/Riyadh")).strftime("%H:%M:%S · %Y-%m-%d")
+
+    lines = [
+        "🟢 <b>SAS | أخبار الأسهم 🐬</b>",
+        "━━━━━━━━━━━━━━━━━━",
+        f"🔶 <b>الرمز:</b> {symbol}",
+        "📋 <b>نوع الحركة:</b> قفزة سيولة",
+    ]
+    fields = (
+        metric("📈 نسبة الارتفاع", change, lambda x: f"+{x:.1f}%"),
+        metric("💰 السعر", price, lambda x: f"{x:.4f} دولار"),
+        metric("📜 الفلوت", float_shares, lambda x: f"{x:,.0f} سهم"),
+        metric("🏦 القيمة السوقية", market_cap, lambda x: f"{x:,.0f} دولار"),
+        metric("📊 الحجم النسبي RVOL", rvol, lambda x: f"{x:.2f}×"),
+        metric("📄 حجم الدقيقة المكتملة", minute_volume, lambda x: f"{x:,.0f}"),
+        metric("📊 متوسط التداول VWAP", vwap, lambda x: f"{x:.4f} دولار"),
+        metric("📦 حجم التداول", volume, lambda x: f"{x:,.0f} سهم"),
     )
-    return report, result
+    lines.extend(line for line in fields if line)
+
+    if catalyst and catalyst.get("headline") and catalyst.get("url"):
+        lines.extend([
+            "",
+            "📰 <b>خبر مرتبط بالسهم:</b>",
+            str(catalyst["headline"]),
+            f"🔗 <a href=\"{catalyst['url']}\">{catalyst.get('source') or 'المصدر'}</a>",
+        ])
+
+    source_labels = []
+    if candidate.get("source"):
+        source_labels.append(f"السعر والحجم: {candidate['source']}")
+    if candidate.get("float_source"):
+        source_labels.append(f"الفلوت: {candidate['float_source']}")
+    if candidate.get("metrics_source"):
+        source_labels.append(f"المؤشرات: {candidate['metrics_source']}")
+    if source_labels:
+        lines.extend(["", "📚 <b>مصادر البيانات:</b", *[f"• {x}" for x in source_labels]])
+
+    lines.extend([
+        "",
+        f"🕒 {observed_at} · بتوقيت السعودية",
+        "⚠️ ليست توصية شراء أو بيع · للمعلومات فقط",
+    ])
+    return "\n".join(lines), result
 
 
 def _number(value):
@@ -78,7 +122,13 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
     is deduplicated by the NY-session report key.
     """
     symbol = str(candidate.get("symbol") or "").upper().strip()
-    report, evaluation = build_speculative_report(candidate)
+    catalyst = None
+    try:
+        recent_news = await company_news(symbol, days=1)
+        catalyst = select_catalyst(recent_news, max_age_hours=24)
+    except Exception as exc:
+        logger.info("SPECULATIVE_NEWS_LOOKUP_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+    report, evaluation = build_speculative_report(candidate, catalyst=catalyst)
     if not report:
         return {"status": "not_eligible", "symbol": symbol, "evaluation": evaluation}
 
