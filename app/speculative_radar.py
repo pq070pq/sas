@@ -96,19 +96,20 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
     is deduplicated by the NY-session report key.
     """
     symbol = str(candidate.get("symbol") or "").upper().strip()
-    # Enrich an already-detected candidate with a recent, explicit ticker match.
-    # This lookup is best-effort and never changes eligibility or blocks delivery.
+    report, evaluation = build_speculative_report(candidate)
+    if not report:
+        return {"status": "not_eligible", "symbol": symbol, "evaluation": evaluation}
+
+    # Search for related news only after the market filters approve the candidate.
+    # This best-effort enrichment never changes eligibility or blocks delivery.
     try:
         from .globenewswire import find_recent_news_for_symbol
         related_news = await find_recent_news_for_symbol(symbol)
         if related_news:
             candidate = {**candidate, "related_news": related_news}
+            report, evaluation = build_speculative_report(candidate)
     except Exception:
         logger.exception("Related-news enrichment failed symbol=%s; publishing market data only.", symbol)
-
-    report, evaluation = build_speculative_report(candidate)
-    if not report:
-        return {"status": "not_eligible", "symbol": symbol, "evaluation": evaluation}
 
     session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
     key = speculative_report_key(symbol, session_date)
