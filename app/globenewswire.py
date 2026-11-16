@@ -221,3 +221,79 @@ async def find_recent_news_for_symbol(symbol: str, max_age_hours: int = 72) -> d
         }
     _SYMBOL_NEWS_CACHE[ticker] = (time.monotonic(), result)
     return result
+
+
+# Independent cache for the website's market-news ribbon. This does not touch
+# Telegram deduplication state and never sends messages to the channel.
+_MARKET_RIBBON_CACHE: dict[str, object] = {"at": 0.0, "items": []}
+_MARKET_RIBBON_TTL = 180
+
+
+async def fetch_market_ribbon_news(limit: int = 12, max_age_hours: int = 72) -> list[dict]:
+    """Return recent GlobeNewswire releases in the website market-ribbon schema."""
+    import time
+
+    now_mono = time.monotonic()
+    cached_items = _MARKET_RIBBON_CACHE.get("items")
+    if isinstance(cached_items, list) and now_mono - float(_MARKET_RIBBON_CACHE.get("at") or 0) < _MARKET_RIBBON_TTL:
+        return cached_items[:max(1, min(24, int(limit)))]
+
+    selected = {
+        key: value for key, value in _FEEDS.items()
+        if key in {
+            "الشركات العامة", "العقود التجارية", "الأرباح والنتائج",
+            "الاندماج والاستحواذ", "الدعاوى الجماعية",
+            "الإفصاحات التنظيمية", "التمويل", "الإفلاس",
+        }
+    }
+    headers = {
+        "User-Agent": "SAS-PRO-MarketRibbon/1.0 (+https://github.com/pq070pq/sas)",
+        "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
+    }
+
+    async def load_feed(client, category, url):
+        try:
+            response = await client.get(url)
+            response.raise_for_status()
+            return _parse_feed(response.text, category)
+        except Exception as exc:
+            logger.debug("GlobeNewswire ribbon feed failed category=%s error=%s", category, type(exc).__name__)
+            return []
+
+    collected = []
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers=headers) as client:
+            batches = await asyncio.gather(
+                *(load_feed(client, category, url) for category, url in selected.items())
+            )
+        cutoff = datetime.now(timezone.utc).timestamp() - max(1, int(max_age_hours)) * 3600
+        seen = set()
+        for batch in batches:
+            for item in batch:
+                published = item.get("published")
+                url = str(item.get("url") or "").strip()
+                title = str(item.get("title") or "").strip()
+                if not title or not url.startswith("https://") or not published or published.timestamp() < cutoff:
+                    continue
+                key = item.get("key") or url
+                if key in seen:
+                    continue
+                seen.add(key)
+                collected.append({
+                    "headline": title,
+                    "source": "GlobeNewswire",
+                    "url": url,
+                    "datetime": int(published.timestamp()),
+                    "summary": "",
+                    "category": item.get("category") or "أخبار الشركات",
+                    "related": item.get("symbol") or "",
+                    "provider": "GlobeNewswire",
+                    "sentiment": item.get("sentiment") or "خبر / يحتاج تقييم",
+                })
+    except Exception:
+        logger.exception("GlobeNewswire market-ribbon collection failed")
+
+    collected.sort(key=lambda row: int(row.get("datetime") or 0), reverse=True)
+    result = collected[:max(1, min(24, int(limit)))]
+    _MARKET_RIBBON_CACHE.update({"at": now_mono, "items": result})
+    return result
