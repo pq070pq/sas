@@ -25,14 +25,14 @@ _RIYADH = ZoneInfo("Asia/Riyadh")
 _FEEDS = {
     "الشركات العامة": "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies",
     "العقود التجارية": "https://www.globenewswire.com/RssFeed/subjectcode/7-Business%20Contracts/feedTitle/GlobeNewswire%20-%20Business%20Contracts",
-    "الأرباح والنتائج": "https://www.globenewswire.com/RssFeed/subjectcode/25-Earnings%20Releases%20and%20Operating%20Results/feedTitle/GlobeNewswire%20-%20Earnings%20Releases%20and%20Operating%20Results",
-    "الاندماج والاستحواذ": "https://www.globenewswire.com/RssFeed/subjectcode/18-Mergers%20and%20Acquisitions/feedTitle/GlobeNewswire%20-%20Mergers%20and%20Acquisitions",
+    "الأرباح والنتائج": "https://www.globenewswire.com/RssFeed/subjectcode/13-Earnings%20Releases%20and%20Operating%20Results/feedTitle/GlobeNewswire%20-%20Earnings%20Releases%20and%20Operating%20Results",
+    "الاندماج والاستحواذ": "https://www.globenewswire.com/RssFeed/subjectcode/27-Mergers%20and%20Acquisitions/feedTitle/GlobeNewswire%20-%20Mergers%20and%20Acquisitions",
     "الدعاوى الجماعية": "https://www.globenewswire.com/RssFeed/subjectcode/84-Class%20Action/feedTitle/GlobeNewswire%20-%20Class%20Action",
-    "التجارب السريرية": "https://www.globenewswire.com/RssFeed/subjectcode/12-Clinical%20Study/feedTitle/GlobeNewswire%20-%20Clinical%20Study",
+    "التجارب السريرية": "https://www.globenewswire.com/RssFeed/subjectcode/90-Clinical%20Study/feedTitle/GlobeNewswire%20-%20Clinical%20Study",
     "الإفصاحات التنظيمية": "https://www.globenewswire.com/RssFeed/subjectcode/10-Company%20Regulatory%20Filings/feedTitle/GlobeNewswire%20-%20Company%20Regulatory%20Filings",
     "التمويل": "https://www.globenewswire.com/RssFeed/subjectcode/17-Financing%20Agreements/feedTitle/GlobeNewswire%20-%20Financing%20Agreements",
-    "تداولات المطلعين": "https://www.globenewswire.com/RssFeed/subjectcode/28-Insider%27s%20Buy%2FSell/feedTitle/GlobeNewswire%20-%20Insider%27s%20Buy%2FSell",
-    "القانونية": "https://www.globenewswire.com/RssFeed/subjectcode/31-Law%20%26%20Legal%20Issues/feedTitle/GlobeNewswire%20-%20Law%20%26%20Legal%20Issues",
+    "تداولات المطلعين": "https://www.globenewswire.com/RssFeed/subjectcode/22-Insider%2027s%20Buy%202fSell/feedTitle/GlobeNewswire%20-%20Insider%20s%20Buy%2C%20Sell",
+    "القانونية": "https://www.globenewswire.com/RssFeed/subjectcode/24-Law%2026%20Legal%20Issues/feedTitle/GlobeNewswire%20-%20Law%20and%20Legal%20Issues",
     "الإفلاس": "https://www.globenewswire.com/RssFeed/subjectcode/5-Bankruptcy/feedTitle/GlobeNewswire%20-%20Bankruptcy",
 }
 
