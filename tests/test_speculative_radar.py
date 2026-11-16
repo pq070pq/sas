@@ -20,7 +20,7 @@ class SpeculativeRadarTests(unittest.TestCase):
             "session_open": 5.0,
         })
         self.assertTrue(result["eligible"])
-        self.assertIn("SAS PRO | أسهم المضاربي اللحظي", report)
+        self.assertIn("رصد أخبار وحركة السهم | SAS PRO", report)
         self.assertIn("+10.00%", report)
 
     def test_price_range_includes_0_30_and_6_dollars(self):
