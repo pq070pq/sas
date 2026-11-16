@@ -155,3 +155,69 @@ async def publish_globenewswire_news():
             await _save_seen(db, seen | {x["key"] for x in fresh})
             await db.commit()
             return {"sent": True, "news": len(fresh), "feeds": len(_FEEDS)}
+
+
+# Short-lived per-symbol cache used when an opportunity is about to be published.
+_SYMBOL_NEWS_CACHE: dict[str, tuple[float, dict | None]] = {}
+
+
+async def find_recent_news_for_symbol(symbol: str, max_age_hours: int = 72) -> dict | None:
+    """Return a recent GlobeNewswire release explicitly tagged with this ticker.
+
+    Only explicit ticker matches are accepted; company-name guesses are avoided.
+    Missing feeds or unmatched tickers return None and never block the radar.
+    """
+    import time
+
+    ticker = str(symbol or "").strip().upper()
+    if not ticker:
+        return None
+    cached = _SYMBOL_NEWS_CACHE.get(ticker)
+    if cached and time.monotonic() - cached[0] < 300:
+        return cached[1]
+
+    headers = {
+        "User-Agent": "SAS-PRO-NewsRadar/1.0 (+https://github.com/pq070pq/sas)",
+        "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml",
+    }
+    # Relevant corporate catalyst and risk feeds; keep the lookup bounded.
+    selected = {
+        key: value for key, value in _FEEDS.items()
+        if key in {"الشركات العامة", "العقود التجارية", "الأرباح والنتائج",
+                   "الاندماج والاستحواذ", "الدعاوى الجماعية", "التجارب السريرية",
+                   "الإفصاحات التنظيمية", "التمويل", "الإفلاس"}
+    }
+    found = []
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers=headers) as client:
+            async def load(category, url):
+                try:
+                    response = await client.get(url)
+                    response.raise_for_status()
+                    return _parse_feed(response.text, category)
+                except Exception as exc:
+                    logger.debug("GlobeNewswire symbol lookup failed category=%s error=%s", category, type(exc).__name__)
+                    return []
+            batches = await asyncio.gather(*(load(category, url) for category, url in selected.items()))
+        cutoff = datetime.now(timezone.utc).timestamp() - max(1, int(max_age_hours)) * 3600
+        for batch in batches:
+            for item in batch:
+                published = item.get("published")
+                if item.get("symbol") == ticker and published and published.timestamp() >= cutoff:
+                    found.append(item)
+        found.sort(key=lambda item: item["published"], reverse=True)
+    except Exception:
+        logger.exception("GlobeNewswire related-news lookup failed symbol=%s", ticker)
+
+    result = None
+    if found:
+        item = found[0]
+        result = {
+            "title": item["title"],
+            "url": item["url"],
+            "published": item["published"],
+            "sentiment": item["sentiment"],
+            "category": item["category"],
+        }
+    _SYMBOL_NEWS_CACHE[ticker] = (time.monotonic(), result)
+    return result
