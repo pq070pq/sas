@@ -14,6 +14,7 @@ from sqlalchemy import select
 from .config import settings
 from .holiday_radar import publish_holiday_radar, publish_btc_holiday_update
 from .holiday_news import publish_holiday_news
+from .globenewswire import publish_globenewswire_news
 from .market_calendar import market_status
 from .maintenance import cleanup_old_data
 from .timeutil import utcnow, aware
@@ -142,6 +143,14 @@ async def scheduler():
             await weekly_radar_report()
             await publish_market_brief()
             logger.info("Scheduler: market brief cycle completed.")
+
+            # Newswire polling is independent of market session and must never block the stock radar.
+            try:
+                newswire_result = await publish_globenewswire_news()
+                if newswire_result.get("sent"):
+                    logger.info("GlobeNewswire published %s release(s).", newswire_result.get("news", 0))
+            except Exception:
+                logger.exception("GlobeNewswire polling failed; continuing with the market radar.")
 
             status = market_status()
             if status["holiday"] or status["session"] == "weekend":
