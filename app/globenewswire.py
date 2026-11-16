@@ -144,13 +144,13 @@ async def publish_globenewswire_news():
                     await _save_seen(db, {x["key"] for x in collected})
                     await db.commit()
                 return {"sent": False, "reason": "no new releases"}
-            lines = ["📰 <b>SAS PRO | GlobeNewswire</b>", "🌐 رصد الأخبار الإيجابية والسلبية", ""]
+            lines = ["🟢 <b>SAS | أخبار الأسهم 🐬</b>", "🌐 رصد الأخبار الإيجابية والسلبية", ""]
             for item in fresh:
                 local_time = item["published"].astimezone(_RIYADH).strftime("%Y-%m-%d %H:%M") if item["published"] else "وقت النشر غير متاح"
                 icon = "🟢" if item["sentiment"] == "إيجابي محتمل" else "🔴" if item["sentiment"] == "سلبي / تحذيري" else "🟠"
                 symbol_line = f"\n🏷️ <b>الرمز:</b> {item['symbol']}" if item["symbol"] else ""
                 lines += [f"{icon} <b>{html.escape(item['sentiment'])}</b> | {html.escape(item['category'])}", f"<b>{html.escape(item['title'])}</b>{symbol_line}", f"🕐 {local_time} بتوقيت الرياض", f"🔗 <a href=\"{html.escape(item['url'], quote=True)}\">المصدر والتفاصيل</a>", ""]
-            lines += ["━━━━━━━━━━━━━━━━━━", "هذا رصد إخباري وليس توصية شراء أو بيع.", "⚡ <b>SAS PRO</b>"]
+            lines += ["━━━━━━━━━━━━━━━━━━", "هذا رصد إخباري وليس توصية شراء أو بيع.", "🐬 <b>SAS | أخبار الأسهم</b>"]
             await send_message(settings.telegram_channel_id, "\n".join(lines))
             await _save_seen(db, seen | {x["key"] for x in fresh})
             await db.commit()
