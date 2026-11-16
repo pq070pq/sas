@@ -1,6 +1,7 @@
 """GlobeNewswire public-company newswire ingestion and Telegram publishing."""
 import asyncio
 import hashlib
+import html
 import json
 import logging
 import re
@@ -148,7 +149,7 @@ async def publish_globenewswire_news():
                 local_time = item["published"].astimezone(_RIYADH).strftime("%Y-%m-%d %H:%M") if item["published"] else "وقت النشر غير متاح"
                 icon = "🟢" if item["sentiment"] == "إيجابي محتمل" else "🔴" if item["sentiment"] == "سلبي / تحذيري" else "🟠"
                 symbol_line = f"\n🏷️ <b>الرمز:</b> {item['symbol']}" if item["symbol"] else ""
-                lines += [f"{icon} <b>{item['sentiment']}</b> | {item['category']}", f"<b>{item['title']}</b>{symbol_line}", f"🕐 {local_time} بتوقيت الرياض", f"🔗 <a href=\"{item['url']}\">المصدر والتفاصيل</a>", ""]
+                lines += [f"{icon} <b>{html.escape(item['sentiment'])}</b> | {html.escape(item['category'])}", f"<b>{html.escape(item['title'])}</b>{symbol_line}", f"🕐 {local_time} بتوقيت الرياض", f"🔗 <a href=\"{html.escape(item['url'], quote=True)}\">المصدر والتفاصيل</a>", ""]
             lines += ["━━━━━━━━━━━━━━━━━━", "هذا رصد إخباري وليس توصية شراء أو بيع.", "⚡ <b>SAS PRO</b>"]
             await send_message(settings.telegram_channel_id, "\n".join(lines))
             await _save_seen(db, seen | {x["key"] for x in fresh})
