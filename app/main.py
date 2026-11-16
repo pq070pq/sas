@@ -27,6 +27,7 @@ from .telegram import validate_init_data, send_message, bot_api
 from .market import quote, ticker
 from .panwatch import analyze, technical_targets, ohlcv
 from .news import company_news, company_fundamentals, corporate_events, tipranks_analysis, market_news, _is_relevant_stock_market_news, _newsfilter_market_news
+from .globenewswire import fetch_market_ribbon_news
 from .news_translation import translate_stock_news, _mymemory_translate
 from .scheduler import scheduler
 from .market_calendar import market_status, us_market_holidays
@@ -3071,7 +3072,7 @@ async def market_news_endpoint(_: dict = Depends(require_pro)):
     cycle_key = cycle_start.isoformat()
     # During the official US session, keep headlines fresh; outside it, reuse the
     # same translated payload for the current Saudi 3 PM–3 PM cycle.
-    refresh_ttl = 60 if session == "regular" else 24 * 60 * 60
+    refresh_ttl = 60 if session == "regular" else 180
     session_key = cycle_key + ":" + session
     now_mono = time.monotonic()
     cached = _MARKET_NEWS_RESPONSE_CACHE
@@ -3092,11 +3093,37 @@ async def market_news_endpoint(_: dict = Depends(require_pro)):
             and not translation_retry_due):
         return copy.deepcopy(cached["payload"])
 
-    try:
-        rows = await asyncio.wait_for(market_news(limit=24), timeout=10.0)
-    except Exception as exc:
-        logger.warning("Market news provider failed: %s", type(exc).__name__)
-        rows = []
+    # Combine the existing market-news providers with GlobeNewswire's own
+    # corporate-release feeds. Each source is isolated: a failure in one feed
+    # must not blank the ribbon or affect the stock radar.
+    market_rows, globe_rows = await asyncio.gather(
+        asyncio.wait_for(market_news(limit=24), timeout=10.0),
+        asyncio.wait_for(fetch_market_ribbon_news(limit=12, max_age_hours=72), timeout=8.0),
+        return_exceptions=True,
+    )
+    rows = market_rows if isinstance(market_rows, list) else []
+    if not isinstance(market_rows, list):
+        logger.warning("Market news provider failed: %s", type(market_rows).__name__)
+    if isinstance(globe_rows, list):
+        existing_urls = {str(row.get("url") or "").rstrip("/") for row in rows if isinstance(row, dict)}
+        existing_titles = {str(row.get("headline") or "").strip().casefold() for row in rows if isinstance(row, dict)}
+        for item in globe_rows:
+            if not isinstance(item, dict):
+                continue
+            url_key = str(item.get("url") or "").rstrip("/")
+            title_key = str(item.get("headline") or "").strip().casefold()
+            if not url_key or (url_key in existing_urls or title_key in existing_titles):
+                continue
+            # Reuse the same strict US-equity relevance gate as the other sources.
+            if not _is_relevant_stock_market_news(item):
+                continue
+            rows.append(item)
+            existing_urls.add(url_key)
+            existing_titles.add(title_key)
+    else:
+        logger.warning("GlobeNewswire ribbon provider failed: %s", type(globe_rows).__name__)
+    rows.sort(key=lambda item: int(item.get("datetime") or 0), reverse=True)
+    rows = rows[:24]
     if not rows:
         # If providers temporarily fail or return no matching stories, keep the
         # last known non-empty feed visible instead of replacing the ribbon with

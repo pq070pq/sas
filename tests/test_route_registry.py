@@ -55,6 +55,11 @@ class MiniAppRollbackContractTests(unittest.TestCase):
         self.assertIn("/api/market/news", js)
         self.assertIn("async def market_news_endpoint", main)
         self.assertIn("translate_stock_news", main)
+        self.assertIn("fetch_market_ribbon_news", main)
+        globe = (ROOT / "app" / "globenewswire.py").read_text(encoding="utf-8")
+        self.assertIn("async def fetch_market_ribbon_news", globe)
+        self.assertIn('"provider": "GlobeNewswire"', globe)
+        self.assertIn("GlobeNewswire • إفصاحات الشركات", html)
 
     def test_deploy_smoke_test_accepts_new_market_pulse_ui(self):
         workflow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
