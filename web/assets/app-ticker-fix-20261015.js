@@ -2711,9 +2711,45 @@ async function runAdminRadarPreview(){
  }finally{if(btn){btn.disabled=false;btn.textContent=old;}}
 }
 
+
+function ensureAnalysisDiagnosticsPanel(){
+ const overview=document.getElementById('adminOverview');
+ if(!overview||document.getElementById('analysisDiagnosticsPanel'))return;
+ const panel=document.createElement('section');
+ panel.id='analysisDiagnosticsPanel';panel.className='admin-panel';
+ panel.innerHTML='<div class="section-head"><b>🧪 تشخيص محرك التحليل</b><span>المالك/الإدارة • قراءة فقط</span></div>'+
+ '<p class="admin-muted">اختبر مسار الشموع اليومية ومصادرها دون تغيير الرادار أو الاشتراكات. لا تُعرض مفاتيح API.</p>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="analysisDiagnosticsSymbol">رمز السهم</label><input id="analysisDiagnosticsSymbol" value="BB" maxlength="12" autocapitalize="characters" style="max-width:130px"><button type="button" class="save-btn" id="analysisDiagnosticsRun" onclick="loadAnalysisDiagnostics()">فحص المصادر ↻</button></div>'+
+ '<div id="analysisDiagnosticsResult" aria-live="polite"><small>اضغط «فحص المصادر» لقراءة عدد الشموع وحالة مزودي البيانات.</small></div>';
+ const welcome=overview.querySelector('.admin-welcome');
+ if(welcome)welcome.insertAdjacentElement('afterend',panel);else overview.prepend(panel);
+}
+async function loadAnalysisDiagnostics(){
+ const input=document.getElementById('analysisDiagnosticsSymbol'),button=document.getElementById('analysisDiagnosticsRun'),result=document.getElementById('analysisDiagnosticsResult');
+ if(!result)return;
+ const symbol=String(input?.value||'BB').trim().toUpperCase().replace(/[^A-Z0-9.\\-]/g,'').slice(0,12);
+ if(!symbol){result.textContent='أدخل رمز سهم صحيحًا.';return;}
+ if(button){button.disabled=true;button.textContent='جارٍ فحص المصادر…';}
+ result.textContent='جارٍ جلب الشموع اليومية من المصادر المتاحة. قد يستغرق الفحص عدة ثوانٍ…';
+ try{
+  const d=await api('/api/admin/analysis-diagnostics?symbol='+encodeURIComponent(symbol),{timeoutMs:25000,retries:0});
+  const rows=Array.isArray(d.providers)?d.providers:[];
+  const escText=v=>String(v??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const statusColor=s=>s==='نجح'?'#37d6a0':s==='تعذر'?'#ff7187':s==='غير مهيأ'?'#aab4c4':'#e8bd65';
+  result.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
+   '<div class="admin-stat-card"><small>الشموع المستلمة</small><b>'+Number(d.candle_count||0)+' / '+Number(d.required_candles||60)+'</b></div>'+
+   '<div class="admin-stat-card"><small>المصدر المستخدم</small><b>'+escText(d.source||'غير متاح')+'</b></div></div>'+
+   '<div style="display:grid;gap:7px">'+rows.map(x=>'<div style="padding:10px;border:1px solid rgba(130,170,200,.18);border-radius:10px;background:rgba(5,20,32,.5)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+escText(x.provider)+'</b><b style="color:'+statusColor(x.status)+'">'+escText(x.status)+'</b></div><small>'+escText(x.detail)+'</small></div>').join('')+'</div>'+
+   (Array.isArray(d.diagnostic)&&d.diagnostic.length?'<details style="margin-top:10px"><summary>تفاصيل محاولات الاتصال</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escText(d.diagnostic.join('\n'))+'</pre></details>':'')+
+   '<small>آخر فحص: '+escText(d.checked_at||'—')+(d.cached?' • نتيجة مخزنة مؤقتًا':'')+' • Yahoo: معطل في هذا الفحص.</small>';
+ }catch(e){result.textContent='تعذر إكمال التشخيص: '+String(e.message||'خطأ غير معروف');}
+ finally{if(button){button.disabled=false;button.textContent='فحص المصادر ↻';}}
+}
+
 async function adminRefresh(){
  initAdminAccordion();
  const p=me?.admin_permissions||[];
+ if(p.includes('settings'))ensureAnalysisDiagnosticsPanel();
  const permissionRules={
   adminRadarPreviewPanel:p.includes('radar'),
   adminNewsPanel:p.includes('settings')||p.includes('radar'),
