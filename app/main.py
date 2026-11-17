@@ -4160,10 +4160,20 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
              "error": f"{type(q).__name__}: {q}"}
 
     # الأخبار والأساسيات تُجمع دائمًا؛ غيابها لا يمنع التحليل الفني.
-    news, fundamentals, tipranks_data = await asyncio.gather(
+    # GlobeNewswire enrichment is optional, exact-ticker-only, and never blocks analysis.
+    async def _globenewswire_company_release():
+        try:
+            from .globenewswire import find_recent_news_for_symbol
+            return await asyncio.wait_for(find_recent_news_for_symbol(symbol, max_age_hours=72), timeout=8.0)
+        except Exception as exc:
+            logger.warning("GlobeNewswire analysis enrichment failed symbol=%s error=%s", symbol, type(exc).__name__)
+            return None
+
+    news, fundamentals, tipranks_data, globe_release = await asyncio.gather(
         company_news(symbol, days=3, include_marketaux=True),
         company_fundamentals(symbol),
         tipranks_analysis(symbol),
+        _globenewswire_company_release(),
         return_exceptions=True,
     )
     if isinstance(news, Exception):
@@ -4172,6 +4182,28 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         fundamentals = {}
     if isinstance(tipranks_data, Exception) or not isinstance(tipranks_data, dict):
         tipranks_data = {}
+
+    # Add a first-party corporate release only when its headline explicitly names this ticker.
+    # Preserve source URL/time/category and avoid duplicates; do not infer a ticker from company names.
+    if isinstance(globe_release, dict) and isinstance(news, list):
+        globe_url = str(globe_release.get("url") or "").strip()
+        globe_title = str(globe_release.get("title") or "").strip()
+        globe_published = globe_release.get("published")
+        if globe_url.startswith("https://") and globe_title and globe_published:
+            globe_item = {
+                "headline": globe_title,
+                "source": "GlobeNewswire",
+                "url": globe_url,
+                "datetime": int(globe_published.timestamp()),
+                "category": str(globe_release.get("category") or "إفصاح شركة"),
+                "sentiment": str(globe_release.get("sentiment") or "خبر / يحتاج تقييم"),
+            }
+            existing = {
+                (str(item.get("url") or "").rstrip("/"), str(item.get("headline") or "").strip().casefold())
+                for item in news if isinstance(item, dict)
+            }
+            if (globe_url.rstrip("/"), globe_title.casefold()) not in existing:
+                news = [globe_item, *news]
 
     # TipRanks مصدر تحليلي إضافي؛ AI يترجمه ويختصره دون تحويله إلى هدف أو قرار SAS PRO.
     if tipranks_data:
