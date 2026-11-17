@@ -658,7 +658,7 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
         else:
             sec_lines.append("• " + label)
     if sec_lines:
-        lines.append("🏛️ <b>إفصاحات SEC الرسمية (للاطلاع):</b>\\n" + "\\n".join(sec_lines))
+        lines.append("🏛️ <b>إفصاحات SEC الرسمية (للاطلاع):</b>\n" + "\n".join(sec_lines))
     actions = tech.get("corporate_actions") if isinstance(tech.get("corporate_actions"), dict) else {}
     if actions.get("reverse_split") is True:
         lines += [
