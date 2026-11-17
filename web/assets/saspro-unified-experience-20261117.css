@@ -254,3 +254,69 @@
 @media(prefers-reduced-motion:reduce){
   .terminal-tabs.sas-primary-navigation>button,.sas-command-input-row button{transition:none!important}
 }
+
+
+/* SAS PRO: six direct navigation icons, no overflow/dropdown menu. */
+nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:clamp(3px,.8vw,9px)!important;
+  overflow:visible!important;
+}
+nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:0!important;
+  min-height:76px!important;
+  height:auto!important;
+  gap:6px!important;
+  padding:8px 2px!important;
+  border-radius:15px!important;
+  box-sizing:border-box!important;
+}
+nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-icon{
+  width:clamp(27px,5vw,36px)!important;
+  height:clamp(27px,5vw,36px)!important;
+  min-width:0!important;
+  min-height:0!important;
+  flex:none!important;
+}
+nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-icon svg{
+  width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+}
+nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-label{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  font-size:clamp(8px,1.05vw,12px)!important;
+  line-height:1.2!important;
+  letter-spacing:-.2px!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+@media(max-width:600px){
+  nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation{
+    width:calc(100% - 14px)!important;
+    margin:5px auto 8px!important;
+    padding:7px 5px!important;
+    gap:3px!important;
+    border-radius:19px!important;
+  }
+  nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button{
+    min-height:68px!important;
+    gap:5px!important;
+    padding:6px 1px!important;
+  }
+  nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-icon{
+    width:clamp(25px,7vw,32px)!important;
+    height:clamp(25px,7vw,32px)!important;
+  }
+  nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-label{
+    font-size:clamp(7px,2.15vw,10px)!important;
+  }
+}
