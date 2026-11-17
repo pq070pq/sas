@@ -32,15 +32,23 @@
       const c = Object.assign({}, classification || {}, {
         quality_score: null, score: null, stars: null, risk_score: null,
         conditional_plan: {}, breakout_level: null, stop_loss: null,
-        quality_data_available: false, quality_error: error
+        quality_data_available: false, quality_error: error,
+        risk_level: 'غير قابل للتقييم', risk_score: null, risk_emoji: null,
+        trading_style: null, type: 'غير محدد', behavior: 'غير قابل للتقييم',
+        recommendation: 'غير قابل للتقييم — لا تعتمد على أي إشارة حتى تكتمل البيانات.'
       });
       const t = Object.assign({}, tech || {}, {
         quality_score: null, score: null, stars: null, risk_score: null,
         conditional_plan: {}, price: null, exit: null, stop: null,
         stop_loss: null, targets: [], target1: null, target2: null,
-        risk_reward: null, quality_data_available: false, quality_error: error
+        risk_reward: null, quality_data_available: false, quality_error: error,
+        risk_level: 'غير قابل للتقييم', risk_score: null, risk_emoji: null,
+        recommendation: 'غير قابل للتقييم — لا تعتمد على أي إشارة حتى تكتمل البيانات.'
       });
-      const html = originalQualityRenderer(c, t, quote, null, null, null, '—');
+      let html = originalQualityRenderer(c, t, quote, null, null, null, '—');
+      html = html.replace(/<span class="sas-risk-pill">[\\s\\S]*?<\\/span>/, '<span class="sas-risk-pill">⚪ الخطورة غير متاحة</span>');
+      html = html.replace(/<div class="sas-risk-message">[\\s\\S]*?<\\/div>/, '<div class="sas-risk-message"><b>⚪ تقييم الخطورة متوقف</b><p>لا يمكن تصنيف مستوى الخطورة قبل اكتمال بيانات الشموع والمؤشرات الأساسية.</p></div>');
+      html = html.replace(/<section class="sas-quality-panel([^"]*)"/, '<section class="sas-quality-panel sas-quality-data-incomplete$1"');
       const warning = '<div class="sas-quality-error" role="alert"><b>⚠️ التقييم الفني متوقف لحماية دقة البيانات</b><p>لا توجد شموع/مؤشرات كافية أو لم يؤكد المحرك اكتمالها. أخفينا درجة الجودة ومستويات الدخول والوقف والأهداف حتى تكتمل البيانات.</p><small>التفاصيل: ' +
         (typeof window.escHtml === 'function' ? window.escHtml(error) : error.replace(/[&<>"]/g, '')) +
         '</small></div>';
@@ -54,9 +62,10 @@
       if (!window.__sasQualityDataUnavailable || !root) return;
       root.querySelectorAll('.sas-plan-levels, .mini-levels, #sasTerminalLevels').forEach(node => node.remove());
       root.querySelectorAll('.sas-quality-score-row, .sas-quality-glowbar').forEach(node => node.remove());
+      root.querySelectorAll('.sas-terminal-metrics, #sasMovingAverages, .mini-analysis, .recommendation-box').forEach(node => node.remove());
       root.querySelectorAll('.sas-quality-panel').forEach(panel => panel.classList.add('sas-quality-data-incomplete'));
       const tabs = root.querySelector('.sas-terminal-tabs');
-      tabs?.querySelectorAll('a[href="#sasTerminalLevels"]').forEach(node => node.remove());
+      tabs?.querySelectorAll('a[href="#sasTerminalLevels"], a[href="#sasTerminalMetrics"], a[href="#sasMovingAverages"]').forEach(node => node.remove());
     };
   }
 })();
