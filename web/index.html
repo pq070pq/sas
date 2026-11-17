@@ -96,7 +96,7 @@
   <button class="active" data-tab="dashboard" onclick="switchTerminalTab('dashboard')" aria-label="الرئيسية"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M5 21.5 24 6l19 15.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20v21h28V20" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M19 41V27h10v14" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="terminal-tab-label">الرئيسية</span></button>
   <button data-tab="search" onclick="switchTerminalTab('search')" aria-label="تحليل سهم" title="تحليل سهم"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19.5" cy="19.5" r="13.5" stroke="currentColor" stroke-width="3.2"/><path d="m29.5 29.5 11 11" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></span><span class="terminal-tab-label">تحليل سهم</span></button>
   <button data-tab="radar" onclick="switchTerminalTab('radar')" aria-label="الرادار"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="2.8"/><circle cx="24" cy="24" r="12.5" stroke="currentColor" stroke-width="2" opacity=".75"/><circle cx="24" cy="24" r="5.5" stroke="currentColor" stroke-width="2"/><path d="M24 24 38 10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M24 24 38 10a19 19 0 0 1 5 14H24Z" fill="currentColor" opacity=".22"/><circle cx="24" cy="24" r="2.8" fill="currentColor"/></svg></span><span class="terminal-tab-label">الرادار</span></button>
-  <button type="button" class="terminal-more-toggle" id="terminalMoreToggle" aria-expanded="false" aria-controls="terminalMoreMenu" onclick="toggleTerminalMore()" aria-label="المزيد من الأدوات">
+  <button type="button" class="terminal-more-toggle" id="terminalMoreToggle" aria-expanded="false" aria-controls="terminalMoreMenu" aria-label="المزيد من الأدوات">
     <span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="9" cy="24" r="3.2" fill="currentColor"/><circle cx="24" cy="24" r="3.2" fill="currentColor"/><circle cx="39" cy="24" r="3.2" fill="currentColor"/></svg></span><span class="terminal-tab-label">المزيد</span>
   </button>
   <div class="terminal-more-menu" id="terminalMoreMenu" hidden aria-label="أدوات إضافية">
@@ -614,11 +614,33 @@
   'use strict';
   var menu=document.getElementById('terminalMoreMenu');
   var toggle=document.getElementById('terminalMoreToggle');
-  window.toggleTerminalMore=function(){
-    if(!menu||!toggle)return;
-    menu.hidden=!menu.hidden;
-    toggle.setAttribute('aria-expanded',String(!menu.hidden));
+  window.toggleTerminalMore=function(forceOpen){
+    if(!menu||!toggle)return false;
+    var shouldOpen=typeof forceOpen==='boolean'?forceOpen:menu.hidden;
+    menu.hidden=!shouldOpen;
+    if(shouldOpen){
+      menu.style.setProperty('display','grid','important');
+      menu.style.setProperty('visibility','visible','important');
+      menu.style.setProperty('opacity','1','important');
+      menu.style.setProperty('pointer-events','auto','important');
+      toggle.classList.add('has-active');
+    }else{
+      menu.style.removeProperty('display');
+      menu.style.removeProperty('visibility');
+      menu.style.removeProperty('opacity');
+      menu.style.removeProperty('pointer-events');
+      toggle.classList.remove('has-active');
+    }
+    toggle.setAttribute('aria-expanded',String(shouldOpen));
+    return shouldOpen;
   };
+  if(toggle&&menu){
+    toggle.addEventListener('click',function(event){
+      event.preventDefault();
+      event.stopPropagation();
+      window.toggleTerminalMore();
+    },true);
+  }
   window.searchFromDashboard=function(){
     var source=document.getElementById('dashboardSymbolSearch');
     var target=document.getElementById('symbolSearch');
@@ -632,22 +654,20 @@
     if(!menu||!toggle)return;
     if(event.target.closest('#terminalMoreToggle'))return;
     if(event.target.closest('#terminalMoreMenu [data-tab], #terminalMoreMenu button[onclick*="scanstock"]')){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
-      toggle.classList.add('has-active');
+      window.toggleTerminalMore(false);
       return;
     }
     if(event.target.closest('.terminal-tabs [data-tab]')){
-      toggle.classList.remove('has-active');
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      window.toggleTerminalMore(false);
       return;
     }
     if(!event.target.closest('.terminal-tabs')&&!menu.hidden){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      window.toggleTerminalMore(false);
     }
   });
   document.addEventListener('keydown',function(event){
     if(event.key==='Escape'&&menu&&!menu.hidden){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();
+      window.toggleTerminalMore(false);toggle.focus();
     }
   });
   var search=document.getElementById('dashboardSymbolSearch');
