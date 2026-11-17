@@ -1844,6 +1844,7 @@ async function analyzeSymbol(){
  const cusp=cuspR.status==='fulfilled'&&cuspR.value&&typeof cuspR.value==='object'?cuspR.value:{symbol,available:false,source_url:'https://cuspwealth.com/ar/asset/'+encodeURIComponent(symbol),message_ar:'تعذر تحميل بيانات CUSP الآن.'};
  const cuspMetricsHtml=renderCuspWealthMetrics(cusp);
  const cuspFundamentalSummary=renderCuspFundamentalSummary(cusp,q.price);
+ const secFundamentalsHtml=renderSecCompanyFacts(analysis.fundamentals?.sec_edgar);
  const analyst=analystR.status==='fulfilled'&&analystR.value&&typeof analystR.value==='object'?analystR.value:{available:false};
  const analystConsensusHtml=renderAnalystConsensus(analyst,q.price);
  const cuspHasData=Boolean((cusp.available&&(cusp.title||cusp.description))||cuspMetricsHtml.includes('cusp-metrics-grid'));
@@ -1907,7 +1908,7 @@ const miniAnalysisHtml=
     renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك SAS PRO',[['الدخول',Number.isFinite(entry)&&entry>0?'$'+money(entry):null],['وقف الخسارة',Number.isFinite(stop)&&stop>0?'$'+money(stop):null],['الهدف الأول',Number.isFinite(target1)&&target1>0?'$'+money(target1):null],['العائد/المخاطرة',rr==='—'?null:rr]])+
     (symbol?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>شموع السعر وحجم التداول · SAS PRO</small></div>'+(me?.admin?'<a class="gocharting-link" href="https://gocharting.com/stock/'+encodeURIComponent(symbol)+'" target="_blank" rel="noopener noreferrer">فتح الشارت الكامل ↗</a>':'')+'</div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>تفاعلي • شموع • أحجام التداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">الشارت من TradingView؛ السعر والقراءة الفنية أعلاه من بيانات SAS PRO وقد يختلف توقيت التحديث أو مصدر السعر.</p></div><div class="chart-box"><canvas id="stockCanvas" height="290"></canvas></div><div id="perpEquitiesAnalysis"></div></section>':'')+
     '<section class="sas-terminal-panel" id="sasAnalystConsensus">'+analystConsensusHtml+'</section>'+
-    '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
+    '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+secFundamentalsHtml+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار المتاحة من المصادر</small></div></div><div class="news-list">'+renderNewsItems(newsFromAnalysis,5,Array.isArray(ai.news_summaries)?ai.news_summaries:[])+'</div></section>'+
     '<section class="sas-terminal-panel" id="sasTerminalShariah">'+shHtml+'</section>'+
     '<div class="terminal-disclaimer">البيانات للتحليل والمعلومات فقط، وليست توصية شراء أو بيع. تحقق من الأسعار والمصادر قبل اتخاذ القرار.</div>'+
@@ -2003,6 +2004,39 @@ function renderAnalystConsensus(data,currentPrice){
   '<div class="analyst-target-grid"><div><small>أعلى مستهدف</small><b>'+moneyValue(targets.high)+'</b></div><div><small>متوسط المستهدف</small><b>'+moneyValue(targets.mean)+'</b></div><div><small>أدنى مستهدف</small><b>'+moneyValue(targets.low)+'</b></div><div><small>الهدف الوسيط</small><b>'+moneyValue(targets.median)+'</b></div></div>'+
   (upside===null?'':'<p class="analyst-upside">الفرق الحسابي عن السعر الحالي: <b class="'+(upside>=0?'up':'down')+'">'+(upside>=0?'+':'')+upside.toFixed(1)+'%</b></p>')+
   '<small>المصدر: Finnhub · أهداف المحللين ليست ضمانًا للسعر المستقبلي.</small></div>';
+}
+function renderSecCompanyFacts(data){
+ const d=data&&typeof data==='object'?data:{};
+ const metrics=d.metrics&&typeof d.metrics==='object'?d.metrics:{};
+ const labels={
+  revenue:'الإيرادات',
+  net_income:'صافي الدخل',
+  total_assets:'إجمالي الأصول',
+  total_liabilities:'إجمالي الالتزامات',
+  cash_and_equivalents:'النقد وما يعادله',
+  long_term_debt:'الدين طويل الأجل',
+  stockholders_equity:'حقوق المساهمين',
+  operating_cash_flow:'التدفق النقدي التشغيلي',
+  diluted_shares:'متوسط الأسهم المخففة'
+ };
+ const rows=[];
+ Object.keys(labels).forEach(key=>{
+  const item=metrics[key];
+  if(!item||item.value===null||item.value===undefined||!Number.isFinite(Number(item.value)))return;
+  const n=Number(item.value);
+  const unit=String(item.unit||'');
+  let shown;
+  if(unit==='USD')shown='$'+(Math.abs(n)>=1000000?(n/1000000).toFixed(2)+'M':(Math.abs(n)>=1000?(n/1000).toFixed(1)+'K':n.toFixed(2)));
+  else if(unit==='shares')shown=(Math.abs(n)>=1000000?(n/1000000).toFixed(2)+'M':n.toLocaleString('en-US',{maximumFractionDigits:2}))+' سهم';
+  else shown=n.toLocaleString('en-US',{maximumFractionDigits:3})+' '+unit;
+  rows.push([labels[key],shown,item.period_end||'']);
+ });
+ const derived=[];
+ if(Number.isFinite(Number(d.net_margin_pct)))derived.push(['هامش صافي الربح',Number(d.net_margin_pct).toFixed(2)+'%']);
+ if(Number.isFinite(Number(d.liabilities_to_equity)))derived.push(['الالتزامات إلى حقوق المساهمين',Number(d.liabilities_to_equity).toFixed(3)+'×']);
+ const all=[...rows,...derived];
+ if(!d.available||!all.length)return '<section class="ai-box sec-fundamentals-card"><div class="cusp-research-head"><b>🏛️ القوائم المالية الرسمية · SEC EDGAR</b><span>غير متاحة حاليًا</span></div><p>لا توجد بيانات مالية منظمة مؤكدة لهذا الرمز من SEC في الوقت الحالي. لم يتم تقدير القيم المفقودة.</p></section>';
+ return '<section class="ai-box sec-fundamentals-card"><div class="cusp-research-head"><b>🏛️ القوائم المالية الرسمية · SEC EDGAR</b><span>مصدر حكومي أمريكي</span></div><div class="cusp-metrics-grid">'+all.map(([label,value])=>'<div><small>'+escHtml(label)+'</small><b>'+escHtml(value)+'</b></div>').join('')+'</div><small class="cusp-data-note">تاريخ الفترة الأحدث: '+escHtml(d.period_end||'غير متاح')+' · القيم كما وردت في الإفصاحات، وقد تختلف الفترات والتصنيفات المحاسبية بين الشركات. ليست بيانات لحظية.</small><a href="https://www.sec.gov/edgar/search/" target="_blank" rel="noopener noreferrer">التحقق من الإفصاح الأصلي لدى SEC ↗</a></section>';
 }
 function renderCuspWealthMetrics(cusp){
  const data=cusp&&typeof cusp==='object'?cusp:{};
