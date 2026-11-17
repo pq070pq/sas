@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/assets/radar-card-layout.css?v=cache-bypass-20261022-9">
 <link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9">
 <link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1">
+<link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=1">
 <script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9" defer></script>
 <script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11" defer></script>
 
@@ -91,14 +92,19 @@
     </section>
 
     <div class="terminal-navigation-row"><button id="terminalPreviousBtn" type="button" class="terminal-previous-btn" onclick="goPreviousTerminalTab()" aria-label="العودة إلى الصفحة السابقة" title="العودة إلى الصفحة السابقة" hidden><span class="terminal-previous-arrow" aria-hidden="true">↶</span><span>العودة إلى الصفحة السابقة</span></button></div>
-    <nav class="terminal-tabs">
-      <button class="active" data-tab="dashboard" onclick="switchTerminalTab('dashboard')" aria-label="الرئيسية"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M5 21.5 24 6l19 15.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20v21h28V20" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M19 41V27h10v14" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="terminal-tab-label">الرئيسية</span></button>
-      <button data-tab="radar" onclick="switchTerminalTab('radar')" aria-label="الرادار"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="2.8"/><circle cx="24" cy="24" r="12.5" stroke="currentColor" stroke-width="2" opacity=".75"/><circle cx="24" cy="24" r="5.5" stroke="currentColor" stroke-width="2"/><path d="M24 24 38 10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M24 24 38 10a19 19 0 0 1 5 14H24Z" fill="currentColor" opacity=".22"/><circle cx="24" cy="24" r="2.8" fill="currentColor"/></svg></span><span class="terminal-tab-label">الرادار</span></button>
-      <button data-tab="short-squeeze" onclick="switchTerminalTab('short-squeeze')" aria-label="ضغط الشورت"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M8 37V27M17 37V21M26 37V15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m7 17 10-6 8 2 15-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m32 4 8 0-1 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 42h36" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></svg></span><span class="terminal-tab-label">ضغط الشورت</span></button>
-      <button data-tab="search" onclick="switchTerminalTab('search')" aria-label="تحليل"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19.5" cy="19.5" r="13.5" stroke="currentColor" stroke-width="3.2"/><path d="m29.5 29.5 11 11" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></span><span class="terminal-tab-label">تحليل</span></button>
-      <button type="button" onclick="window.location.href='/scanstock'" aria-label="فاحص الإفصاحات"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M11 5h18l9 9v28H11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M29 5v10h9M16 22h16M16 29h16M16 36h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="m5 16 2 2m34 12 2 2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="terminal-tab-label">الإفصاحات</span></button>
-      <button data-tab="account" onclick="switchTerminalTab('account')" aria-label="الحساب"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="17" r="8" stroke="currentColor" stroke-width="3.2"/><path d="M8 42c1.2-9 6.5-13.5 16-13.5S38.8 33 40 42" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M8 9 11 6m29 3-3-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="1.5" opacity=".3"/></svg></span><span class="terminal-tab-label">الحساب</span></button>
-    </nav>
+    <nav class="terminal-tabs sas-primary-navigation" aria-label="التنقل الرئيسي">
+  <button class="active" data-tab="dashboard" onclick="switchTerminalTab('dashboard')" aria-label="الرئيسية"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M5 21.5 24 6l19 15.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20v21h28V20" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M19 41V27h10v14" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="terminal-tab-label">الرئيسية</span></button>
+  <button data-tab="search" onclick="switchTerminalTab('search')" aria-label="تحليل سهم" title="تحليل سهم"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="19.5" cy="19.5" r="13.5" stroke="currentColor" stroke-width="3.2"/><path d="m29.5 29.5 11 11" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></span><span class="terminal-tab-label">تحليل سهم</span></button>
+  <button data-tab="radar" onclick="switchTerminalTab('radar')" aria-label="الرادار"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="2.8"/><circle cx="24" cy="24" r="12.5" stroke="currentColor" stroke-width="2" opacity=".75"/><circle cx="24" cy="24" r="5.5" stroke="currentColor" stroke-width="2"/><path d="M24 24 38 10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M24 24 38 10a19 19 0 0 1 5 14H24Z" fill="currentColor" opacity=".22"/><circle cx="24" cy="24" r="2.8" fill="currentColor"/></svg></span><span class="terminal-tab-label">الرادار</span></button>
+  <button type="button" class="terminal-more-toggle" id="terminalMoreToggle" aria-expanded="false" aria-controls="terminalMoreMenu" onclick="toggleTerminalMore()" aria-label="المزيد من الأدوات">
+    <span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle cx="9" cy="24" r="3.2" fill="currentColor"/><circle cx="24" cy="24" r="3.2" fill="currentColor"/><circle cx="39" cy="24" r="3.2" fill="currentColor"/></svg></span><span class="terminal-tab-label">المزيد</span>
+  </button>
+  <div class="terminal-more-menu" id="terminalMoreMenu" hidden aria-label="أدوات إضافية">
+    <button data-tab="short-squeeze" onclick="switchTerminalTab('short-squeeze')" aria-label="ضغط الشورت"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M8 37V27M17 37V21M26 37V15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m7 17 10-6 8 2 15-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m32 4 8 0-1 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 42h36" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></svg></span><span class="terminal-tab-label">ضغط الشورت</span></button>
+    <button type="button" onclick="window.location.href='/scanstock'" aria-label="فاحص الإفصاحات"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M11 5h18l9 9v28H11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M29 5v10h9M16 22h16M16 29h16M16 36h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="m5 16 2 2m34 12 2 2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="terminal-tab-label">الإفصاحات</span></button>
+    <button data-tab="account" onclick="switchTerminalTab('account')" aria-label="الحساب"><span class="terminal-tab-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="17" r="8" stroke="currentColor" stroke-width="3.2"/><path d="M8 42c1.2-9 6.5-13.5 16-13.5S38.8 33 40 42" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M8 9 11 6m29 3-3-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="1.5" opacity=".3"/></svg></span><span class="terminal-tab-label">الحساب</span></button>
+  </div>
+</nav>
     <section id="sasMarketPulse" class="sas-market-pulse" aria-label="أخبار ومؤشرات السوق الأمريكي">
       <section class="sas-news-ribbon" aria-label="أخبار السوق الأمريكي">
         <div class="sas-pulse-heading"><span class="sas-pulse-live"><i></i> مباشر</span><div><b>نبض السوق الأمريكي</b><small>GlobeNewswire • إفصاحات الشركات • الأسهم • الأرباح</small></div><button type="button" id="sasNewsRefreshBtn" class="sas-pulse-refresh" aria-label="تحديث الأخبار" title="تحديث الأخبار">↻</button></div>
@@ -117,6 +123,25 @@
     </section>
     <main class="terminal-main">
       <section id="tab-dashboard" class="terminal-tab active">
+        <section class="sas-command-center" aria-labelledby="sasCommandTitle">
+          <div class="sas-command-copy">
+            <span class="sas-command-kicker">SAS PRO • STOCK INTELLIGENCE</span>
+            <h2 id="sasCommandTitle">افهم السهم قبل الدخول</h2>
+            <p>اكتب رمز السهم للوصول إلى قراءة واحدة تجمع السعر ومصدره، التحليل الفني، المستويات، الأخبار والمخاطر والشرعية عند توفر بيانات موثوقة.</p>
+          </div>
+          <form class="sas-command-search" role="search" onsubmit="event.preventDefault();searchFromDashboard();">
+            <label for="dashboardSymbolSearch">ما رمز السهم الذي تريد تحليله؟</label>
+            <div class="sas-command-input-row">
+              <input id="dashboardSymbolSearch" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="مثال: AAPL أو NVDA" aria-label="رمز السهم الأمريكي">
+              <button type="submit"><span aria-hidden="true">⌕</span> حلّل السهم</button>
+            </div>
+            <small>لا تُنشأ أسعار أو أهداف افتراضية؛ أي بيان غير متاح سيظهر بوضوح.</small>
+          </form>
+          <div class="sas-command-pillars" aria-label="محتويات التحليل">
+            <span><i>01</i> الخلاصة أولًا</span><span><i>02</i> الأرقام والمستويات</span><span><i>03</i> الأخبار والمخاطر</span><span><i>04</i> الشرعية والمصادر</span>
+          </div>
+        </section>
+
         <div class="terminal-hero sas-dashboard-hero">
   <div class="sas-dashboard-actions">
     <button class="sas-action-card" onclick="runRadar()">
@@ -225,7 +250,17 @@
         <div id="macroGrid" class="macro-grid"></div>
       </section>
       <section id="tab-radar" class="terminal-tab"><div class="terminal-panel-head"><div><span class="eyebrow">SAS PRO RADAR</span><h2>بيانات الأسهم المرصودة</h2><small>🕒 يوضح لك وقت تنفيذ آخر رصد فعلي بتوقيت الرياض</small><small>السعر • الحركة • الحجم • RVOL • الدخول • الوقف • الهدف • R:R</small></div><button id="radarScanBtn" type="button" class="radar-scan-action" onclick="runRadar()" aria-label="مسح الأسهم"><span class="radar-scan-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="14" cy="14" r="9.5" stroke="currentColor" stroke-width="1.8"/><circle cx="14" cy="14" r="4.5" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/><path d="M14 4.5v4M23.5 14h-4M14 23.5v-4M4.5 14h4M21 21l6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 14 20.5 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="radar-scan-copy"><b>مسح الأسهم</b><small>ابدأ فحص الفرص الآن</small></span><span class="radar-scan-arrow" aria-hidden="true">‹</span></button></div><div id="radarLifecycle" class="radar-lifecycle"></div><div id="radarDiagnostics" class="diagnostics"></div><div id="radarCandidates" class="radar-candidates" hidden></div><div id="radarGrid" class="stock-grid"></div></section>
-      <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • الرسم • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، الرسم، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div></section>
+      <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • الرسم • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، الرسم، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div>
+        <details class="sas-reading-guide">
+          <summary><span>كيف أقرأ نتيجة التحليل؟</span><span class="sas-reading-guide-hint">شرح مبسط للمبتدئ</span></summary>
+          <div class="sas-reading-guide-grid">
+            <section><b>الخلاصة الفنية</b><p>تلخص وضع السهم وفق البيانات التي وصلت فعلًا؛ لا تعني ضمان الصعود.</p></section>
+            <section><b>الدخول والوقف والهدف</b><p>لا تعتمدها إلا عندما يعرضها المحرك بقيم رقمية صالحة ومصدر واضح؛ وقد لا تتوفر لبعض الأسهم.</p></section>
+            <section><b>الزخم والسيولة</b><p>تساعد على فهم قوة الحركة وقابلية تنفيذ الصفقة، ولا تكفي وحدها لاتخاذ القرار.</p></section>
+            <section><b>الأخبار والشرعية</b><p>راجع تاريخ الخبر ومصدره، وتحقق من حالة الشرعية ومصدرها وتاريخها قبل القرار.</p></section>
+          </div>
+        </details>
+</section>
 
       <section id="tab-short-squeeze" class="terminal-tab">
   <div class="short-squeeze-page">
@@ -572,6 +607,53 @@
 })();
 </script>
 <script src="/assets/app-ticker-fix-20261015.js?v=20261116-short-squeeze-assessment-1" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
+
+<script>
+/* Lightweight navigation/search helpers. All market data remains served by the existing SAS PRO APIs. */
+(function(){
+  'use strict';
+  var menu=document.getElementById('terminalMoreMenu');
+  var toggle=document.getElementById('terminalMoreToggle');
+  window.toggleTerminalMore=function(){
+    if(!menu||!toggle)return;
+    menu.hidden=!menu.hidden;
+    toggle.setAttribute('aria-expanded',String(!menu.hidden));
+  };
+  window.searchFromDashboard=function(){
+    var source=document.getElementById('dashboardSymbolSearch');
+    var target=document.getElementById('symbolSearch');
+    var symbol=String(source&&source.value||'').trim().toUpperCase().replace(/[^A-Z.\\-]/g,'');
+    if(!symbol){if(source)source.focus();return;}
+    if(target)target.value=symbol;
+    if(typeof window.switchTerminalTab==='function')window.switchTerminalTab('search');
+    if(typeof window.analyzeSymbol==='function')window.analyzeSymbol();
+  };
+  document.addEventListener('click',function(event){
+    if(!menu||!toggle)return;
+    if(event.target.closest('#terminalMoreToggle'))return;
+    if(event.target.closest('#terminalMoreMenu [data-tab], #terminalMoreMenu button[onclick*="scanstock"]')){
+      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      toggle.classList.add('has-active');
+      return;
+    }
+    if(event.target.closest('.terminal-tabs [data-tab]')){
+      toggle.classList.remove('has-active');
+      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      return;
+    }
+    if(!event.target.closest('.terminal-tabs')&&!menu.hidden){
+      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+    }
+  });
+  document.addEventListener('keydown',function(event){
+    if(event.key==='Escape'&&menu&&!menu.hidden){
+      menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();
+    }
+  });
+  var search=document.getElementById('dashboardSymbolSearch');
+  if(search)search.addEventListener('keydown',function(event){if(event.key==='Enter'){event.preventDefault();window.searchFromDashboard();}});
+})();
+</script>
 
 <script>
 /* Presentation-only interactions. Does not modify radar, pricing, API calls, or permissions. */

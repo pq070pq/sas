@@ -1,0 +1,256 @@
+/* SAS PRO — unified market-intelligence experience
+   Presentation layer only: no quote, analysis, radar, or trading logic is changed. */
+:root{
+  --sas-ink:#06111d;
+  --sas-panel:rgba(8,22,36,.94);
+  --sas-panel-soft:rgba(11,30,47,.82);
+  --sas-line:rgba(91,190,218,.18);
+  --sas-line-strong:rgba(66,210,231,.38);
+  --sas-cyan:#56e3f2;
+  --sas-blue:#5c9ff0;
+  --sas-gold:#e8c47c;
+  --sas-copy:#edf6fb;
+  --sas-muted:#91a8b8;
+}
+.terminal-page{
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(27,129,167,.13),transparent 38%),
+    radial-gradient(ellipse at 92% 24%,rgba(55,102,170,.12),transparent 34%),
+    linear-gradient(180deg,#06111d 0%,#040d17 55%,#020811 100%)!important;
+}
+.terminal-hero-banner{position:relative;isolation:isolate}
+.terminal-main{max-width:1120px!important;padding:clamp(10px,2.2vw,24px)!important}
+.terminal-tabs.sas-primary-navigation{
+  position:relative!important;z-index:30!important;
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  align-items:stretch!important;gap:9px!important;
+  max-width:1050px!important;margin:12px auto 18px!important;
+  padding:10px!important;border:1px solid rgba(88,184,211,.24)!important;
+  border-radius:22px!important;
+  background:linear-gradient(145deg,rgba(6,20,34,.97),rgba(5,15,27,.95))!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035)!important;
+  overflow:visible!important;
+}
+.terminal-tabs.sas-primary-navigation>button{
+  min-width:0!important;min-height:66px!important;height:auto!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;
+  gap:10px!important;padding:12px!important;border:1px solid transparent!important;border-radius:15px!important;
+  color:#a8c0d1!important;background:linear-gradient(145deg,rgba(12,33,51,.88),rgba(7,20,34,.92))!important;
+  font-weight:850!important;transition:background .2s ease,border-color .2s ease,transform .2s ease!important;
+}
+.terminal-tabs.sas-primary-navigation>button:hover,
+.terminal-tabs.sas-primary-navigation>button:focus-visible{
+  border-color:rgba(86,227,242,.4)!important;color:#f3fdff!important;
+  background:linear-gradient(145deg,rgba(15,65,82,.78),rgba(9,32,48,.95))!important;
+}
+.terminal-tabs.sas-primary-navigation>button.active,
+.terminal-tabs.sas-primary-navigation>button.has-active{
+  border-color:rgba(86,227,242,.65)!important;color:#efffff!important;
+  background:linear-gradient(135deg,rgba(20,98,119,.62),rgba(9,39,57,.95))!important;
+  box-shadow:inset 0 0 22px rgba(48,208,226,.08),0 0 20px rgba(48,208,226,.07)!important;
+}
+.terminal-tabs.sas-primary-navigation .terminal-tab-icon{
+  width:31px!important;height:31px!important;min-width:31px!important;min-height:31px!important;
+  color:var(--sas-cyan)!important;filter:drop-shadow(0 0 7px rgba(86,227,242,.24))!important;
+}
+.terminal-tabs.sas-primary-navigation .terminal-tab-label{
+  font-size:clamp(12px,1.4vw,15px)!important;letter-spacing:0!important;white-space:nowrap;
+}
+.terminal-more-toggle{cursor:pointer}
+.terminal-more-menu[hidden]{display:none!important}
+.terminal-more-menu{
+  position:absolute!important;top:calc(100% + 10px)!important;inset-inline-start:8px!important;
+  z-index:80!important;width:min(520px,calc(100vw - 30px))!important;
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important;
+  padding:11px!important;border:1px solid rgba(86,227,242,.34)!important;border-radius:18px!important;
+  background:linear-gradient(145deg,rgba(7,22,37,.99),rgba(4,13,24,.99))!important;
+  box-shadow:0 22px 56px rgba(0,0,0,.58),0 0 26px rgba(45,196,224,.09)!important;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.terminal-more-menu>button{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  min-width:0!important;min-height:78px!important;gap:8px!important;padding:10px 5px!important;
+  border:1px solid rgba(118,167,191,.15)!important;border-radius:13px!important;
+  background:rgba(14,35,52,.88)!important;color:#c5d8e4!important;font-weight:800!important;
+}
+.terminal-more-menu>button:hover,.terminal-more-menu>button:focus-visible{
+  border-color:rgba(86,227,242,.44)!important;color:#fff!important;background:rgba(17,70,87,.72)!important;
+}
+.terminal-more-menu .terminal-tab-icon{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important}
+.terminal-more-menu .terminal-tab-label{font-size:12px!important}
+.sas-command-center{
+  position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);
+  align-items:center;gap:18px;margin:0 0 17px;padding:clamp(18px,3vw,28px);
+  overflow:hidden;border:1px solid rgba(83,191,218,.3);border-radius:24px;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(44,162,190,.19),transparent 42%),
+    radial-gradient(ellipse at 0% 100%,rgba(59,105,164,.17),transparent 40%),
+    linear-gradient(135deg,rgba(11,34,52,.97),rgba(5,17,30,.98) 64%,rgba(7,24,39,.98));
+  box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.05);
+}
+.sas-command-center:after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.24;
+  background-image:linear-gradient(rgba(116,207,224,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(116,207,224,.08) 1px,transparent 1px);
+  background-size:30px 30px;mask-image:linear-gradient(120deg,#000,transparent 76%);
+}
+.sas-command-copy{min-width:0}
+.sas-command-kicker{color:var(--sas-cyan);font-size:10px;letter-spacing:1.8px;font-weight:900}
+.sas-command-copy h2{margin:8px 0 7px;color:#f2fbff;font-size:clamp(22px,3.4vw,31px);line-height:1.3;font-weight:950}
+.sas-command-copy p{max-width:620px;margin:0;color:#b0c4d2;font-size:13px;line-height:1.9}
+.sas-command-search{
+  min-width:0;padding:15px;border:1px solid rgba(107,192,213,.23);border-radius:18px;
+  background:rgba(2,12,23,.52);box-shadow:inset 0 1px rgba(255,255,255,.035);
+}
+.sas-command-search label{display:block;margin:0 0 9px;color:#e6f5fa;font-size:12px;font-weight:850}
+.sas-command-input-row{display:flex;gap:8px;min-width:0}
+.sas-command-input-row input{
+  flex:1;min-width:0;width:100%;height:48px;padding:0 14px;border:1px solid rgba(109,170,194,.34);
+  border-radius:12px;background:#071727;color:#f5fcff;font-size:15px;font-weight:800;text-align:left;direction:ltr;
+  outline:none;box-shadow:inset 0 1px 5px rgba(0,0,0,.18);
+}
+.sas-command-input-row input:focus{border-color:var(--sas-cyan);box-shadow:0 0 0 3px rgba(86,227,242,.11)}
+.sas-command-input-row button{
+  flex:0 0 auto;min-width:122px;min-height:48px;padding:0 15px;border:1px solid rgba(99,227,237,.6);
+  border-radius:12px;background:linear-gradient(135deg,#1e8294,#14576e);color:#f6feff;font-size:12px;font-weight:900;
+  box-shadow:0 8px 22px rgba(16,134,159,.16);
+}
+.sas-command-input-row button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.sas-command-input-row button span{font-size:19px;vertical-align:-2px;margin-inline-end:4px}
+.sas-command-search>small{display:block;margin-top:9px;color:#849eae;font-size:10px;line-height:1.7}
+.sas-command-pillars{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sas-command-pillars span{
+  display:flex;align-items:center;gap:8px;min-width:0;padding:9px 11px;border:1px solid rgba(122,181,201,.16);
+  border-radius:11px;background:rgba(4,18,31,.5);color:#b9cedb;font-size:11px;font-weight:750;
+}
+.sas-command-pillars i{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:8px;
+  background:rgba(86,227,242,.1);color:var(--sas-cyan);font-size:9px;font-style:normal;font-weight:900}
+.sas-reading-guide{
+  margin-top:14px;border:1px solid rgba(110,178,201,.2);border-radius:17px;background:rgba(7,22,36,.65);overflow:hidden
+}
+.sas-reading-guide summary{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none;
+  padding:13px 15px;color:#e1f2f8;font-size:12px;font-weight:900
+}
+.sas-reading-guide summary::-webkit-details-marker{display:none}
+.sas-reading-guide-hint{color:var(--sas-cyan);font-size:10px;font-weight:750}
+.sas-reading-guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px 12px}
+.sas-reading-guide-grid section{padding:11px;border:1px solid rgba(110,178,201,.13);border-radius:11px;background:rgba(3,14,25,.5)}
+.sas-reading-guide-grid b{color:#cceef5;font-size:11px}
+.sas-reading-guide-grid p{margin:5px 0 0;color:#8fa7b7;font-size:10px;line-height:1.8}
+#tab-search .search-terminal{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:stretch;
+  gap:9px!important;margin:0 0 12px;padding:14px;border:1px solid rgba(103,181,205,.22);border-radius:18px;
+  background:linear-gradient(145deg,rgba(8,27,43,.94),rgba(5,17,30,.94));
+}
+#tab-search .search-terminal input{
+  min-width:0!important;width:100%;min-height:48px;padding:0 14px;border:1px solid rgba(108,173,197,.3)!important;
+  border-radius:12px!important;background:#071727!important;color:#f5fcff!important;font-size:15px!important;font-weight:800;
+  direction:ltr;text-align:left;
+}
+#tab-search .search-terminal input:focus{border-color:var(--sas-cyan)!important;box-shadow:0 0 0 3px rgba(86,227,242,.1)}
+#tab-search .search-terminal button{min-height:48px!important;border-radius:12px!important;padding:10px 15px!important}
+#tab-search .symbol-result{padding:0!important;border:0!important;background:transparent!important}
+#symbolResult .sas-stock-terminal{max-width:100%;margin:0 auto;display:grid;gap:12px}
+#symbolResult .sas-terminal-stock-head{
+  display:flex;align-items:center;gap:12px;padding:12px 15px;border:1px solid var(--sas-line);
+  border-radius:16px;background:linear-gradient(125deg,rgba(11,33,50,.96),rgba(5,17,30,.96))
+}
+#symbolResult .sas-terminal-brand b{font-size:17px;letter-spacing:1px;color:#effaff}
+#symbolResult .sas-terminal-brand b span{color:var(--sas-cyan)}
+#symbolResult .sas-terminal-brand small{display:block;margin-top:3px;color:#8ba8b9;font-size:10px}
+#symbolResult .sas-terminal-hero{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:16px!important;align-items:center;
+  margin:0!important;padding:clamp(16px,2.5vw,24px)!important;border:1px solid var(--sas-line-strong)!important;
+  border-radius:20px!important;background:
+  radial-gradient(ellipse at 10% 0%,rgba(52,184,204,.12),transparent 45%),
+  linear-gradient(135deg,rgba(9,30,47,.98),rgba(5,17,29,.98))!important;
+}
+#symbolResult .sas-terminal-company{display:flex;align-items:center;gap:13px;min-width:0}
+#symbolResult .sas-terminal-symbol{width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;
+  border:1px solid rgba(86,227,242,.28);border-radius:16px;background:rgba(86,227,242,.08);color:var(--sas-cyan);
+  font-size:15px;font-weight:950;letter-spacing:.5px}
+#symbolResult .sas-terminal-company h2{margin:4px 0;color:#f1fbff;font-size:24px;font-weight:950;direction:ltr;text-align:right}
+#symbolResult .sas-terminal-company p{margin:3px 0 7px;color:#8faabc;font-size:11px}
+#symbolResult .sas-terminal-tags{display:flex;flex-wrap:wrap;gap:6px}
+#symbolResult .sas-terminal-tags span{padding:4px 8px;border-radius:7px;background:rgba(103,173,199,.1);color:#a9c6d5;font-size:9px}
+#symbolResult .sas-terminal-price{display:grid;justify-items:end;gap:5px;text-align:end}
+#symbolResult .sas-terminal-price>strong{color:#f4fdff;font-size:clamp(25px,4vw,34px);font-weight:950;direction:ltr}
+#symbolResult .sas-terminal-price>span{font-size:12px;font-weight:850}
+#symbolResult .sas-terminal-price>small{color:#90a9b8;font-size:9px}
+#symbolResult .sas-terminal-live{display:flex;align-items:center;gap:6px;color:#98bdc8;font-size:9px!important}
+#symbolResult .sas-terminal-live i{width:6px;height:6px;border-radius:50%;background:#52dcb6;box-shadow:0 0 8px rgba(82,220,182,.5)}
+#symbolResult .sas-terminal-live.sas-quote-delayed i{background:#e5bb70;box-shadow:none}
+#symbolResult .sas-terminal-tabs{
+  position:sticky!important;top:8px!important;z-index:8!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;
+  margin:0!important;padding:8px!important;border:1px solid var(--sas-line)!important;border-radius:14px!important;
+  background:rgba(4,15,27,.94)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+#symbolResult .sas-terminal-tabs a{
+  flex:1 1 auto;text-align:center;padding:8px 10px;border:1px solid transparent;border-radius:9px;
+  background:rgba(104,173,199,.08);color:#b8d0dc;text-decoration:none;font-size:10px;font-weight:850
+}
+#symbolResult .sas-terminal-tabs a:hover{border-color:var(--sas-line-strong);color:#fff}
+#symbolResult .sas-terminal-panel{
+  min-width:0;padding:clamp(13px,2vw,19px)!important;border:1px solid var(--sas-line)!important;
+  border-radius:18px!important;background:linear-gradient(145deg,rgba(8,24,39,.96),rgba(5,16,28,.96))!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.14)
+}
+#symbolResult .sas-terminal-section-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#symbolResult .sas-terminal-section-title>span{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:rgba(86,227,242,.09);color:var(--sas-cyan)}
+#symbolResult .sas-terminal-section-title b{display:block;color:#eaf7fc;font-size:13px}
+#symbolResult .sas-terminal-section-title small{display:block;margin-top:3px;color:#88a2b3;font-size:9px}
+#symbolResult .recommendation-box{
+  padding:15px!important;border:1px solid rgba(86,227,242,.28)!important;border-right:3px solid var(--sas-cyan)!important;
+  border-radius:14px!important;background:linear-gradient(120deg,rgba(16,64,76,.36),rgba(5,19,32,.94))!important
+}
+#symbolResult .recommendation-box>b{display:block;color:#c4eaf1;font-size:11px}
+#symbolResult .recommendation-box>strong{display:block;margin-top:7px;color:#f3fbfe;font-size:14px;line-height:1.85}
+#symbolResult .recommendation-box>small{display:block;margin-top:6px;color:#89a5b4;font-size:9px}
+#symbolResult .mini-analysis{padding:15px!important;border:1px solid var(--sas-line)!important;border-radius:16px!important;background:rgba(8,25,40,.88)!important}
+#symbolResult .mini-analysis-head b{display:block;margin-top:4px;color:#e7f6fb;font-size:13px}
+#symbolResult .mini-analysis-head small{display:block;color:#829eaf;font-size:9px;margin-top:4px}
+#symbolResult .mini-analysis-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin-top:12px}
+#symbolResult .mini-analysis-grid>div{min-width:0;padding:11px;border:1px solid rgba(110,178,201,.14);border-radius:12px;background:rgba(3,14,25,.55)}
+#symbolResult .mini-analysis-grid small{display:block;color:#8ba5b4;font-size:9px}
+#symbolResult .mini-analysis-grid b{display:block;margin-top:6px;color:#e7f7fc;font-size:12px;overflow-wrap:anywhere}
+#symbolResult .sas-terminal-panel .news-list{display:grid;gap:8px}
+#symbolResult .sas-terminal-panel .news-entry{display:block;padding:12px;border:1px solid rgba(110,178,201,.14);border-radius:12px;background:rgba(2,14,25,.58);color:#e6f4fa}
+#symbolResult .sas-terminal-panel .news-entry b{font-size:11px}
+#symbolResult .sas-terminal-panel .news-entry small{color:#86a0b0}
+#symbolResult .shariah-box{border-radius:14px!important}
+#symbolResult .terminal-disclaimer{margin-top:0!important;border-top:1px solid rgba(125,179,197,.22)!important;border-radius:14px!important;background:rgba(5,17,29,.92)!important;color:#b3c7d3!important}
+@media(max-width:760px){
+  .sas-command-center{grid-template-columns:1fr;gap:13px}
+  .sas-command-pillars{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .terminal-tabs.sas-primary-navigation{gap:5px!important;padding:7px!important}
+  .terminal-tabs.sas-primary-navigation>button{min-height:58px!important;flex-direction:column!important;gap:4px!important;padding:7px 3px!important}
+  .terminal-tabs.sas-primary-navigation .terminal-tab-icon{width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important}
+  .terminal-tabs.sas-primary-navigation .terminal-tab-label{font-size:10px!important}
+  .terminal-more-menu{grid-template-columns:repeat(2,minmax(0,1fr))!important;inset-inline-start:0!important}
+  #tab-search .search-terminal{grid-template-columns:1fr!important}
+  #tab-search .search-terminal input,#tab-search .search-terminal button{width:100%!important}
+  #symbolResult .sas-terminal-hero{grid-template-columns:1fr!important}
+  #symbolResult .sas-terminal-price{justify-items:start;text-align:start}
+}
+@media(max-width:480px){
+  .terminal-main{padding:7px!important}
+  .sas-command-center{padding:15px;border-radius:18px}
+  .sas-command-copy p{font-size:11px}
+  .sas-command-search{padding:11px}
+  .sas-command-input-row{flex-direction:column}
+  .sas-command-input-row button{width:100%}
+  .sas-command-pillars{gap:6px}
+  .sas-command-pillars span{padding:8px;font-size:9px}
+  .sas-command-pillars i{width:22px;height:22px;flex-basis:22px}
+  .sas-reading-guide-grid{grid-template-columns:1fr}
+  .sas-reading-guide summary{align-items:flex-start;flex-direction:column;gap:4px}
+  .terminal-more-menu{width:calc(100vw - 18px)!important}
+  #symbolResult .sas-terminal-company h2{font-size:21px}
+  #symbolResult .sas-terminal-price>strong{font-size:27px}
+  #symbolResult .mini-analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #symbolResult .sas-terminal-tabs{position:static!important}
+  #symbolResult .sas-terminal-tabs a{flex:1 1 calc(33.333% - 6px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .terminal-tabs.sas-primary-navigation>button,.sas-command-input-row button{transition:none!important}
+}
