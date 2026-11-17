@@ -614,11 +614,33 @@
   'use strict';
   var menu=document.getElementById('terminalMoreMenu');
   var toggle=document.getElementById('terminalMoreToggle');
-  window.toggleTerminalMore=function(){
-    if(!menu||!toggle)return;
-    menu.hidden=!menu.hidden;
-    toggle.setAttribute('aria-expanded',String(!menu.hidden));
+  window.toggleTerminalMore=function(forceOpen){
+    if(!menu||!toggle)return false;
+    var shouldOpen=typeof forceOpen==='boolean'?forceOpen:menu.hidden;
+    menu.hidden=!shouldOpen;
+    if(shouldOpen){
+      menu.style.setProperty('display','grid','important');
+      menu.style.setProperty('visibility','visible','important');
+      menu.style.setProperty('opacity','1','important');
+      menu.style.setProperty('pointer-events','auto','important');
+      toggle.classList.add('has-active');
+    }else{
+      menu.style.removeProperty('display');
+      menu.style.removeProperty('visibility');
+      menu.style.removeProperty('opacity');
+      menu.style.removeProperty('pointer-events');
+      toggle.classList.remove('has-active');
+    }
+    toggle.setAttribute('aria-expanded',String(shouldOpen));
+    return shouldOpen;
   };
+  if(toggle&&menu){
+    toggle.addEventListener('click',function(event){
+      event.preventDefault();
+      event.stopPropagation();
+      window.toggleTerminalMore();
+    },true);
+  }
   window.searchFromDashboard=function(){
     var source=document.getElementById('dashboardSymbolSearch');
     var target=document.getElementById('symbolSearch');
@@ -632,22 +654,20 @@
     if(!menu||!toggle)return;
     if(event.target.closest('#terminalMoreToggle'))return;
     if(event.target.closest('#terminalMoreMenu [data-tab], #terminalMoreMenu button[onclick*="scanstock"]')){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
-      toggle.classList.add('has-active');
+      window.toggleTerminalMore(false);
       return;
     }
     if(event.target.closest('.terminal-tabs [data-tab]')){
-      toggle.classList.remove('has-active');
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      window.toggleTerminalMore(false);
       return;
     }
     if(!event.target.closest('.terminal-tabs')&&!menu.hidden){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      window.toggleTerminalMore(false);
     }
   });
   document.addEventListener('keydown',function(event){
     if(event.key==='Escape'&&menu&&!menu.hidden){
-      menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();
+      window.toggleTerminalMore(false);toggle.focus();
     }
   });
   var search=document.getElementById('dashboardSymbolSearch');
