@@ -1208,8 +1208,12 @@ async def admin_analysis_diagnostics(
             status = "غير مهيأ"
             detail = "لا يوجد مفتاح إعداد لهذا المصدر." if name != "PanWatch" else "عنوان المصدر غير مضبوط."
         elif name.lower() in source.lower() and "unavailable" not in source.lower():
-            status = "نجح"
-            detail = "المصدر الذي أعاد بيانات الشموع المستخدمة."
+            if "partial" in source.lower() or len(candles) < 60:
+                status = "جزئي"
+                detail = f"وصلت {len(candles)} شمعة من هذا المصدر؛ المطلوب 60 شمعة للتقييم الكامل."
+            else:
+                status = "نجح"
+                detail = "المصدر الذي أعاد بيانات الشموع المستخدمة."
         else:
             failures = [item for item in attempts if name.lower().replace(" ", "") in item.lower().replace(" ", "")]
             if failures:
