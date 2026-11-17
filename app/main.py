@@ -1161,6 +1161,92 @@ async def subscription_invoice(plan: str, user=Depends(telegram_user)):
     except ValueError as exc:
         raise HTTPException(409, str(exc))
 
+
+
+# Read-only, admin-only diagnostics for the stock-analysis OHLCV pipeline.
+_ANALYSIS_DIAGNOSTICS_CACHE = {}
+_ANALYSIS_DIAGNOSTICS_TTL = 90
+
+@app.get("/api/admin/analysis-diagnostics")
+async def admin_analysis_diagnostics(
+    symbol: str = "BB",
+    user=Depends(telegram_user),
+):
+    await require_admin_permission(user, "settings")
+    symbol = re.sub(r"[^A-Z0-9.\\-]", "", str(symbol or "").upper())[:12]
+    if not symbol or not re.fullmatch(r"[A-Z0-9.\\-]{1,12}", symbol):
+        raise HTTPException(400, "رمز السهم غير صالح.")
+    now = time.monotonic()
+    cached = _ANALYSIS_DIAGNOSTICS_CACHE.get(symbol)
+    if cached and now - cached[0] < _ANALYSIS_DIAGNOSTICS_TTL:
+        return {**cached[1], "cached": True}
+
+    try:
+        history = await ohlcv(
+            symbol, days=90, interval="1d", min_candles=60,
+            allow_twelve_data=True, timeout_seconds=12, allow_yahoo=False,
+        )
+    except Exception as exc:
+        logger.warning("ADMIN_ANALYSIS_DIAGNOSTICS_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+        raise HTTPException(502, "تعذر إكمال فحص مصادر الشموع. راجع سجل الخادم.") from exc
+
+    candles = history.get("candles") if isinstance(history, dict) else []
+    candles = candles if isinstance(candles, list) else []
+    source = str(history.get("source") or "unavailable")
+    diagnostic = str(history.get("diagnostic") or "")
+    attempts = [part.strip() for part in diagnostic.split("|") if part.strip()]
+    providers = [
+        ("PanWatch", True),
+        ("Twelve Data", bool(settings.twelve_data_api_key or settings.twelve_data_api_keys)),
+        ("Finnhub", bool(settings.finnhub_api_key or settings.finnhub_api_keys)),
+        ("FMP", bool(settings.fmp_api_key or settings.fmp_api_keys)),
+        ("Stooq", True),
+    ]
+    rows = []
+    for name, configured in providers:
+        if not configured:
+            status = "غير مهيأ"
+            detail = "لا يوجد مفتاح إعداد لهذا المصدر." if name != "PanWatch" else "عنوان المصدر غير مضبوط."
+        elif name.lower() in source.lower() and "unavailable" not in source.lower():
+            if "partial" in source.lower() or len(candles) < 60:
+                status = "جزئي"
+                detail = f"وصلت {len(candles)} شمعة من هذا المصدر؛ المطلوب 60 شمعة للتقييم الكامل."
+            else:
+                status = "نجح"
+                detail = "المصدر الذي أعاد بيانات الشموع المستخدمة."
+        else:
+            failures = [item for item in attempts if name.lower().replace(" ", "") in item.lower().replace(" ", "")]
+            if failures:
+                status = "تعذر"
+                detail = "; ".join(failures)[:220]
+            elif len(candles) >= 60:
+                status = "لم يُستدعَ"
+                detail = "اكتفى النظام بمصدر سابق ولم يحتج إلى هذا المصدر الاحتياطي."
+            else:
+                status = "لم تتوفر نتيجة"
+                detail = "لم يسجل مسار الجلب نتيجة كافية من هذا المصدر."
+        rows.append({"provider": name, "status": status, "detail": detail, "configured": configured})
+
+    payload = {
+        "ok": True,
+        "symbol": symbol,
+        "checked_at": utcnow().isoformat(),
+        "source": source,
+        "candle_count": len(candles),
+        "required_candles": 60,
+        "available": len(candles) >= 60,
+        "providers": rows,
+        "diagnostic": attempts[:12],
+        "yahoo_fallback": "disabled",
+        "note": "فحص قراءة فقط لمسار الشموع اليومية؛ لا يغير الرادار أو بيانات الاشتراكات.",
+    }
+    _ANALYSIS_DIAGNOSTICS_CACHE[symbol] = (now, payload)
+    if len(_ANALYSIS_DIAGNOSTICS_CACHE) > 32:
+        oldest = sorted(_ANALYSIS_DIAGNOSTICS_CACHE, key=lambda key: _ANALYSIS_DIAGNOSTICS_CACHE[key][0])[:8]
+        for key in oldest:
+            _ANALYSIS_DIAGNOSTICS_CACHE.pop(key, None)
+    return {**payload, "cached": False}
+
 @app.get("/api/admin/deploy-status")
 async def admin_deploy_status(user=Depends(telegram_user)):
     await require_admin_permission(user, "settings")
