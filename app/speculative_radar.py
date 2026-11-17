@@ -469,12 +469,12 @@ async def _fmp_float_shares(client: httpx.AsyncClient, symbol: str) -> float | N
 async def speculative_radar_cycle() -> dict:
     """Discover $0.30-$6 US stocks through the combined Finviz + SAS filter and publish verified matches.
 
-    Existing discovery feeds provide session-volume candidates; Finnhub supplies
-    current price/session open, and FMP supplies actual float shares. Missing or
-    unavailable observations fail closed. The main radar's thresholds are untouched.
+    Finviz supplies the dedicated high-RVOL/low-float candidate universe; Finnhub
+    supplies current price/session open, and FMP supplies actual float shares.
+    Missing or unavailable observations fail closed. Main-radar thresholds are untouched.
     """
     from .market_calendar import market_status
-    from .scanner import discover_low_price_stocks
+    from .scanner import discover_finviz_speculative_candidates
 
     status = market_status()
     session = str(status.get("session") or "").lower()
@@ -498,7 +498,7 @@ async def speculative_radar_cycle() -> dict:
         await db.commit()
 
     try:
-        discovered = await discover_low_price_stocks(price_min=0.30, price_max=6.00)
+        discovered = await discover_finviz_speculative_candidates()
     except Exception:
         logger.exception("SPECULATIVE_RADAR_DISCOVERY_FAILED")
         return {"status": "discovery_failed", "sent": 0}
