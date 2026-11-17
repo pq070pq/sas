@@ -132,12 +132,23 @@ async def sec_company_intelligence(symbol: str):
             )
             response.raise_for_status()
             recent = (response.json().get("filings") or {}).get("recent") or {}
-            facts_response = await client.get(
-                f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
-                headers=_headers(),
-            )
-            facts_response.raise_for_status()
-            company_facts = _extract_company_fundamentals(facts_response.json())
+            company_facts = {
+                "available": False,
+                "source": "SEC EDGAR Company Facts (US-GAAP)",
+                "period_end": None,
+                "metrics": {},
+                "note": "Company Facts data is temporarily unavailable.",
+            }
+            try:
+                facts_response = await client.get(
+                    f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
+                    headers=_headers(),
+                )
+                facts_response.raise_for_status()
+                company_facts = _extract_company_fundamentals(facts_response.json())
+            except Exception as facts_exc:
+                # Financial enrichment is optional; preserve the filing feed if Company Facts fails.
+                company_facts["status"] = type(facts_exc).__name__
 
         forms = recent.get("form") or []
         dates = recent.get("filingDate") or []
