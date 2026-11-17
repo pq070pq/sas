@@ -4169,11 +4169,20 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             logger.warning("GlobeNewswire analysis enrichment failed symbol=%s error=%s", symbol, type(exc).__name__)
             return None
 
-    news, fundamentals, tipranks_data, globe_release = await asyncio.gather(
+    async def _sec_company_data():
+        try:
+            from .sec_edgar import sec_company_intelligence
+            return await asyncio.wait_for(sec_company_intelligence(symbol), timeout=12.0)
+        except Exception as exc:
+            logger.warning("SEC company enrichment failed symbol=%s error=%s", symbol, type(exc).__name__)
+            return {"available": False, "status": "error", "filings": [], "fundamentals": {"available": False, "metrics": {}}}
+
+    news, fundamentals, tipranks_data, globe_release, sec_company_data = await asyncio.gather(
         company_news(symbol, days=3, include_marketaux=True),
         company_fundamentals(symbol),
         tipranks_analysis(symbol),
         _globenewswire_company_release(),
+        _sec_company_data(),
         return_exceptions=True,
     )
     if isinstance(news, Exception):
@@ -4182,6 +4191,10 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         fundamentals = {}
     if isinstance(tipranks_data, Exception) or not isinstance(tipranks_data, dict):
         tipranks_data = {}
+    if isinstance(sec_company_data, Exception) or not isinstance(sec_company_data, dict):
+        sec_company_data = {"available": False, "status": "unavailable", "filings": [], "fundamentals": {"available": False, "metrics": {}}}
+    fundamentals = dict(fundamentals) if isinstance(fundamentals, dict) else {}
+    fundamentals["sec_edgar"] = sec_company_data.get("fundamentals") or {"available": False, "metrics": {}}
 
     # Add a first-party corporate release only when its headline explicitly names this ticker.
     # Preserve source URL/time/category and avoid duplicates; do not infer a ticker from company names.

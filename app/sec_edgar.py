@@ -21,6 +21,78 @@ def _headers():
     }
 
 
+def _latest_fact(facts, tags, *, instant=False):
+    """Return the latest reported US-GAAP fact with its unit and filing period."""
+    for tag in tags:
+        node = (facts or {}).get(tag)
+        if not isinstance(node, dict):
+            continue
+        units = node.get("units") or {}
+        candidates = []
+        for unit, rows in units.items():
+            for row in rows or []:
+                if not isinstance(row, dict) or row.get("form") not in {"10-K", "10-Q", "20-F", "40-F"}:
+                    continue
+                if not row.get("end") or row.get("val") is None:
+                    continue
+                if instant and row.get("start"):
+                    continue
+                if not instant and not row.get("start"):
+                    continue
+                candidates.append((str(row.get("end")), str(row.get("filed") or ""), row, unit))
+        if candidates:
+            _, _, row, unit = max(candidates, key=lambda x: (x[0], x[1]))
+            try:
+                return {
+                    "value": float(row["val"]),
+                    "unit": unit,
+                    "period_end": row.get("end"),
+                    "filed": row.get("filed"),
+                    "form": row.get("form"),
+                    "frame": row.get("frame"),
+                }
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
+def _extract_company_fundamentals(payload):
+    """Extract a conservative, source-traceable snapshot from SEC companyfacts."""
+    facts = ((payload or {}).get("facts") or {}).get("us-gaap") or {}
+    definitions = {
+        "revenue": (("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"), False),
+        "net_income": (("NetIncomeLoss", "ProfitLoss"), False),
+        "total_assets": (("Assets",), True),
+        "total_liabilities": (("Liabilities",), True),
+        "cash_and_equivalents": (("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"), True),
+        "long_term_debt": (("LongTermDebtCurrent", "LongTermDebtNoncurrent", "LongTermDebt"), True),
+        "stockholders_equity": (("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"), True),
+        "operating_cash_flow": (("NetCashProvidedByUsedInOperatingActivities",), False),
+        "diluted_shares": (("WeightedAverageNumberOfDilutedSharesOutstanding",), False),
+    }
+    out = {}
+    for key, (tags, instant) in definitions.items():
+        value = _latest_fact(facts, tags, instant=instant)
+        if value:
+            out[key] = value
+    revenue = (out.get("revenue") or {}).get("value")
+    net_income = (out.get("net_income") or {}).get("value")
+    equity = (out.get("stockholders_equity") or {}).get("value")
+    liabilities = (out.get("total_liabilities") or {}).get("value")
+    if revenue not in (None, 0) and net_income is not None:
+        out["net_margin_pct"] = round(net_income / revenue * 100, 2)
+    if equity not in (None, 0) and liabilities is not None:
+        out["liabilities_to_equity"] = round(liabilities / equity, 3)
+    periods = [v.get("period_end") for v in out.values() if isinstance(v, dict) and v.get("period_end")]
+    return {
+        "available": bool(out),
+        "source": "SEC EDGAR Company Facts (US-GAAP)",
+        "period_end": max(periods) if periods else None,
+        "metrics": out,
+        "note": "Reported values as filed; tags and reporting periods can differ by issuer. Not real-time market data.",
+    }
+
+
 async def sec_company_intelligence(symbol: str):
     symbol = str(symbol or "").strip().upper()
     email = str(getattr(settings, "sec_contact_email", "") or "").strip()
@@ -60,6 +132,23 @@ async def sec_company_intelligence(symbol: str):
             )
             response.raise_for_status()
             recent = (response.json().get("filings") or {}).get("recent") or {}
+            company_facts = {
+                "available": False,
+                "source": "SEC EDGAR Company Facts (US-GAAP)",
+                "period_end": None,
+                "metrics": {},
+                "note": "Company Facts data is temporarily unavailable.",
+            }
+            try:
+                facts_response = await client.get(
+                    f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
+                    headers=_headers(),
+                )
+                facts_response.raise_for_status()
+                company_facts = _extract_company_fundamentals(facts_response.json())
+            except Exception as facts_exc:
+                # Financial enrichment is optional; preserve the filing feed if Company Facts fails.
+                company_facts["status"] = type(facts_exc).__name__
 
         forms = recent.get("form") or []
         dates = recent.get("filingDate") or []
@@ -86,6 +175,7 @@ async def sec_company_intelligence(symbol: str):
             "symbol": symbol,
             "cik": f"{cik:010d}",
             "filings": filings,
+            "fundamentals": company_facts,
             "source": "SEC EDGAR",
             "updated_at": datetime.now(timezone.utc).isoformat(),
             "interpretation": "Form type alone does not prove insider selling or dilution.",

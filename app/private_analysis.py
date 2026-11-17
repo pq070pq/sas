@@ -374,6 +374,12 @@ async def build_private_analysis(symbol: str):
     fundamentals = value(fundamentals, {})
     tipranks = value(tipranks, {})
     sec_data = value(sec_data, {"available": False, "status": "unavailable", "filings": []})
+    sec_fundamentals = sec_data.get("fundamentals") if isinstance(sec_data, dict) else {}
+    if not isinstance(sec_fundamentals, dict):
+        sec_fundamentals = {}
+    # Keep provider fundamentals intact; expose SEC evidence as a separately sourced AI context.
+    fundamentals = dict(fundamentals) if isinstance(fundamentals, dict) else {}
+    fundamentals["sec_edgar"] = sec_fundamentals
     gann_data = value(gann_data, {"status": "unavailable"})
     if not isinstance(gann_data, dict):
         gann_data = {"status": "unavailable"}
@@ -598,6 +604,37 @@ async def build_private_analysis(symbol: str):
         if isinstance(filing, dict):
             sec_lines.append("• " + str(filing.get("form") or "إفصاح") + " — " + str(filing.get("filed") or "تاريخ غير متوفر") + " — " + str(filing.get("url") or ""))
     sec_text = "\n".join(sec_lines) if sec_lines else "• لا توجد إفصاحات حديثة مطابقة أو تعذر التحقق."
+    sec_metrics = sec_fundamentals.get("metrics") if isinstance(sec_fundamentals, dict) else {}
+    sec_metric_labels = {
+        "revenue": "الإيرادات",
+        "net_income": "صافي الدخل",
+        "total_assets": "إجمالي الأصول",
+        "total_liabilities": "إجمالي الالتزامات",
+        "cash_and_equivalents": "النقد وما يعادله",
+        "long_term_debt": "الدين طويل الأجل",
+        "stockholders_equity": "حقوق المساهمين",
+        "operating_cash_flow": "التدفق النقدي التشغيلي",
+        "diluted_shares": "متوسط الأسهم المخففة",
+    }
+    sec_financial_lines = []
+    if isinstance(sec_metrics, dict):
+        for key, label in sec_metric_labels.items():
+            item = sec_metrics.get(key)
+            if not isinstance(item, dict) or item.get("value") is None:
+                continue
+            unit = str(item.get("unit") or "")
+            raw = item.get("value")
+            if unit in {"USD", "shares"}:
+                shown = f"{float(raw):,.0f}" if abs(float(raw)) >= 1000 else f"{float(raw):,.2f}"
+                shown += " دولار" if unit == "USD" else " سهم"
+            else:
+                shown = f"{float(raw):,.3f} {unit}".strip()
+            sec_financial_lines.append(f"• {label}: <b>{html.escape(shown)}</b> — نهاية الفترة {html.escape(str(item.get('period_end') or 'غير محدد'))}")
+    if sec_fundamentals.get("net_margin_pct") is not None:
+        sec_financial_lines.append(f"• هامش صافي الربح: <b>{_pct(sec_fundamentals['net_margin_pct'])}</b>")
+    if sec_fundamentals.get("liabilities_to_equity") is not None:
+        sec_financial_lines.append(f"• الالتزامات / حقوق المساهمين: <b>{_num(sec_fundamentals['liabilities_to_equity'])}</b>")
+    sec_financial_text = "\\n".join(sec_financial_lines) if sec_financial_lines else "• لا تتوفر بيانات مالية منظمة من SEC لهذا الرمز."
     ai_text = _format_ai(ai)
 
     news_text = _format_news(news, ai)
@@ -648,6 +685,9 @@ async def build_private_analysis(symbol: str):
         "━━━━━━━━━━━━━━━━━━\n"
         "📊 <b>الوضع المالي المختصر</b>\n"
         f"{fundamentals_text}\n"
+        "🏛️ <b>القوائم المالية الرسمية — SEC Company Facts</b>\n"
+        f"{sec_financial_text}\n"
+        f"📅 الفترة المالية: {html.escape(str(sec_fundamentals.get('period_end') or 'غير متاحة'))}\n"
         + (f"━━━━━━━━━━━━━━━━━━\n{tipranks_text}\n" if tipranks_text else "")
         + f"━━━━━━━━━━━━━━━━━━\n{ai_text}\n"
         "━━━━━━━━━━━━━━━━━━\n"
