@@ -2422,9 +2422,9 @@ async def classify_sas(
         and data_source not in ("unavailable", "")
     )
     if not critical_data_ok:
-        quality_score = min(quality_score, 39)
-    stars = max(0, min(5, int(quality_score // 20)))
-    star_rating = ("★" * stars) + ("☆" * (5 - stars))
+        quality_score = None
+    stars = max(0, min(5, int(quality_score // 20))) if quality_score is not None else None
+    star_rating = ("★" * stars) + ("☆" * (5 - stars)) if stars is not None else None
 
     quality_checks = {
         "daily_candles": {"pass": len(candles) >= 60, "value": len(candles), "required": 60},
@@ -2451,12 +2451,12 @@ async def classify_sas(
     target1 = next_resistance if next_resistance and next_resistance > price else (price + 1.5 * atr14 if atr14 > 0 else None)
     target2 = (price + 2.5 * atr14) if atr14 > 0 else None
     conditional_plan = {
-        "status": "انتظار اختراق وإغلاق فوق المستوى" if breakout_trigger else ("مراقبة قرب الدعم" if support is not None else "لا توجد نقطة دخول موثوقة"),
-        "trigger_level": round(breakout_trigger, 4) if breakout_trigger else None,
-        "confirmation": "إغلاق شمعة فوق المقاومة مع RVOL ≥ 1.5x، ويفضل نجاح إعادة الاختبار",
-        "stop_loss": round(stop_level, 4) if stop_level and stop_level > 0 else None,
-        "target_1": round(target1, 4) if target1 and target1 > price else None,
-        "target_2": round(target2, 4) if target2 and target2 > price else None,
+        "status": ("انتظار اختراق وإغلاق فوق المستوى" if breakout_trigger else ("مراقبة قرب الدعم" if support is not None else "لا توجد نقطة دخول موثوقة")) if critical_data_ok else "متوقف — البيانات غير مكتملة",
+        "trigger_level": round(breakout_trigger, 4) if critical_data_ok and breakout_trigger else None,
+        "confirmation": "إغلاق شمعة فوق المقاومة مع RVOL ≥ 1.5x، ويفضل نجاح إعادة الاختبار" if critical_data_ok else None,
+        "stop_loss": round(stop_level, 4) if critical_data_ok and stop_level and stop_level > 0 else None,
+        "target_1": round(target1, 4) if critical_data_ok and target1 and target1 > price else None,
+        "target_2": round(target2, 4) if critical_data_ok and target2 and target2 > price else None,
         "basis": "مستويات الدعم/المقاومة وATR المحسوبة من الشموع اليومية",
         "warning": "سيناريو مشروط وليس توصية مضمونة؛ يُلغى السيناريو إذا فقد السعر البنية أو أغلق دون الوقف",
     }
@@ -2469,6 +2469,8 @@ async def classify_sas(
         recommendation = "غير قابل للتقييم: بيانات الشموع غير كافية أو مصدرها غير موثوق"
 
     return {
+        "quality_data_available": critical_data_ok,
+        "quality_error": None if critical_data_ok else f"critical_market_data_unavailable:{len(candles)}",
         "quality_score": quality_score,
         "star_rating": star_rating,
         "stars": stars,
@@ -2480,8 +2482,8 @@ async def classify_sas(
         "type": stock_type,
         "emoji": emoji,
         "trading_style": trading_profile["trading_style"],
-        "risk_level": trading_profile["risk_level"],
-        "risk_score": trading_profile["risk_score"],
+        "risk_level": trading_profile["risk_level"] if critical_data_ok else "غير قابل للتقييم",
+        "risk_score": trading_profile["risk_score"] if critical_data_ok else None,
         "risk_emoji": trading_profile["risk_emoji"],
         "risk_reasons": trading_profile["risk_reasons"],
         "holding_horizon": trading_profile["holding_horizon"],
