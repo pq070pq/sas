@@ -631,7 +631,16 @@ async def _apply_daily_momentum_filter(candidates):
 
         # Early movers are admitted to technical staging with a lower RVOL
         # threshold; this is not a publish pass. Final strategy gates still apply.
-        required = 0.8 if section in {"early_mover", "gap_watch"} else threshold[section]
+        # Be defensive against legacy/unknown section labels: the time-bucket
+        # threshold map only defines "small" and "large". Never let a new lane
+        # label raise KeyError and abort the whole discovery batch.
+        required = 0.8 if section in {"early_mover", "gap_watch"} else threshold.get(section)
+        if required is None:
+            logger.warning(
+                "RADAR_MOMENTUM_UNKNOWN_SECTION symbol=%s section=%s known_sections=%s",
+                symbol, section, sorted(threshold),
+            )
+            return None
         if rvol10 <= required:
             return None
         result = dict(row)
