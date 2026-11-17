@@ -84,6 +84,21 @@ async def recover_interrupted_radar_runs():
     return recovered
 
 
+
+async def run_speculative_radar_cycle():
+    """Run the speculative radar independently; its failure must not stop the main scheduler."""
+    try:
+        from .speculative_radar import speculative_radar_cycle
+        result = await speculative_radar_cycle()
+        logger.info("Scheduler: speculative radar cycle completed: %s", result)
+        return result
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("Scheduler: speculative radar cycle failed; main radar remains unaffected.")
+        return {"status": "failed", "sent": 0}
+
+
 async def scheduler():
     """Run the recurring SAS PRO orchestration loop."""
     # Lazy import avoids a module cycle: jobs keeps the compatibility export
@@ -191,6 +206,10 @@ async def scheduler():
                             "RADAR_AUTO_RETRY attempt=%d/2 failed; scheduler will continue.",
                             retry_number,
                         )
+
+                # The speculative radar has its own Finviz universe and delivery path.
+                # Run it separately so a failure here cannot block the confirmed radar.
+                await run_speculative_radar_cycle()
 
             await weekly_radar_report()
             logger.info(
