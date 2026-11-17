@@ -2469,8 +2469,12 @@ async def classify_sas(
         recommendation = "غير قابل للتقييم: بيانات الشموع غير كافية أو مصدرها غير موثوق"
 
     return {
-        "quality_score": quality_score,
-        "star_rating": star_rating,
+        # Explicit, machine-readable gate consumed by every analysis surface.
+        # A capped score is not a valid assessment when critical source data is missing.
+        "quality_data_available": critical_data_ok,
+        "quality_error": None if critical_data_ok else f"critical_market_data_unavailable:{data_source}",
+        "quality_score": quality_score if critical_data_ok else None,
+        "star_rating": star_rating if critical_data_ok else "☆☆☆☆☆",
         "stars": stars,
         "quality_checks": quality_checks,
         "conditional_plan": conditional_plan,
