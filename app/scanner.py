@@ -149,6 +149,27 @@ async def _discover_finviz_speculative(client):
         return []
 
 
+
+async def discover_finviz_speculative_candidates():
+    """Fetch Finviz's dedicated speculative universe for the independent radar.
+
+    Keep this source isolated from the main strategy scanner so its candidates
+    cannot silently alter the main radar's selection or confirmation thresholds.
+    """
+    timeout = min(float(settings.panwatch_timeout_seconds), 10.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        rows = await _discover_finviz_speculative(client)
+    candidates = [
+        dict(row) for row in (rows or [])
+        if isinstance(row, dict) and row.get("finviz_speculative") is True
+    ]
+    logger.info(
+        "RADAR_FINVIZ_SPECULATIVE_DISCOVERY rows=%d diagnostics=%s",
+        len(candidates), _finviz_speculative_diagnostics,
+    )
+    return candidates
+
+
 def _normalize_exchange(value):
     exchange = str(value or "").upper().strip()
     exchange = exchange.replace("_", " ").replace("-", " ")
