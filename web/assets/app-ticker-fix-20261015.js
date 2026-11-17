@@ -1915,6 +1915,30 @@ const miniAnalysisHtml=
    '</div>';
 
  pruneUnavailableAnalysis(el);
+ const qualityChecks=classification.quality_checks&&typeof classification.quality_checks==='object'?classification.quality_checks:{};
+ const dailyCheck=qualityChecks.daily_candles;
+ const qualityComplete=classification.quality_data_available===true&&!classification.quality_error&&
+   !(dailyCheck===false||(dailyCheck&&typeof dailyCheck==='object'&&dailyCheck.pass===false))&&
+   Number.isFinite(Number(classification.quality_score))&&Number.isFinite(Number(classification.stars));
+ if(!qualityComplete){
+   const panel=el.querySelector('.sas-quality-panel');
+   if(panel){
+     panel.classList.remove('risk-low','risk-moderate','risk-high');
+     panel.classList.add('sas-quality-data-incomplete');
+     panel.querySelectorAll('.sas-quality-score-row,.sas-quality-glowbar,.sas-risk-message,.sas-entry-plan,.sas-quality-recommendation,.sas-stock-style').forEach(node=>node.remove());
+     const pill=panel.querySelector('.sas-risk-pill');
+     if(pill)pill.textContent='⚪ التقييم غير متاح';
+     const warning=document.createElement('div');
+     warning.className='sas-quality-error';warning.setAttribute('role','alert');
+     warning.innerHTML='<b>⚠️ لا يمكن إصدار تقييم فني مكتمل</b><p>تم إخفاء درجة الجودة والخطورة والمؤشرات ومستويات الدخول والوقف والأهداف؛ لأن بوابة جودة البيانات لم تجتز التحقق. لن نعرض بيانات جزئية على أنها تقييم مكتمل.</p><small>السبب: '+escHtml(classification.quality_error||dailyCheck?.reason||'لم تصل إشارة اكتمال موثوقة من محرك التحليل')+'</small>';
+     panel.insertBefore(warning,panel.children[1]||null);
+   }
+   el.querySelectorAll('.sas-terminal-metrics,#sasMovingAverages,.mini-analysis-grid,.mini-levels,.sas-plan-levels,#sasTerminalLevels').forEach(node=>node.remove());
+   const recommendationBox=el.querySelector('.recommendation-box');
+   if(recommendationBox)recommendationBox.innerHTML='<b>📌 حالة التحليل</b><strong>غير مكتمل — لا تعتمد على إشارة أو مستويات تداول حتى تكتمل البيانات.</strong><small>السعر والشارت والأخبار المعروضة مستقلة عن التقييم الفني.</small>';
+   const miniHead=el.querySelector('.mini-analysis-head');
+   if(miniHead){miniHead.insertAdjacentHTML('afterend','<div class="partial-note">التحليل الفني والمؤشرات مخفية مؤقتًا حتى اكتمال الشموع والتحقق من مصدرها.</div>');}
+ }
  mountPerpEquitiesAnalysis(el,perp,symbol);
  mountSASTradingViewChart(el,symbol,q.exchange||q.mic||q.exchange_name||'');
  const chartCandles=Array.isArray(chart.candles)?chart.candles:[];
