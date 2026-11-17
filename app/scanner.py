@@ -32,6 +32,13 @@ MAX_SECTION_RESULTS = 15
 
 # Symbols with cycle-by-cycle diagnostics while investigating radar visibility.
 RADAR_DIAGNOSTIC_SYMBOLS = {"AEHL"}
+
+# Latest discovery-stage health is carried into the scan result so provider
+# outages cannot be misreported as a healthy scan with zero opportunities.
+_last_discovery_diagnostics = {
+    "source_counts": {}, "source_errors": {}, "merged_candidates": 0,
+    "staged_candidates": 0, "accepted_candidates": 0,
+}
 MIN_DAILY_DOLLAR_VOLUME = 1_000_000.0
 ALLOWED_EXCHANGES = {"NASDAQ", "NYSE", "AMEX"}
 
@@ -915,6 +922,7 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
 
 
 async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
+    global _last_discovery_diagnostics
     """Build a broad, keyless US universe and stage candidates by evidence.
 
     The staging layer deliberately does not require a large price increase.
@@ -928,6 +936,10 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
     source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "tradingview_mcp")
     source_counts = {name: 0 for name in source_names}
     source_errors = {}
+    _last_discovery_diagnostics = {
+        "source_counts": dict(source_counts), "source_errors": {},
+        "merged_candidates": 0, "staged_candidates": 0, "accepted_candidates": 0,
+    }
 
     # Discovery providers are independent; cap this stage so one slow feed cannot leave the UI spinning for a long time.
     async with httpx.AsyncClient(timeout=min(float(settings.panwatch_timeout_seconds), 12.0)) as client:
@@ -1028,6 +1040,10 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
                 merged_row.get("volume"), merged_row.get("exchange"), merged_row.get("source"),
             )
     if not universe:
+        _last_discovery_diagnostics = {
+            "source_counts": dict(source_counts), "source_errors": dict(source_errors),
+            "merged_candidates": 0, "staged_candidates": 0, "accepted_candidates": 0,
+        }
         logger.warning("RADAR_DISCOVERY_EMPTY sources=%s errors=%s", source_counts, source_errors)
         return []
 
@@ -1292,12 +1308,19 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
         ),
         reverse=True,
     )
+    final_candidates = accepted[:settings.radar_shortlist_limit]
+    _last_discovery_diagnostics = {
+        "source_counts": dict(source_counts), "source_errors": dict(source_errors),
+        "merged_candidates": len(universe), "staged_candidates": len(candidates),
+        "accepted_candidates": len(final_candidates),
+        "stage_stats": dict(stage_stats),
+    }
     logger.info(
-        "RADAR_SHORTLIST_SPLIT confirmed=%d early_watch=%d total=%d discovery_gainers=%d stage_stats=%s",
-        len(accepted_symbols), len(early_watch), min(len(accepted), settings.radar_shortlist_limit),
-        len(gainers), stage_stats,
+        "RADAR_SHORTLIST_SPLIT confirmed=%d early_watch=%d total=%d discovery_gainers=%d stage_stats=%s source_errors=%s",
+        len(accepted_symbols), len(early_watch), len(final_candidates),
+        len(gainers), stage_stats, source_errors,
     )
-    return accepted[:settings.radar_shortlist_limit]
+    return final_candidates
 
 
 
@@ -3368,6 +3391,9 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
     results = small + large
     filtered = [x for x in diagnostics if x.get("status") == "filtered"]
     errors = [x for x in diagnostics if x.get("status") == "error"]
+    discovery_diagnostics = dict(_last_discovery_diagnostics or {})
+    discovery_source_errors = discovery_diagnostics.get("source_errors") or {}
+    total_errors = len(errors) + len(discovery_source_errors)
 
     report_progress("completed", "اكتملت مراحل الرصد وتحليل النتائج.", 1, 1)
     return {
@@ -3378,7 +3404,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
             "shortlist": len(shortlist),
             "passed": len(results),
             "filtered": len(filtered),
-            "errors": len(errors),
+            "errors": total_errors,
             # Preserve every rejection reason for audit; diagnostic payload only.
             "filtered_examples": [
                 {key: value for key, value in x.items() if value is not None}
@@ -3404,8 +3430,8 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
             ),
             "filter_counts": filter_counts,
             "price_source": "Nasdaq + OpenTerminal + Twelve Data Movers + PanWatch",
-            "discovery_sources": {"merged_candidates": candidate_count},
-            "discovery_source_errors": {},
+            "discovery_sources": discovery_diagnostics,
+            "discovery_source_errors": discovery_source_errors,
             "momentum_source": "Multi-source US movers + OHLCV staging",
         "momentum_rules": {
             "small": {"price": "0.30-6.00", "change_pct": ">10", "volume": ">500000"},
