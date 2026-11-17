@@ -641,6 +641,24 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
             lines.append(f'🔎 <b>مصدر الإفصاح:</b> <a href="{html.escape(str(filing_url), quote=True)}">{html.escape(str(filing_source))}</a>')
         else:
             lines.append(f"🔎 <b>مصدر الإفصاح:</b> {html.escape(str(filing_source))}")
+    sec_data = tech.get("sec_edgar") if isinstance(tech.get("sec_edgar"), dict) else {}
+    sec_filings = sec_data.get("filings") if isinstance(sec_data.get("filings"), list) else []
+    sec_lines = []
+    for item in sec_filings[:3]:
+        if not isinstance(item, dict):
+            continue
+        form = str(item.get("form") or "").strip()
+        filed = str(item.get("filed") or "").strip()
+        url = str(item.get("url") or "").strip()
+        if not form or not filed:
+            continue
+        label = html.escape(form + " · " + filed)
+        if url.startswith("https://www.sec.gov/"):
+            sec_lines.append(f'• <a href="{html.escape(url, quote=True)}">{label}</a>')
+        else:
+            sec_lines.append("• " + label)
+    if sec_lines:
+        lines.append("🏛️ <b>إفصاحات SEC الرسمية (للاطلاع):</b>\\n" + "\\n".join(sec_lines))
     actions = tech.get("corporate_actions") if isinstance(tech.get("corporate_actions"), dict) else {}
     if actions.get("reverse_split") is True:
         lines += [
@@ -1473,6 +1491,22 @@ async def stock_radar_cycle():
                         }
                 except Exception:
                     logger.exception("Stock report data enrichment failed: %s", symbol)
+
+                # SEC filings are post-qualification context only; they never affect radar gates.
+                try:
+                    from .sec_edgar import sec_company_intelligence
+                    sec_context = await asyncio.wait_for(sec_company_intelligence(symbol), timeout=9.0)
+                    if isinstance(sec_context, dict) and sec_context.get("available"):
+                        filings = sec_context.get("filings") if isinstance(sec_context.get("filings"), list) else []
+                        tech["sec_edgar"] = {
+                            "source": "SEC EDGAR",
+                            "filings": filings[:3],
+                            "updated_at": sec_context.get("updated_at"),
+                            "status": "ok",
+                        }
+                        row["sec_edgar"] = tech["sec_edgar"]
+                except Exception as exc:
+                    logger.info("SEC radar context unavailable symbol=%s error=%s", symbol, type(exc).__name__)
 
                 tech["channel_gate"] = row.get("channel_gate") or {
                     "passed": True,
