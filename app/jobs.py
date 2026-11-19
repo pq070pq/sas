@@ -1016,6 +1016,10 @@ async def stock_radar_cycle():
                 "Twelve Data quota exhausted; continuing radar with PanWatch/primary data."
             )
         rows = scan_result.get("stocks", [])
+        # Bound optional AI enrichment by the configured per-cycle quota.
+        # AI is explanatory only; the technical radar and channel gate remain independent.
+        ai_used = 0
+        ai_budget = max(0, int(settings.ai_max_calls_per_cycle))
         # Quality Score is deterministic and runs before AI. Every candidate
         # receives the same weighted model; AI only explains the evidence later.
         for row in rows:
