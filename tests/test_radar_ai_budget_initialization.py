@@ -23,7 +23,7 @@ class RadarAIBudgetInitializationTests(unittest.TestCase):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             for target in targets:
                 if isinstance(target, ast.Name) and target.id in {"ai_used", "ai_budget"}:
-                    assignments.setdefault(target.id, node.lineno)
+                    assignments[target.id] = min(assignments.get(target.id, node.lineno), node.lineno)
 
         for node in ast.walk(cycle):
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
