@@ -39,7 +39,7 @@
 
 <a href="https://modelflare.dev/sign-up?utm_source=github&utm_campaign=panwatch"><img src="./docs/sponsors/modelflare_banner_zh.png" alt="Modelflare" width="720"></a>
 
-感谢 **Modelflare** 赞助本项目！由美国 Havenbyte LLC 运营，满血稳定不掺水，低成本接入 GPT、Claude、Gemini、Grok 及 40+ 图片/视频模型。指定 OpenAI 分组提供 **65% / 75% / 85% 每日缓存命中率保障**；单笔充值 **US$20 解锁 GPT 0.015x**，**US$50 解锁 Claude 0.03x**。[**专属链接注册**](https://modelflare.dev/sign-up?utm_source=github&utm_campaign=panwatch)
+感谢 **Modelflare** 赞助本项目！满血稳定不掺水，低成本享受全球 SOTA 模型。站点由美国 LLC 主体 Havenbyte LLC 运营，支持 GPT、Claude、Gemini、Grok 等主流模型和常用兼容协议，还支持 40 多种图片和视频模型，支持大陆正规商务合作。指定 OpenAI 分组提供 **65% / 75% / 85% 每日缓存命中率保障**；单笔充值 **US$20 解锁 GPT 0.015x**，**US$50 解锁 Claude 0.03x**。[**专属链接注册**](https://modelflare.dev/sign-up?utm_source=github&utm_campaign=panwatch)
 
 <table>
   <tr>
@@ -154,6 +154,14 @@ docker compose up -d
 不需要截图等浏览器能力时，可设置 `PLAYWRIGHT_SKIP_BROWSER_INSTALL=1` 跳过安装。
 
 </details>
+
+## 为移动版升级 PanWatch
+
+原生 App 需要可通过 HTTPS 访问的兼容服务。首个兼容版本是 [0.21.0](https://github.com/TNT-Likely/PanWatch/releases/tag/0.21.0)。
+
+1. 备份现有数据卷或挂载目录，并继续把它挂载到 `/app/data`。
+2. 使用 Docker Compose 时，将现有服务的镜像改为 `sunxiao0721/panwatch:0.21.0`，再执行 `docker compose pull panwatch` 和 `docker compose up -d panwatch`。使用 `docker run` 时，拉取该镜像，用原有环境变量、端口及数据挂载重建容器。
+3. 登录 Web 核对持仓。在 App 重新检测原有 HTTPS 地址并用原账号登录，或在 Web 打开 **设置 → 连接手机**，生成新的二维码并批准这台手机。
 
 ## 详细说明
 
