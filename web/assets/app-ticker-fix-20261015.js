@@ -1906,7 +1906,7 @@ const miniAnalysisHtml=
     renderStockTerminalQuickMetrics(classification,tech,mini)+
     renderStockTerminalAverages(classification,tech)+
     renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك SAS PRO',[['الدخول',Number.isFinite(entry)&&entry>0?'$'+money(entry):null],['وقف الخسارة',Number.isFinite(stop)&&stop>0?'$'+money(stop):null],['الهدف الأول',Number.isFinite(target1)&&target1>0?'$'+money(target1):null],['العائد/المخاطرة',rr==='—'?null:rr]])+
-    (symbol?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>شموع السعر وحجم التداول · SAS PRO</small></div>'+(me?.admin?'<a class="gocharting-link" href="https://gocharting.com/stock/'+encodeURIComponent(symbol)+'" target="_blank" rel="noopener noreferrer">فتح الشارت الكامل ↗</a>':'')+'</div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>تفاعلي • شموع • أحجام التداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">الشارت من TradingView؛ السعر والقراءة الفنية أعلاه من بيانات SAS PRO وقد يختلف توقيت التحديث أو مصدر السعر.</p></div><div class="chart-box"><canvas id="stockCanvas" height="290"></canvas></div><div id="perpEquitiesAnalysis"></div></section>':'')+
+    (symbol?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>TradingView · الرسم والمؤشرات المرئية</small></div></div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>تفاعلي • شموع • أحجام التداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">الرسم من TradingView، بينما التحليل الفني والتقييم والمستويات من محرك SAS PRO. قد يختلف توقيت البيانات بين المصدرين.</p></div><div id="perpEquitiesAnalysis"></div></section>':'')+
     '<section class="sas-terminal-panel" id="sasAnalystConsensus">'+analystConsensusHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+secFundamentalsHtml+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار المتاحة من المصادر</small></div></div><div class="news-list">'+renderNewsItems(newsFromAnalysis,5,Array.isArray(ai.news_summaries)?ai.news_summaries:[])+'</div></section>'+
@@ -1917,12 +1917,6 @@ const miniAnalysisHtml=
  pruneUnavailableAnalysis(el);
  mountPerpEquitiesAnalysis(el,perp,symbol);
  mountSASTradingViewChart(el,symbol,q.exchange||q.mic||q.exchange_name||'');
- const chartCandles=Array.isArray(chart.candles)?chart.candles:[];
- requestAnimationFrame(()=>drawChart(chartCandles));
- if(!chartCandles.length){
-   const box=el.querySelector('.chart-box');
-   if(box)box.insertAdjacentHTML('beforeend','<div class="chart-status">لا توجد شموع تاريخية مستلمة من الخادم لهذا السهم حاليًا.</div>');
- }
 }
 async function openPrivateAnalysis(symbol){
  symbol=String(symbol||'').trim().toUpperCase();
@@ -2120,17 +2114,13 @@ function renderPartialAnalysis(el,symbol,q,chart,news,miniData,cuspData){
    renderSasQualityPanel(classification,targets,displayQuote,Number(targets.entry||targets.entry_price||mini.entry),Number(targets.stop_loss||targets.stop||mini.stop),Number(targets.target_1||targets.target1||mini.target),'—')+
    quickMetrics+averages+
    renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك التحليل',[['الهدف',level(mini.target)],['وقف الخسارة',level(mini.stop)],['الزخم',mini.momentum],['السيولة',mini.liquidity]])+(mini.takeaway?'<section class="sas-terminal-panel"><p class="mini-takeaway">'+escHtml(mini.takeaway)+'</p></section>':'')+
-   (candles.length?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت</b><small>شموع السعر وحجم التداول من البيانات المستلمة</small></div><a class="gocharting-link" href="https://gocharting.com/stock/'+encodeURIComponent(symbol)+'" target="_blank" rel="noopener noreferrer">فتح الشارت الكامل ↗</a></div><div class="chart-box"><canvas id="stockCanvas" height="290"></canvas></div></section>':'')+
+   '<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>TradingView · مستقل عن اكتمال بيانات SAS</small></div></div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>شموع • مؤشرات • أحجام تداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">يعرض TradingView الرسم حتى عند تعذر تحميل شموع SAS PRO. لا تُستخدم أسعار الرسم بديلًا عن بيانات محرك التحليل.</p></div></section>'+
    (cuspHasData?'<section class="sas-terminal-panel" id="sasTerminalResearch"><div class="sas-terminal-section-title"><span>▤</span><div><b>بحث مالي إضافي</b><small>المصدر: CUSP Wealth</small></div></div><div class="ai-box cusp-research-card"><div class="cusp-research-head"><b>🏦 CUSP Wealth</b>'+(me?.admin?'<a href="'+escHtml(cuspUrl)+'" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>':'')+'</div><p>'+escHtml(cuspText)+'</p>'+cuspFundamentalSummary+cuspMetricsHtml+'<small>مصدر بحثي إضافي؛ السعر قد يكون آخر سعر منشور على صفحة المصدر وليس بالضرورة سعرًا لحظيًا.</small></div></section>':'')+
    (Array.isArray(news)&&news.length?'<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار التي تم استلامها من المصادر</small></div></div><div class="news-list">'+renderNewsItems(news,5)+'</div></section>':'')+
    '<div class="terminal-disclaimer">البيانات المتاحة جزئية وليست توصية شراء أو بيع. لا يتم إنشاء مؤشرات أو أسعار غير مستلمة من المصادر.</div>'+
   '</div>';
  pruneUnavailableAnalysis(el);
- requestAnimationFrame(()=>drawChart(candles));
- if(!candles.length){
-  const box=el.querySelector('.chart-box');
-  if(box)box.insertAdjacentHTML('beforeend','<div class="chart-status">لم تصل بيانات شموع تاريخية من الخادم؛ لا يمكن رسم شارت موثوق حاليًا.</div>');
- }
+ mountSASTradingViewChart(el,symbol,displayQuote.exchange||displayQuote.mic||'');
 }
 
 function drawChart(candles,attempt=0){
