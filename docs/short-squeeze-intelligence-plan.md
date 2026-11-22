@@ -46,12 +46,18 @@ data are not short-interest totals. Preserve that distinction.
 ### Read-only adapters
 
 - Borrow: reuse `fetch_borrow_data(symbol)`; retain provider timestamp and URL.
-- Short interest: add a dedicated FINRA adapter only after validating the
-  supported dataset, publication cadence, fields, and symbol mapping.
-- Float and shares outstanding: extend the existing FMP path where permitted;
-  retain provider timestamp and raw-source metadata.
-- SEC events: use official SEC submissions/company-facts or filing endpoints
-  for verification of dilution, offerings, warrants, and corporate actions.
+- Short interest: FINRA's Consolidated Short Interest dataset is documented in
+  the FINRA Developer Center. Access requires a FINRA API credential and dataset
+  entitlement; do not assume anonymous/public access. The adapter remains disabled
+  until credentials and commercial-use terms are verified. FINRA reports positions
+  on a twice-monthly schedule; this is not daily short-sale volume.
+- Float and shares outstanding: an opt-in FMP Stable API adapter now reads
+  `/stable/shares-float`, preserving `date`, `freeFloat`, `floatShares`, and
+  `outstandingShares`. FMP currently documents current-day float, not historical
+  daily float; do not fabricate a historical series.
+- SEC events: an opt-in SEC submissions adapter now reads the submissions JSON
+  for a known CIK, with a configured contact email in the User-Agent. Ticker-to-CIK
+  resolution and filing-content classification remain future work.
 - Splits: reuse the existing corporate-event path as a discovery signal, then
   verify material events against an authoritative filing or issuer source.
 - Technical context: consume existing quote/technical analysis outputs without
@@ -130,7 +136,7 @@ The existing borrow-pressure score and PRO blend must not be changed by this wor
 - [x] Create isolated feature branch from `main`.
 - [x] Add data-only module with opt-in feature flag.
 - [x] Add isolation and data-contract tests.
-- [x] Execute 8 isolated unit tests in a temporary Python test harness (not yet the full project CI/runtime).
+- [ ] Execute the updated 12-test suite in the project's CI/runtime; the earlier 8-test result predates the new adapters.
 - [x] Add a read-only adapter for the existing ChartExchange / Interactive Brokers borrow service.
 - [x] Add a PRO-authenticated API route behind the feature flag (`/api/short-squeeze/{symbol}`).
 - [ ] Add feature-owned persistence and migrations.
@@ -140,8 +146,10 @@ The existing borrow-pressure score and PRO blend must not be changed by this wor
 
 ## Current safety statement
 
-The current feature branch adds an isolated module, tests, documentation, and a
-PRO-authenticated read-only API route guarded by the opt-in feature flag. The
+The current feature branch adds an isolated module, tests, documentation, a
+PRO-authenticated read-only API route guarded by the opt-in feature flag, and
+opt-in read-only FMP/SEC adapters. FINRA live access remains disabled pending
+credentials and dataset entitlement. The
 existing `/api/borrow-fee/{symbol}` route and `app/borrow_radar.py` provider are
 not modified. No database schema, scheduler, radar gates, Telegram publishing,
 or current web interface has been changed. The feature remains unavailable
