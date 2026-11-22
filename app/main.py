@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from .config import settings
-from .db import SessionLocal, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
+from .db import SessionLocal, ShortSqueezeSnapshot, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
 from .telegram import validate_init_data, send_message, bot_api
 from .market import quote, ticker
 from .panwatch import analyze, technical_targets, ohlcv
@@ -851,7 +851,16 @@ async def short_squeeze_snapshot(
     if not short_squeeze_feature_enabled():
         raise HTTPException(404, "قسم ضغط الشورت غير متاح حاليًا.")
     try:
-        return await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
+        snapshot = await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
+        async with SessionLocal() as history_db:
+            history_db.add(ShortSqueezeSnapshot(
+                symbol=str(symbol).strip().upper(),
+                exchange=str(exchange or "nasdaq").strip().lower(),
+                snapshot_json=json.dumps(snapshot, ensure_ascii=False, default=str),
+                source_status="available" if snapshot.get("data_completeness", 0) >= 0.5 else "partial",
+            ))
+            await history_db.commit()
+        return snapshot
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except LookupError as exc:
