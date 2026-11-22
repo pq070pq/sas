@@ -69,3 +69,54 @@ def build_snapshot_contract(
         "scoring_enabled": False,
         "signal_generation_enabled": False,
     }
+
+async def fetch_existing_borrow_snapshot(
+    symbol: str,
+    *,
+    exchange: str = "nasdaq",
+    fetcher=None,
+) -> dict[str, Any]:
+    """Adapt the existing ChartExchange/IBKR borrow service without changing it.
+
+    The adapter is opt-in, read-only, and does not publish signals. A custom
+    fetcher can be injected by tests; production imports the existing provider
+    lazily so the standalone foundation does not create an import dependency
+    until this feature is explicitly enabled.
+    """
+    if not feature_enabled():
+        raise RuntimeError("قسم ضغط الشورت غير مفعل.")
+
+    if fetcher is None:
+        from .borrow_radar import fetch_borrow_data
+
+        fetcher = fetch_borrow_data
+
+    payload = await fetcher(symbol, exchange)
+    latest = payload.get("latest") or {}
+    observed_at = latest.get("updated_at") or payload.get("as_of")
+    source_name = payload.get("source") or "ChartExchange / Interactive Brokers"
+    source_url = payload.get("source_url")
+
+    snapshot = build_snapshot_contract(
+        symbol=symbol,
+        borrow={
+            "borrow_fee_pct": latest.get("borrow_fee_pct"),
+            "available_shares": latest.get("available_shares"),
+            "rebate_pct": latest.get("rebate_pct"),
+        },
+    )
+    snapshot["sources"] = {
+        "borrow": {
+            "name": source_name,
+            "url": source_url,
+            "observed_at": observed_at,
+            "freshness": "provider_reported",
+            "history_count": payload.get("history_count", 0),
+        }
+    }
+    snapshot["borrow_history"] = payload.get("history") or []
+    snapshot["notes"] = [
+        payload.get("note")
+        or "الأسهم المتاحة للاقتراض ليست إجمالي مراكز البيع المكشوف."
+    ]
+    return snapshot
