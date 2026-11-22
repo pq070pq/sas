@@ -130,9 +130,9 @@ The existing borrow-pressure score and PRO blend must not be changed by this wor
 - [x] Create isolated feature branch from `main`.
 - [x] Add data-only module with opt-in feature flag.
 - [x] Add isolation and data-contract tests.
-- [ ] Execute test suite in the project's CI/runtime.
-- [ ] Add read-only provider adapters.
-- [ ] Add API routes behind the feature flag.
+- [x] Execute 8 isolated unit tests in a temporary Python test harness (not yet the full project CI/runtime).
+- [x] Add a read-only adapter for the existing ChartExchange / Interactive Brokers borrow service.
+- [x] Add a PRO-authenticated API route behind the feature flag (`/api/short-squeeze/{symbol}`).
 - [ ] Add feature-owned persistence and migrations.
 - [ ] Add independent UI navigation and page.
 - [ ] Run integration and regression tests.
@@ -140,6 +140,9 @@ The existing borrow-pressure score and PRO blend must not be changed by this wor
 
 ## Current safety statement
 
-This foundation does not alter `app/main.py`, the current web interface, the
-existing borrow adapter, database schema, scheduler, radar gates, or Telegram
-publishing. It adds only an isolated module, its tests, and this plan document.
+The current feature branch adds an isolated module, tests, documentation, and a
+PRO-authenticated read-only API route guarded by the opt-in feature flag. The
+existing `/api/borrow-fee/{symbol}` route and `app/borrow_radar.py` provider are
+not modified. No database schema, scheduler, radar gates, Telegram publishing,
+or current web interface has been changed. The feature remains unavailable
+unless `SAS_SHORT_SQUEEZE_INTELLIGENCE_ENABLED=1` is explicitly configured.
