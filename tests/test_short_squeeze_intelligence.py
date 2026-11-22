@@ -4,6 +4,9 @@ from unittest.mock import patch
 from app.short_squeeze_intelligence import (
     FEATURE_FLAG,
     fetch_existing_borrow_snapshot,
+    fetch_fmp_float_snapshot,
+    fetch_sec_submissions,
+    finra_credentials_status,
     build_snapshot_contract,
     feature_enabled,
     value_state,
@@ -80,6 +83,34 @@ class ShortSqueezeIsolationTests(unittest.TestCase):
         self.assertEqual(result["sources"]["borrow"]["name"], "ChartExchange / Interactive Brokers")
         self.assertEqual(len(result["borrow_history"]), 1)
         self.assertFalse(result["signal_generation_enabled"])
+
+
+    def test_finra_credentials_are_reported_without_fake_access(self):
+        status = finra_credentials_status({})
+        self.assertEqual(status["status"], "credentials_required")
+        self.assertFalse(status["endpoint_enabled"])
+        configured = finra_credentials_status({
+            "FINRA_CLIENT_ID": "client",
+            "FINRA_CLIENT_SECRET": "secret",
+        })
+        self.assertEqual(configured["status"], "configured")
+        self.assertFalse(configured["endpoint_enabled"])
+
+    def test_fmp_float_adapter_requires_feature_flag(self):
+        import asyncio
+        with self.assertRaises(RuntimeError):
+            asyncio.run(fetch_fmp_float_snapshot("TEST", api_key="key"))
+
+    def test_sec_submissions_requires_feature_flag(self):
+        import asyncio
+        with self.assertRaises(RuntimeError):
+            asyncio.run(fetch_sec_submissions("1234", contact_email="dev@example.com"))
+
+    def test_sec_cik_validation(self):
+        import asyncio
+        with patch.dict("os.environ", {FEATURE_FLAG: "1"}):
+            with self.assertRaises(ValueError):
+                asyncio.run(fetch_sec_submissions("not-a-cik", contact_email="dev@example.com"))
 
     def test_symbol_is_required(self):
         with self.assertRaises(ValueError):
