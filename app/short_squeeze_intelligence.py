@@ -234,3 +234,39 @@ def finra_credentials_status(environ: Mapping[str, str] | None = None) -> dict[s
         "endpoint_enabled": False,
         "note": "يتطلب FINRA API credential وصلاحية Dataset؛ لم يتم تنفيذ طلب حتى التحقق من بيانات الاعتماد والشروط.",
     }
+
+async def fetch_sec_submissions_for_symbol(
+    symbol: str,
+    *,
+    contact_email: str | None = None,
+    client=None,
+) -> dict[str, Any]:
+    """Resolve a ticker through SEC's official company_tickers file, then fetch submissions."""
+    if not feature_enabled():
+        raise RuntimeError("قسم ضغط الشورت غير مفعل.")
+    from .config import settings
+    import httpx
+    email = (contact_email or settings.sec_contact_email or "").strip()
+    if not email or "@" not in email:
+        return {"status": "unavailable", "reason": "SEC_CONTACT_EMAIL غير مضبوط", "source": "SEC EDGAR"}
+    ticker = str(symbol or "").strip().upper()
+    if not ticker:
+        raise ValueError("رمز السهم مطلوب.")
+    headers = {"User-Agent": f"SAS PRO research contact {email}", "Accept-Encoding": "gzip, deflate"}
+    owns_client = client is None
+    session = client or httpx.AsyncClient(timeout=15.0, headers=headers)
+    try:
+        response = await session.get("https://www.sec.gov/files/company_tickers.json", headers=headers)
+        response.raise_for_status()
+        companies = response.json()
+        records = companies.values() if isinstance(companies, dict) else []
+        match = next((row for row in records if str(row.get("ticker", "")).upper() == ticker), None)
+        if not match:
+            return {"status": "unavailable", "reason": "لم يعثر SEC على CIK مطابق للرمز", "source": "SEC EDGAR", "symbol": ticker}
+        cik = str(match.get("cik_str", ""))
+    finally:
+        if owns_client:
+            await session.aclose()
+    result = await fetch_sec_submissions(cik, contact_email=email)
+    result["symbol"] = ticker
+    return result
