@@ -264,9 +264,9 @@ async def fetch_sec_submissions_for_symbol(
         if not match:
             return {"status": "unavailable", "reason": "لم يعثر SEC على CIK مطابق للرمز", "source": "SEC EDGAR", "symbol": ticker}
         cik = str(match.get("cik_str", ""))
+        result = await fetch_sec_submissions(cik, contact_email=email, client=session)
+        result["symbol"] = ticker
+        return result
     finally:
         if owns_client:
             await session.aclose()
-    result = await fetch_sec_submissions(cik, contact_email=email)
-    result["symbol"] = ticker
-    return result
