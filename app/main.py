@@ -42,7 +42,7 @@ from .shariah import check_shariah
 from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
-from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot
+from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
 # the same symbol share one provider refresh instead of multiplying API calls.
@@ -852,6 +852,29 @@ async def short_squeeze_snapshot(
         raise HTTPException(404, "قسم ضغط الشورت غير متاح حاليًا.")
     try:
         snapshot = await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
+        float_data = await fetch_fmp_float_snapshot(symbol)
+        if float_data.get("status") == "available":
+            snapshot["fields"].update({
+                "free_float_shares": float_data.get("free_float_shares"),
+                "shares_outstanding": float_data.get("shares_outstanding"),
+                "float_pct": float_data.get("free_float_pct"),
+                "float_as_of": float_data.get("observed_at"),
+            })
+            snapshot["sources"]["float"] = {
+                "name": float_data.get("source"),
+                "url": float_data.get("source_url"),
+                "observed_at": float_data.get("observed_at"),
+                "freshness": float_data.get("freshness"),
+            }
+        sec_data = await fetch_sec_submissions_for_symbol(symbol)
+        snapshot["filings"] = sec_data.get("filings", [])
+        snapshot["sources"]["sec"] = {
+            "name": sec_data.get("source", "SEC EDGAR"),
+            "status": sec_data.get("status", "unavailable"),
+            "cik": sec_data.get("cik"),
+            "company_name": sec_data.get("company_name"),
+            "reason": sec_data.get("reason"),
+        }
         async with SessionLocal() as history_db:
             history_db.add(ShortSqueezeSnapshot(
                 symbol=str(symbol).strip().upper(),
