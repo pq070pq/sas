@@ -841,6 +841,33 @@ async def borrow_fee_data(
         raise HTTPException(502, "تعذر قراءة بيانات الاقتراض من ChartExchange حاليًا.") from exc
 
 
+@app.get("/api/sec-filings/{symbol}")
+async def sec_filings_data(
+    symbol: str,
+    user=Depends(require_pro),
+):
+    """Read-only SEC EDGAR submissions; independent of optional squeeze intelligence."""
+    try:
+        result = await fetch_sec_submissions_for_symbol(symbol)
+        return {
+            "symbol": str(symbol or "").strip().upper(),
+            "source": result.get("source", "SEC EDGAR"),
+            "status": result.get("status", "unavailable"),
+            "reason": result.get("reason"),
+            "cik": result.get("cik"),
+            "company_name": result.get("company_name"),
+            "filings": result.get("filings", []),
+        }
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        logger.warning("SEC_FILINGS_HTTP_ERROR symbol=%s status=%s", symbol, exc.response.status_code)
+        raise HTTPException(502, "مصدر إفصاحات SEC غير متاح حاليًا؛ حاول لاحقًا.") from exc
+    except (httpx.HTTPError, RuntimeError) as exc:
+        logger.warning("SEC_FILINGS_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+        raise HTTPException(502, "تعذر جلب إفصاحات SEC حاليًا.") from exc
+
+
 @app.get("/api/short-squeeze/{symbol}")
 async def short_squeeze_snapshot(
     symbol: str,
