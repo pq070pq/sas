@@ -129,8 +129,7 @@ async def fetch_fmp_float_snapshot(
     client=None,
 ) -> dict[str, Any]:
     """Fetch current-day FMP shares-float data; no historical float is inferred."""
-    if not feature_enabled():
-        raise RuntimeError("قسم ضغط الشورت غير مفعل.")
+    # SEC submissions are read-only and independent of optional scoring features.
     from .config import settings
     import httpx
 
