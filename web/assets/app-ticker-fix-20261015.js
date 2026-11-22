@@ -3579,7 +3579,7 @@ async function renderShortSqueezeHistoryChart(history){
  const first=shortSqueezeEscape(String(rows[0].updated_at)),last=shortSqueezeEscape(String(rows[rows.length-1].updated_at));
  node.innerHTML='<div class="ssi-chart-meta"><span>أقدم قراءة: '+first+'</span><b>تكلفة الاقتراض %</b><span>أحدث قراءة: '+last+'</span></div><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="منحنى تاريخ تكلفة الاقتراض" preserveAspectRatio="none"><defs><linearGradient id="ssiBorrowFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#40e4d6" stop-opacity=".28"/><stop offset="1" stop-color="#40e4d6" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L '+pts[pts.length-1].x+' '+(h-p)+' L '+pts[0].x+' '+(h-p)+' Z" fill="url(#ssiBorrowFill)"/><path d="'+path+'" fill="none" stroke="#49e3d5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ssi-chart-values"><span>أدنى: '+min.toFixed(2)+'%</span><span>أعلى: '+max.toFixed(2)+'%</span><span>عدد القراءات: '+rows.length+'</span></div>';
 }
-function loadShortSqueezeRadar(mode='free'){
+async function loadShortSqueezeRadar(mode='free'){
  const symbolInput=document.getElementById('shortSqueezeSymbol');
  const exchangeInput=document.getElementById('shortSqueezeExchange');
  const status=document.getElementById('shortSqueezeStatus');
