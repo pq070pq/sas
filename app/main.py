@@ -866,6 +866,10 @@ async def short_squeeze_snapshot(
                 "observed_at": float_data.get("observed_at"),
                 "freshness": float_data.get("freshness"),
             }
+            snapshot["field_states"]["free_float_shares"] = "available" if float_data.get("free_float_shares") is not None else "missing"
+            snapshot["field_states"]["shares_outstanding"] = "available" if float_data.get("shares_outstanding") is not None else "missing"
+            snapshot["field_states"]["float_as_of"] = "available" if float_data.get("observed_at") else "missing"
+            snapshot["data_completeness"] = round(sum(v == "available" for v in snapshot["field_states"].values()) / len(snapshot["field_states"]), 4)
         sec_data = await fetch_sec_submissions_for_symbol(symbol)
         snapshot["filings"] = sec_data.get("filings", [])
         snapshot["sources"]["sec"] = {
