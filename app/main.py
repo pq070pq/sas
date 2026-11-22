@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from .config import settings
-from .db import SessionLocal, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
+from .db import SessionLocal, ShortSqueezeSnapshot, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
 from .telegram import validate_init_data, send_message, bot_api
 from .market import quote, ticker
 from .panwatch import analyze, technical_targets, ohlcv
@@ -42,6 +42,7 @@ from .shariah import check_shariah
 from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
+from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
 # the same symbol share one provider refresh instead of multiplying API calls.
@@ -837,6 +838,65 @@ async def borrow_fee_data(
         raise HTTPException(502, "مصدر بيانات الاقتراض غير متاح حاليًا؛ حاول لاحقًا.") from exc
     except (httpx.HTTPError, RuntimeError) as exc:
         logger.warning("BORROW_FEE_PROVIDER_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+        raise HTTPException(502, "تعذر قراءة بيانات الاقتراض من ChartExchange حاليًا.") from exc
+
+
+@app.get("/api/short-squeeze/{symbol}")
+async def short_squeeze_snapshot(
+    symbol: str,
+    exchange: str = "nasdaq",
+    user=Depends(require_pro),
+):
+    """Read-only short-squeeze data snapshot; isolated and disabled by default."""
+    if not short_squeeze_feature_enabled():
+        raise HTTPException(404, "قسم ضغط الشورت غير متاح حاليًا.")
+    try:
+        snapshot = await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
+        float_data = await fetch_fmp_float_snapshot(symbol)
+        if float_data.get("status") == "available":
+            snapshot["fields"].update({
+                "free_float_shares": float_data.get("free_float_shares"),
+                "shares_outstanding": float_data.get("shares_outstanding"),
+                "float_pct": float_data.get("free_float_pct"),
+                "float_as_of": float_data.get("observed_at"),
+            })
+            snapshot["sources"]["float"] = {
+                "name": float_data.get("source"),
+                "url": float_data.get("source_url"),
+                "observed_at": float_data.get("observed_at"),
+                "freshness": float_data.get("freshness"),
+            }
+            snapshot["field_states"]["free_float_shares"] = "available" if float_data.get("free_float_shares") is not None else "missing"
+            snapshot["field_states"]["shares_outstanding"] = "available" if float_data.get("shares_outstanding") is not None else "missing"
+            snapshot["field_states"]["float_as_of"] = "available" if float_data.get("observed_at") else "missing"
+            snapshot["data_completeness"] = round(sum(v == "available" for v in snapshot["field_states"].values()) / len(snapshot["field_states"]), 4)
+        sec_data = await fetch_sec_submissions_for_symbol(symbol)
+        snapshot["filings"] = sec_data.get("filings", [])
+        snapshot["sources"]["sec"] = {
+            "name": sec_data.get("source", "SEC EDGAR"),
+            "status": sec_data.get("status", "unavailable"),
+            "cik": sec_data.get("cik"),
+            "company_name": sec_data.get("company_name"),
+            "reason": sec_data.get("reason"),
+        }
+        async with SessionLocal() as history_db:
+            history_db.add(ShortSqueezeSnapshot(
+                symbol=str(symbol).strip().upper(),
+                exchange=str(exchange or "nasdaq").strip().lower(),
+                snapshot_json=json.dumps(snapshot, ensure_ascii=False, default=str),
+                source_status="available" if snapshot.get("data_completeness", 0) >= 0.5 else "partial",
+            ))
+            await history_db.commit()
+        return snapshot
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        logger.warning("SHORT_SQUEEZE_BORROW_HTTP_ERROR symbol=%s status=%s", symbol, exc.response.status_code)
+        raise HTTPException(502, "مصدر بيانات الاقتراض غير متاح حاليًا؛ حاول لاحقًا.") from exc
+    except (httpx.HTTPError, RuntimeError) as exc:
+        logger.warning("SHORT_SQUEEZE_BORROW_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
         raise HTTPException(502, "تعذر قراءة بيانات الاقتراض من ChartExchange حاليًا.") from exc
 
 

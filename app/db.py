@@ -254,6 +254,17 @@ class StockAnalysis(Base):
     payload: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+
+class ShortSqueezeSnapshot(Base):
+    """Independent history for Short Squeeze Intelligence; never used by the production radar."""
+    __tablename__ = "short_squeeze_snapshots"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    exchange: Mapped[str] = mapped_column(String(24), default="nasdaq")
+    snapshot_json: Mapped[str] = mapped_column(Text)
+    source_status: Mapped[str] = mapped_column(String(32), default="partial", index=True)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
+
 async def _sqlite_add_columns(conn, table, columns):
     existing = {row[1] for row in (await conn.execute(text(f"PRAGMA table_info({table})"))).fetchall()}
     for col, definition in columns.items():

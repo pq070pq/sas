@@ -3566,6 +3566,19 @@ function renderShortSqueezePro(data){
   (targetList?'<p class="short-squeeze-note"><b>الأهداف الفنية المنشورة:</b> '+shortSqueezeEscape(targetList)+'</p>':'')+
   '<p class="short-squeeze-note">هذه مستويات المحرك الفني الحالي؛ لا تُنشأ مستويات بديلة عند غياب البيانات.</p></section>';
 }
+async function renderShortSqueezeHistoryChart(history){
+ const node=document.getElementById('ssiHistoryChart');
+ if(!node)return;
+ const rows=(Array.isArray(history)?history:[]).filter(x=>Number.isFinite(Number(x.borrow_fee_pct))&&x.updated_at).slice(0,60).reverse();
+ if(rows.length<2){node.textContent='لا تتوفر قراءات تاريخية كافية لرسم منحنى موثوق.';return;}
+ const values=rows.map(x=>Number(x.borrow_fee_pct));
+ const min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+ const w=640,h=170,p=18;
+ const pts=values.map((v,i)=>({x:p+i*(w-2*p)/(values.length-1),y:h-p-(v-min)/span*(h-2*p)}));
+ const path=pts.map((v,i)=>(i?'L':'M')+v.x.toFixed(1)+' '+v.y.toFixed(1)).join(' ');
+ const first=shortSqueezeEscape(String(rows[0].updated_at)),last=shortSqueezeEscape(String(rows[rows.length-1].updated_at));
+ node.innerHTML='<div class="ssi-chart-meta"><span>أقدم قراءة: '+first+'</span><b>تكلفة الاقتراض %</b><span>أحدث قراءة: '+last+'</span></div><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="منحنى تاريخ تكلفة الاقتراض" preserveAspectRatio="none"><defs><linearGradient id="ssiBorrowFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#40e4d6" stop-opacity=".28"/><stop offset="1" stop-color="#40e4d6" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L '+pts[pts.length-1].x+' '+(h-p)+' L '+pts[0].x+' '+(h-p)+' Z" fill="url(#ssiBorrowFill)"/><path d="'+path+'" fill="none" stroke="#49e3d5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ssi-chart-values"><span>أدنى: '+min.toFixed(2)+'%</span><span>أعلى: '+max.toFixed(2)+'%</span><span>عدد القراءات: '+rows.length+'</span></div>';
+}
 async function loadShortSqueezeRadar(mode='free'){
  const symbolInput=document.getElementById('shortSqueezeSymbol');
  const exchangeInput=document.getElementById('shortSqueezeExchange');
@@ -3587,6 +3600,30 @@ async function loadShortSqueezeRadar(mode='free'){
  results.innerHTML='<div class="loading">جارٍ قراءة تكلفة الاقتراض والأسهم المتاحة والتاريخ…</div>';
  try{
   const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+  const borrowLatest=borrow.latest||{};
+  renderShortSqueezeHistoryChart(borrow.history);
+  const borrowFeeNode=document.getElementById('ssiBorrowFee');
+  const availableNode=document.getElementById('ssiAvailableShares');
+  const historyNode=document.getElementById('ssiHistoryStatus');
+  if(borrowFeeNode)borrowFeeNode.textContent=borrowLatest.borrow_fee_pct==null?'غير متاح':Number(borrowLatest.borrow_fee_pct).toFixed(2)+'%';
+  if(availableNode)availableNode.textContent=borrowLatest.available_shares==null?'غير متاح':Number(borrowLatest.available_shares).toLocaleString('en-US');
+  if(historyNode)historyNode.textContent='سجل الاقتراض: '+String(borrow.history_count||0)+' قراءة';
+  let intelligence=null;
+  if(mode==='pro'){
+   try{
+    intelligence=await api('/api/short-squeeze/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+    const fields=intelligence.fields||{};
+    const floatNode=document.getElementById('ssiFloatPct');
+    const shortNode=document.getElementById('ssiShortInterest');
+    if(floatNode)floatNode.textContent=fields.float_pct==null?(fields.free_float_shares==null?'غير متاح':Number(fields.free_float_shares).toLocaleString('en-US')):Number(fields.float_pct).toFixed(2)+'%';
+    if(shortNode)shortNode.textContent=fields.short_interest_shares==null?'غير متاح • لا توجد بيانات FINRA':Number(fields.short_interest_shares).toLocaleString('en-US');
+    const filingsNode=document.getElementById('ssiFilingsList');
+    if(filingsNode){const filings=Array.isArray(intelligence.filings)?intelligence.filings:[];filingsNode.innerHTML=filings.length?filings.slice(0,8).map(item=>'<div class="ssi-filing-row"><b>'+shortSqueezeEscape(String(item.form||'إفصاح'))+'</b><span>'+shortSqueezeEscape(String(item.filing_date||'تاريخ غير متاح'))+'</span><small>'+shortSqueezeEscape(String(item.accession_number||''))+'</small></div>').join(''):'لا توجد إفصاحات حديثة متاحة أو لم يتم ضبط بريد SEC_CONTACT_EMAIL.';}
+    if(historyNode)historyNode.textContent='حُفظت لقطة مستقلة • '+String(intelligence.sources?.borrow?.observed_at||'وقت المصدر غير متاح');
+   }catch(intelligenceError){
+    if(historyNode)historyNode.textContent='الحفظ والتحليل المتقدم غير مفعلين حاليًا';
+   }
+  }
   let html=renderShortSqueezeBorrow(borrow);
   let technical=null;
   if(mode==='pro'){
