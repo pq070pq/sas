@@ -3587,6 +3587,27 @@ async function loadShortSqueezeRadar(mode='free'){
  results.innerHTML='<div class="loading">جارٍ قراءة تكلفة الاقتراض والأسهم المتاحة والتاريخ…</div>';
  try{
   const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+  const borrowLatest=borrow.latest||{};
+  const borrowFeeNode=document.getElementById('ssiBorrowFee');
+  const availableNode=document.getElementById('ssiAvailableShares');
+  const historyNode=document.getElementById('ssiHistoryStatus');
+  if(borrowFeeNode)borrowFeeNode.textContent=borrowLatest.borrow_fee_pct==null?'غير متاح':Number(borrowLatest.borrow_fee_pct).toFixed(2)+'%';
+  if(availableNode)availableNode.textContent=borrowLatest.available_shares==null?'غير متاح':Number(borrowLatest.available_shares).toLocaleString('en-US');
+  if(historyNode)historyNode.textContent='سجل الاقتراض: '+String(borrow.history_count||0)+' قراءة';
+  let intelligence=null;
+  if(mode==='pro'){
+   try{
+    intelligence=await api('/api/short-squeeze/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+    const fields=intelligence.fields||{};
+    const floatNode=document.getElementById('ssiFloatPct');
+    const shortNode=document.getElementById('ssiShortInterest');
+    if(floatNode)floatNode.textContent=fields.free_float_shares==null?'غير متاح':Number(fields.free_float_shares).toLocaleString('en-US');
+    if(shortNode)shortNode.textContent=fields.short_interest_shares==null?'غير متاح':Number(fields.short_interest_shares).toLocaleString('en-US');
+    if(historyNode)historyNode.textContent='حُفظت لقطة مستقلة • '+String(intelligence.sources?.borrow?.observed_at||'وقت المصدر غير متاح');
+   }catch(intelligenceError){
+    if(historyNode)historyNode.textContent='الحفظ والتحليل المتقدم غير مفعلين حاليًا';
+   }
+  }
   let html=renderShortSqueezeBorrow(borrow);
   let technical=null;
   if(mode==='pro'){
