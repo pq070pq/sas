@@ -3608,6 +3608,23 @@ async function loadShortSqueezeRadar(mode='free'){
   if(borrowFeeNode)borrowFeeNode.textContent=borrowLatest.borrow_fee_pct==null?'غير متاح':Number(borrowLatest.borrow_fee_pct).toFixed(2)+'%';
   if(availableNode)availableNode.textContent=borrowLatest.available_shares==null?'غير متاح':Number(borrowLatest.available_shares).toLocaleString('en-US');
   if(historyNode)historyNode.textContent='سجل الاقتراض: '+String(borrow.history_count||0)+' قراءة';
+  // SEC EDGAR filings are independent from the optional PRO intelligence flag.
+  const filingsNode=document.getElementById('ssiFilingsList');
+  if(filingsNode){
+   filingsNode.textContent='جارٍ جلب إفصاحات SEC EDGAR…';
+   try{
+    const sec=await api('/api/sec-filings/'+encodeURIComponent(symbol),{timeoutMs:20000});
+    const filings=Array.isArray(sec.filings)?sec.filings:[];
+    filingsNode.innerHTML=filings.length
+     ?filings.slice(0,8).map(item=>'<div class="ssi-filing-row"><b>'+shortSqueezeEscape(String(item.form||'إفصاح'))+'</b><span>'+shortSqueezeEscape(String(item.filing_date||'تاريخ غير متاح'))+'</span><small>'+shortSqueezeEscape(String(item.accession_number||''))+'</small></div>').join('')
+     :'لا توجد إفصاحات ضمن النطاق المعروض. '+shortSqueezeEscape(sec.reason||'لا توجد بيانات متاحة من SEC لهذا الرمز.');
+   }catch(secError){
+    const message=String(secError?.message||'تعذر الاتصال بمصدر SEC.');
+    filingsNode.textContent=message.includes('SEC_CONTACT_EMAIL')
+     ?'إفصاحات SEC متوقفة: يلزم ضبط بريد التواصل SEC_CONTACT_EMAIL على الخادم.'
+     :'تعذر جلب إفصاحات SEC: '+message;
+   }
+  }
   let intelligence=null;
   if(mode==='pro'){
    try{

@@ -101,14 +101,15 @@ class ShortSqueezeIsolationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             asyncio.run(fetch_fmp_float_snapshot("TEST", api_key="key"))
 
-    def test_sec_submissions_requires_feature_flag(self):
+    def test_sec_submissions_does_not_require_squeeze_feature_flag(self):
         import asyncio
-        with self.assertRaises(RuntimeError):
-            asyncio.run(fetch_sec_submissions("1234", contact_email="dev@example.com"))
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(ValueError):
+                asyncio.run(fetch_sec_submissions("not-a-cik", contact_email="dev@example.com"))
 
     def test_sec_cik_validation(self):
         import asyncio
-        with patch.dict("os.environ", {FEATURE_FLAG: "1"}):
+        with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(ValueError):
                 asyncio.run(fetch_sec_submissions("not-a-cik", contact_email="dev@example.com"))
 
