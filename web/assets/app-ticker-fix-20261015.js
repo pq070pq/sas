@@ -3615,8 +3615,10 @@ function loadShortSqueezeRadar(mode='free'){
     const fields=intelligence.fields||{};
     const floatNode=document.getElementById('ssiFloatPct');
     const shortNode=document.getElementById('ssiShortInterest');
-    if(floatNode)floatNode.textContent=fields.free_float_shares==null?'غير متاح':Number(fields.free_float_shares).toLocaleString('en-US');
-    if(shortNode)shortNode.textContent=fields.short_interest_shares==null?'غير متاح':Number(fields.short_interest_shares).toLocaleString('en-US');
+    if(floatNode)floatNode.textContent=fields.float_pct==null?(fields.free_float_shares==null?'غير متاح':Number(fields.free_float_shares).toLocaleString('en-US')):Number(fields.float_pct).toFixed(2)+'%';
+    if(shortNode)shortNode.textContent=fields.short_interest_shares==null?'غير متاح • لا توجد بيانات FINRA':Number(fields.short_interest_shares).toLocaleString('en-US');
+    const filingsNode=document.getElementById('ssiFilingsList');
+    if(filingsNode){const filings=Array.isArray(intelligence.filings)?intelligence.filings:[];filingsNode.innerHTML=filings.length?filings.slice(0,8).map(item=>'<div class="ssi-filing-row"><b>'+shortSqueezeEscape(String(item.form||'إفصاح'))+'</b><span>'+shortSqueezeEscape(String(item.filing_date||'تاريخ غير متاح'))+'</span><small>'+shortSqueezeEscape(String(item.accession_number||''))+'</small></div>').join(''):'لا توجد إفصاحات حديثة متاحة أو لم يتم ضبط بريد SEC_CONTACT_EMAIL.';}
     if(historyNode)historyNode.textContent='حُفظت لقطة مستقلة • '+String(intelligence.sources?.borrow?.observed_at||'وقت المصدر غير متاح');
    }catch(intelligenceError){
     if(historyNode)historyNode.textContent='الحفظ والتحليل المتقدم غير مفعلين حاليًا';
