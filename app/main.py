@@ -42,6 +42,7 @@ from .shariah import check_shariah
 from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
+from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot
 
 # Short quote cache plus single-flight locks: concurrent users requesting
 # the same symbol share one provider refresh instead of multiplying API calls.
@@ -837,6 +838,29 @@ async def borrow_fee_data(
         raise HTTPException(502, "مصدر بيانات الاقتراض غير متاح حاليًا؛ حاول لاحقًا.") from exc
     except (httpx.HTTPError, RuntimeError) as exc:
         logger.warning("BORROW_FEE_PROVIDER_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
+        raise HTTPException(502, "تعذر قراءة بيانات الاقتراض من ChartExchange حاليًا.") from exc
+
+
+@app.get("/api/short-squeeze/{symbol}")
+async def short_squeeze_snapshot(
+    symbol: str,
+    exchange: str = "nasdaq",
+    user=Depends(require_pro),
+):
+    """Read-only short-squeeze data snapshot; isolated and disabled by default."""
+    if not short_squeeze_feature_enabled():
+        raise HTTPException(404, "قسم ضغط الشورت غير متاح حاليًا.")
+    try:
+        return await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        logger.warning("SHORT_SQUEEZE_BORROW_HTTP_ERROR symbol=%s status=%s", symbol, exc.response.status_code)
+        raise HTTPException(502, "مصدر بيانات الاقتراض غير متاح حاليًا؛ حاول لاحقًا.") from exc
+    except (httpx.HTTPError, RuntimeError) as exc:
+        logger.warning("SHORT_SQUEEZE_BORROW_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
         raise HTTPException(502, "تعذر قراءة بيانات الاقتراض من ChartExchange حاليًا.") from exc
 
 
