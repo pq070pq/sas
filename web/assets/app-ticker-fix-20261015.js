@@ -3618,10 +3618,19 @@ async function loadShortSqueezeRadar(mode='free'){
     if(floatNode)floatNode.textContent=fields.float_pct==null?(fields.free_float_shares==null?'غير متاح':Number(fields.free_float_shares).toLocaleString('en-US')):Number(fields.float_pct).toFixed(2)+'%';
     if(shortNode)shortNode.textContent=fields.short_interest_shares==null?'غير متاح • لا توجد بيانات FINRA':Number(fields.short_interest_shares).toLocaleString('en-US');
     const filingsNode=document.getElementById('ssiFilingsList');
-    if(filingsNode){const filings=Array.isArray(intelligence.filings)?intelligence.filings:[];filingsNode.innerHTML=filings.length?filings.slice(0,8).map(item=>'<div class="ssi-filing-row"><b>'+shortSqueezeEscape(String(item.form||'إفصاح'))+'</b><span>'+shortSqueezeEscape(String(item.filing_date||'تاريخ غير متاح'))+'</span><small>'+shortSqueezeEscape(String(item.accession_number||''))+'</small></div>').join(''):'لا توجد إفصاحات حديثة متاحة أو لم يتم ضبط بريد SEC_CONTACT_EMAIL.';}
+    const secSource=intelligence.sources?.sec||{};
+    if(filingsNode){
+     const filings=Array.isArray(intelligence.filings)?intelligence.filings:[];
+     filingsNode.innerHTML=filings.length
+      ?filings.slice(0,8).map(item=>'<div class="ssi-filing-row"><b>'+shortSqueezeEscape(String(item.form||'إفصاح'))+'</b><span>'+shortSqueezeEscape(String(item.filing_date||'تاريخ غير متاح'))+'</span><small>'+shortSqueezeEscape(String(item.accession_number||''))+'</small></div>').join('')
+      :'لا توجد إفصاحات ضمن النطاق المعروض. '+shortSqueezeEscape(secSource.reason||'تحقق من رمز السهم وإعدادات SEC.');
+    }
     if(historyNode)historyNode.textContent='حُفظت لقطة مستقلة • '+String(intelligence.sources?.borrow?.observed_at||'وقت المصدر غير متاح');
    }catch(intelligenceError){
-    if(historyNode)historyNode.textContent='الحفظ والتحليل المتقدم غير مفعلين حاليًا';
+    const filingsNode=document.getElementById('ssiFilingsList');
+    const message=String(intelligenceError?.message||'تعذر الاتصال بخدمة البيانات المتقدمة.');
+    if(filingsNode)filingsNode.textContent=message.includes('404')||message.includes('غير متاح')?'خدمة البيانات المتقدمة معطّلة على الخادم حاليًا؛ لم يتم طلب إفصاحات SEC.':'تعذر جلب الإفصاحات: '+message;
+    if(historyNode)historyNode.textContent='تعذر جلب البيانات المتقدمة: '+message;
    }
   }
   let html=renderShortSqueezeBorrow(borrow);
