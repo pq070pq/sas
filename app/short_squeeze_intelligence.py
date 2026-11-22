@@ -120,3 +120,117 @@ async def fetch_existing_borrow_snapshot(
         or "الأسهم المتاحة للاقتراض ليست إجمالي مراكز البيع المكشوف."
     ]
     return snapshot
+
+
+async def fetch_fmp_float_snapshot(
+    symbol: str,
+    *,
+    api_key: str | None = None,
+    client=None,
+) -> dict[str, Any]:
+    """Fetch current-day FMP shares-float data; no historical float is inferred."""
+    if not feature_enabled():
+        raise RuntimeError("قسم ضغط الشورت غير مفعل.")
+    from .config import settings
+    import httpx
+
+    key = (api_key or settings.fmp_api_key or "").strip()
+    if not key:
+        return {"status": "unavailable", "reason": "FMP_API_KEY غير مضبوط", "source": "FMP"}
+    normalized = str(symbol or "").strip().upper()
+    if not normalized:
+        raise ValueError("رمز السهم مطلوب.")
+    url = "https://financialmodelingprep.com/stable/shares-float"
+    params = {"symbol": normalized, "apikey": key}
+    owns_client = client is None
+    session = client or httpx.AsyncClient(timeout=12.0)
+    try:
+        response = await session.get(url, params=params)
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        if owns_client:
+            await session.aclose()
+
+    row = payload[0] if isinstance(payload, list) and payload else None
+    if not isinstance(row, dict):
+        return {"status": "unavailable", "reason": "لا توجد بيانات أسهم حرة من FMP", "source": "FMP"}
+    return {
+        "status": "available",
+        "source": "Financial Modeling Prep",
+        "source_url": "https://site.financialmodelingprep.com/developer/docs/stable/shares-float",
+        "observed_at": row.get("date"),
+        "freshness": "provider_reported_current_day",
+        "free_float_pct": row.get("freeFloat"),
+        "free_float_shares": row.get("floatShares"),
+        "shares_outstanding": row.get("outstandingShares"),
+    }
+
+
+async def fetch_sec_submissions(
+    cik: str,
+    *,
+    contact_email: str | None = None,
+    client=None,
+) -> dict[str, Any]:
+    """Fetch SEC filing submissions for a known CIK using SEC-required User-Agent."""
+    if not feature_enabled():
+        raise RuntimeError("قسم ضغط الشورت غير مفعل.")
+    from .config import settings
+    import httpx
+
+    email = (contact_email or settings.sec_contact_email or "").strip()
+    if not email or "@" not in email:
+        return {"status": "unavailable", "reason": "SEC_CONTACT_EMAIL غير مضبوط", "source": "SEC EDGAR"}
+    digits = "".join(ch for ch in str(cik) if ch.isdigit())
+    if not digits:
+        raise ValueError("رقم CIK غير صالح.")
+    padded_cik = digits.zfill(10)
+    url = f"https://data.sec.gov/submissions/CIK{padded_cik}.json"
+    headers = {"User-Agent": f"SAS PRO research contact {email}", "Accept-Encoding": "gzip, deflate"}
+    owns_client = client is None
+    session = client or httpx.AsyncClient(timeout=15.0, headers=headers)
+    try:
+        response = await session.get(url, headers=headers)
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        if owns_client:
+            await session.aclose()
+    recent = ((payload.get("filings") or {}).get("recent") or {})
+    forms = recent.get("form") or []
+    filing_dates = recent.get("filingDate") or []
+    accession_numbers = recent.get("accessionNumber") or []
+    primary_documents = recent.get("primaryDocument") or []
+    filings = []
+    for index, form in enumerate(forms):
+        if index >= len(filing_dates) or index >= len(accession_numbers):
+            continue
+        filings.append({
+            "form": form,
+            "filing_date": filing_dates[index],
+            "accession_number": accession_numbers[index],
+            "primary_document": primary_documents[index] if index < len(primary_documents) else None,
+        })
+    return {
+        "status": "available",
+        "source": "SEC EDGAR",
+        "source_url": url,
+        "cik": padded_cik,
+        "company_name": payload.get("name"),
+        "filings": filings,
+    }
+
+
+def finra_credentials_status(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Report FINRA readiness without attempting unauthenticated or fake requests."""
+    source = os.environ if environ is None else environ
+    client_id = str(source.get("FINRA_CLIENT_ID", "")).strip()
+    client_secret = str(source.get("FINRA_CLIENT_SECRET", "")).strip()
+    return {
+        "source": "FINRA Consolidated Short Interest",
+        "status": "configured" if client_id and client_secret else "credentials_required",
+        "credentials_present": bool(client_id and client_secret),
+        "endpoint_enabled": False,
+        "note": "يتطلب FINRA API credential وصلاحية Dataset؛ لم يتم تنفيذ طلب حتى التحقق من بيانات الاعتماد والشروط.",
+    }
