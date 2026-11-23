@@ -59,6 +59,33 @@ Use a fresh random 32-byte lowercase hex `Idempotency-Key` for each rotation. Pe
 
 Refresh credentials are accepted only at the refresh route. Access credentials are accepted only at the permitted read endpoints. The watchlist returns 403 `mobile_scope_required` for a current portfolio-only grant. Validate that the returned device, instance, and HTTPS origin match before saving a rotated grant.
 
+## Price alerts and history
+
+An updated client can request `manage_alerts: true` alongside `renewable: true` when the service advertises `alerts_manage`. The Web approval lists that scope. The resulting `alerts_manage` flag stays with that device through renewal. Existing grants retain their scope. Revocation blocks alert and event requests.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /alerts` | Read the instance's rules and condition groups with the associated market and symbol. |
+| `POST /alerts` | Create a single price threshold for an existing watchlist symbol. Send `market`, `symbol`, `comparison` (`<` or `>`), `price`, and a UUID `request_id`. Reuse the request ID when retrying an ambiguous response. |
+| `POST /alerts/{id}/enabled` | Set `enabled` explicitly. The existing price and compound conditions are preserved. |
+| `GET /events` | Read up to 50 recent persisted hits by default. A `limit` from 1 to 200 is supported. Services advertising `symbol_alert_history` accept `market` and `symbol` together to filter the result before applying the limit. |
+| `GET /events/{id}` | Read a specific hit by its instance-local event ID. The response includes the triggering rule, market, symbol, UTC timestamp and the stored observation and condition results. |
+
+Rules created from the mobile client do not inherit the Web user's default outbound channels. Explicitly selected channels in Web settings continue to apply. The history endpoint uses the actual stored trigger and is available independently of push registration.
+
+## Native device notifications
+
+The same alert grant can manage its own push route. An instance enables push by configuring the HTTPS origin in `PANWATCH_MOBILE_PUSH_GATEWAY_URL` and the enrollment key issued for its instance ID in `PANWATCH_MOBILE_PUSH_ENROLLMENT_KEY`. The key belongs on the self-hosted server. The native client requests OS permission before sending a provider token.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /push` | Read whether the gateway is configured and the current device's opaque route ID, if enrolled. |
+| `PUT /push` | Register or rotate a native `token` for the current device. Send the provider `environment` from the signed application. |
+| `DELETE /push` | Disable the device's route immediately for new events and schedule withdrawal from the gateway. |
+| `GET /push/events/{id}?route_id={route}` | Read the hit for an opaque notification ID through the original device and current route. Retired routes are denied. |
+
+The gateway receives the registration token and opaque identifiers. Notification delivery sends only a route ID and event ID. When a delivery is recorded for the current device, event responses include `push_delivery` with `pending`, `submitted` or `failed`. `submitted` records platform acceptance. The handset reads alert content from the paired instance.
+
 ## Portfolio amounts
 
 The total uses the same CNY calculation as the Web view. Holdings use the market currency and include market, symbol, name, quantity and available market value. Entries from separate enabled accounts can share a market and symbol. The mobile response does not expose account names or cost prices.
@@ -76,3 +103,28 @@ When valuation is `partial`, the total includes available values and recorded ca
   ]
 }
 ```
+
+## Portfolio metrics and service diagnostics
+
+`GET /portfolio/metrics` uses the existing portfolio read grant and reports the current holdings basis, CNY assets, and the account and aggregate P/L figures. Partial and unavailable metrics use an explicit coverage state and a null value. The original `GET /portfolio` response retains its original fields.
+
+Clients may request `read_diagnostics: true` with a renewable connection when `diagnostics_read` is advertised. Review that access in the QR approval or direct sign-in. Diagnostics endpoints use the explicit device grant, which stays in scope through renewal and ends on revocation.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /diagnostics` | List the scheduled workflows visible in Web and recent provider-level source telemetry. The view projects workflow status, timestamps and aggregate source statistics. |
+| `POST /diagnostics/sources/{id}/test` | Test an enabled configured source and return its success flag, elapsed time and observed timestamp. |
+
+`GET /symbols/{market}/{symbol}?interval=1d` reads an existing symbol using its market and code. It requires watchlist read access. The response identifies the vendor observations, currency, quote freshness, daily moving average and OHLC points for the selected interval. Weekly and monthly points use the same calendar aggregation as Web. A missing observation remains null or an empty series.
+
+`GET /portfolio/metrics/history` optionally takes an `account_id`. It revisits current positions using dated closing prices, the instance summary's exchange rates held fixed, and the current recorded cash. Days missing a position or its conversion rate have a null value and a coverage count. The view is a current-holdings estimate.
+
+`GET /facts/disclosures` lists typed, date-filtered issuer disclosures for the current watchlist or a single symbol. The current source covers mainland Chinese issuers. Results use stable source references and include the provider's disclosure page, date and event type. The response identifies source unavailability and omits arbitrary article titles, full reports, recommendations and invalid external links.
+
+`GET /facts/disclosures/archive?on=YYYY-MM-DD` reads recorded source references for the given workflow date. Clients may add `agent=premarket_outlook`, `agent=intraday_monitor` or `agent=daily_report` and the same market and symbol filters. It requires watchlist read access and is advertised by `disclosure_archive`. A record preserves the stable disclosure ID and original publication date. The service uses the source references captured with the workflow, which may cover only some issuers.
+
+Services advertising `fact_tasks` accept `PUT /facts/tasks/{uuid}` with a `phase` of `premarket`, `intraday` or `postmarket` and an optional `target` with both `market` and `symbol`. The device needs watchlist and portfolio read access and generates and preserves the UUID before sending the request. Repeating the same UUID and input reads the same task. If a worker's lease expires, repeating the request with that UUID resumes the task. Conflicting input returns 409. Each task and its history are scoped to its device.
+
+`GET /facts/tasks/{uuid}` reads the existing task state and the completed snapshot. `GET /facts/tasks` returns up to 30 summaries and accepts optional `on` (the instance's creation date), `phase`, and an exact pair of `market` and `symbol` for tasks started for that target. Both reads leave the task unchanged. The three snapshots contain issuer disclosures, sourced quotes, or current-holdings daily P/L contributions in CNY, respectively. Coverage and availability are explicit.
+
+`GET /screening` takes a market, a name or symbol query, and optional lower and upper quote bounds. It returns prices with their available source dates, lists candidates by symbol, and reports missing quotes. `POST /symbols/watchlist/add` needs the explicit `watchlist:add` grant requested with `manage_watchlist: true`. The service resolves the candidate by market and code. Repeated additions return the existing stock, preserving its name and configured agents.

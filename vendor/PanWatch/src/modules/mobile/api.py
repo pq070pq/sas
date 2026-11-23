@@ -8,11 +8,12 @@ import re
 import secrets
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -20,6 +21,16 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
+from src.modules.mobile.alerts import create_alert_router
+from src.modules.mobile.disclosures import create_disclosures_router
+from src.modules.mobile.fact_snapshots import FactTarget, PortfolioContributions, Symbol, build_postmarket_snapshot
+from src.modules.mobile.fact_tasks import create_fact_tasks_router
+from src.modules.mobile.diagnostics import create_diagnostics_router
+from src.modules.mobile.portfolio_history import PortfolioLookback, build_portfolio_lookback
+from src.modules.mobile.portfolio_metrics import PortfolioMetrics, build_portfolio_metrics
+from src.modules.mobile.push import create_push_router, retire_device_push
+from src.modules.mobile.symbol_facts import Market, create_symbol_facts_router
+from src.modules.mobile.screening import create_screening_router
 from src.modules.mobile.schemas import (
     Capabilities,
     DeviceGrant,
@@ -47,6 +58,9 @@ _REFRESH_TTL = 30 * 24 * 60 * 60
 _REPLAY_TTL = 120
 _PORTFOLIO_SCOPE = "portfolio:read"
 _WATCHLIST_SCOPE = "watchlist:read"
+_WATCHLIST_ADD_SCOPE = "watchlist:add"
+_ALERTS_SCOPE = "alerts:manage"
+_DIAGNOSTICS_SCOPE = "diagnostics:read"
 _TOKEN_PREFIX = "pwmob_"
 _REFRESH_PREFIX = "pwmor_"
 _CONSOLE_PENDING = ("waiting_for_device", "waiting_for_approval", "approved")
@@ -128,6 +142,9 @@ def _pairing_status(pairing: MobilePairing) -> PairingStatus:
         platform=pairing.platform,
         verification_code=pairing.verification_code,
         renewable=pairing.renewable,
+        manage_alerts=pairing.manage_alerts,
+        read_diagnostics=pairing.read_diagnostics,
+        manage_watchlist=pairing.manage_watchlist,
     )
 
 
@@ -187,6 +204,9 @@ def claim_pairing(pairing_id: UUID, body: PairingClaim, db: DB) -> MobileRespons
             device_name=body.device_name,
             platform=body.platform,
             renewable=body.renewable,
+            manage_alerts=body.renewable and body.manage_alerts,
+            read_diagnostics=body.renewable and body.read_diagnostics,
+            manage_watchlist=body.renewable and body.manage_watchlist,
         )
     )
     pairing = db.get(MobilePairing, key)
@@ -233,20 +253,36 @@ def decide_pairing(pairing_id: UUID, body: PairingDecision, db: DB) -> MobileRes
 
 def _device_grant(db: Session, device: MobileDevice, token: str, refresh_token: str | None) -> DeviceGrant:
     installation = db.get(MobileInstallation, 1)
+    scopes = device.scope.split()
     return DeviceGrant(
         instance_id=installation.instance_id, device_id=device.id, origin=device.origin,
         access_token=token, expires_at=device.access_expires_at or device.expires_at,
         refresh_token=refresh_token, refresh_expires_at=device.expires_at if refresh_token else None,
-        watchlist_read=_WATCHLIST_SCOPE in device.scope.split(),
+        watchlist_read=_WATCHLIST_SCOPE in scopes,
+        alerts_manage=_ALERTS_SCOPE in scopes,
+        diagnostics_read=_DIAGNOSTICS_SCOPE in scopes,
+        watchlist_manage=_WATCHLIST_ADD_SCOPE in scopes,
     )
 
 
-def _issue_device(db: Session, name: str, platform: Platform, origin: str, now: int, *, renewable: bool) -> DeviceGrant:
+def _issue_device(
+    db: Session, name: str, platform: Platform, origin: str, now: int, *, renewable: bool,
+    manage_alerts: bool = False, read_diagnostics: bool = False, manage_watchlist: bool = False,
+) -> DeviceGrant:
     token = f"{_TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
     refresh_token = f"{_REFRESH_PREFIX}{secrets.token_urlsafe(32)}" if renewable else None
+    scopes = [_PORTFOLIO_SCOPE]
+    if renewable:
+        scopes.append(_WATCHLIST_SCOPE)
+        if manage_alerts:
+            scopes.append(_ALERTS_SCOPE)
+        if read_diagnostics:
+            scopes.append(_DIAGNOSTICS_SCOPE)
+        if manage_watchlist:
+            scopes.append(_WATCHLIST_ADD_SCOPE)
     device = MobileDevice(
         id=str(uuid4()), name=name, platform=platform, origin=origin,
-        token_hash=_digest(token), scope=f"{_PORTFOLIO_SCOPE} {_WATCHLIST_SCOPE}" if renewable else _PORTFOLIO_SCOPE,
+        token_hash=_digest(token), scope=" ".join(scopes),
         created_at=now, expires_at=now + (_REFRESH_TTL if renewable else _DEVICE_TTL),
         access_expires_at=now + _ACCESS_TTL if renewable else None,
         refresh_token_hash=_digest(refresh_token) if refresh_token else None,
@@ -276,7 +312,11 @@ def exchange_pairing(pairing_id: UUID, credentials: Bearer, db: DB) -> MobileRes
     if redeemed.rowcount != 1:
         raise _pairing_closed()
     pairing = db.get(MobilePairing, key)
-    result = _issue_device(db, pairing.device_name, pairing.platform, pairing.origin, now, renewable=pairing.renewable)
+    result = _issue_device(
+        db, pairing.device_name, pairing.platform, pairing.origin, now,
+        renewable=pairing.renewable, manage_alerts=pairing.manage_alerts, read_diagnostics=pairing.read_diagnostics,
+        manage_watchlist=pairing.manage_watchlist,
+    )
     db.commit()
     return MobileResponse(data=result)
 
@@ -290,13 +330,15 @@ def list_devices(db: DB) -> MobileResponse[list[DeviceSummary]]:
 @owner.delete("/devices/{device_id}")
 def revoke_device(device_id: UUID, db: DB) -> MobileResponse[DeviceSummary]:
     key = str(device_id)
+    now = _now()
     db.execute(
         update(MobileDevice).where(MobileDevice.id == key, MobileDevice.revoked_at.is_(None))
-        .values(revoked_at=_now())
+        .values(revoked_at=now)
     )
     device = db.get(MobileDevice, key)
     if device is None:
         raise api_error(404, "mobile_device_not_found", "未找到此设备。")
+    retire_device_push(db, key, now)
     result = DeviceSummary.model_validate(device, from_attributes=True)
     db.commit()
     return MobileResponse(data=result)
@@ -320,7 +362,7 @@ def _require_active_device(device: MobileDevice | None, now: int) -> MobileDevic
     return device
 
 
-def _verify_device(credentials: HTTPAuthorizationCredentials | None, db: Session, scope: str) -> None:
+def _verify_device(credentials: HTTPAuthorizationCredentials | None, db: Session, *scopes: str) -> MobileDevice:
     token = credentials.credentials if credentials else ""
     if not re.fullmatch(r"pwmob_[A-Za-z0-9_-]{43}", token):
         raise _invalid_device()
@@ -328,8 +370,9 @@ def _verify_device(credentials: HTTPAuthorizationCredentials | None, db: Session
     device = _require_active_device(db.scalar(select(MobileDevice).where(MobileDevice.token_hash == _digest(token))), now)
     if device.access_expires_at is not None and device.access_expires_at <= now:
         raise _expired_device()
-    if scope not in device.scope.split():
+    if not set(scopes).issubset(device.scope.split()):
         raise api_error(403, "mobile_scope_required", "请重新连接以授权此功能。", headers=_NO_STORE)
+    return device
 
 
 def _rotated_token(old_token: str, request_key: str, prefix: str) -> str:
@@ -394,6 +437,9 @@ def create_router(
     verify_login_credentials: Callable[[Session, str, str], None],
     get_app_version: Callable[[], str],
     get_portfolio_summary: Callable[[Session], dict],
+    load_positions_without_quotes: Callable[[Session, int | None], dict],
+    read_agent_health: Callable[[Session], dict],
+    aggregate_klines: Callable[[list, str], list],
 ) -> APIRouter:
     router = APIRouter(dependencies=[Depends(_no_store)])
     password = APIRouter(route_class=PasswordLoginRoute)
@@ -414,7 +460,10 @@ def create_router(
     def login_device(body: PasswordLogin, db: DB) -> MobileResponse[DeviceGrant]:
         origin = _https_origin(body.origin)
         verify_login_credentials(db, body.username, body.password.get_secret_value())
-        grant = _issue_device(db, body.device_name, body.platform, origin, _now(), renewable=body.renewable)
+        grant = _issue_device(
+            db, body.device_name, body.platform, origin, _now(), renewable=body.renewable,
+            manage_alerts=body.manage_alerts, read_diagnostics=body.read_diagnostics, manage_watchlist=body.manage_watchlist,
+        )
         db.commit()
         return MobileResponse(data=grant)
 
@@ -441,13 +490,62 @@ def create_router(
             total_assets=summary["total"]["total_assets"], valuation=valuation, holdings=holdings,
         ))
 
+    @router.get("/portfolio/metrics")
+    def portfolio_metrics(credentials: Bearer, db: DB) -> MobileResponse[PortfolioMetrics]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        return MobileResponse(data=build_portfolio_metrics(get_portfolio_summary(db)))
+
+    @router.get("/portfolio/contributions")
+    def portfolio_contributions(
+        credentials: Bearer, db: DB,
+        market: Market | None = None, symbol: Annotated[Symbol | None, Query()] = None,
+    ) -> MobileResponse[PortfolioContributions]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        if (market is None) != (symbol is None):
+            raise api_error(400, "mobile_contribution_target_incomplete", "请同时提供市场和标的代码。")
+        target = FactTarget(market=market, symbol=symbol) if market is not None and symbol is not None else None
+        snapshot = build_postmarket_snapshot(get_portfolio_summary(db), target)
+        return MobileResponse(data=PortfolioContributions(**snapshot.model_dump(), computed_at=datetime.now(UTC)))
+
+    @router.get("/portfolio/metrics/history")
+    def portfolio_history(
+        credentials: Bearer, db: DB, account_id: Annotated[int | None, Query(ge=1)] = None,
+    ) -> MobileResponse[PortfolioLookback]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        summary = load_positions_without_quotes(db, account_id)
+        if account_id is not None and not summary["accounts"]:
+            raise api_error(404, "mobile_portfolio_account_not_found", "此账户不可用。")
+        return MobileResponse(data=build_portfolio_lookback(summary))
+
     @router.get("/symbols/watchlist")
     def watchlist(credentials: Bearer, db: DB) -> MobileResponse[list[WatchlistSymbol]]:
         _verify_device(credentials, db, _WATCHLIST_SCOPE)
         rows = db.execute(select(Stock.symbol, Stock.name, Stock.market).order_by(Stock.sort_order, Stock.id))
         return MobileResponse(data=[WatchlistSymbol(symbol=symbol, name=name, market=market) for symbol, name, market in rows])
 
+    def require_alert_device(credentials: Bearer, db: DB) -> MobileDevice:
+        return _verify_device(credentials, db, _ALERTS_SCOPE)
+
+    def require_diagnostics_device(credentials: Bearer, db: DB) -> MobileDevice:
+        return _verify_device(credentials, db, _DIAGNOSTICS_SCOPE)
+
+    def require_symbol_device(credentials: Bearer, db: DB) -> MobileDevice:
+        return _verify_device(credentials, db, _WATCHLIST_SCOPE)
+
+    def require_fact_task_device(credentials: Bearer, db: DB) -> MobileDevice:
+        return _verify_device(credentials, db, _WATCHLIST_SCOPE, _PORTFOLIO_SCOPE)
+
+    def require_watchlist_add(credentials: Bearer, db: DB) -> MobileDevice:
+        return _verify_device(credentials, db, _WATCHLIST_ADD_SCOPE)
+
+    router.include_router(create_screening_router(require_symbol_device, require_watchlist_add))
+    router.include_router(create_symbol_facts_router(require_symbol_device, aggregate_klines))
+    router.include_router(create_disclosures_router(require_symbol_device))
+    router.include_router(create_fact_tasks_router(require_fact_task_device, get_portfolio_summary))
+    router.include_router(create_diagnostics_router(require_diagnostics_device, read_agent_health))
     router.include_router(phone)
+    router.include_router(create_alert_router(require_alert_device))
+    router.include_router(create_push_router(require_alert_device))
     router.include_router(owner, dependencies=[Depends(require_owner)])
     router.include_router(password)
     return router

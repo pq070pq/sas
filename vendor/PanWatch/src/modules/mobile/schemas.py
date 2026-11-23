@@ -21,8 +21,20 @@ class Capabilities(BaseModel):
     pairing: bool
     password_login: bool
     portfolio_read: bool = True
+    portfolio_metrics: bool = True
+    portfolio_contributions: bool = True
+    symbol_facts: bool = True
+    disclosures: bool = True
+    disclosure_archive: bool = True
+    fact_tasks: bool = True
+    symbol_alert_history: bool = True
+    screening: bool = True
+    screening_metrics: bool = True
+    watchlist_manage: bool = True
+    diagnostics_read: bool = True
     session_refresh: bool = True
     watchlist_read: bool = True
+    alerts_manage: bool = True
 
 
 class PairingStart(BaseModel):
@@ -35,6 +47,9 @@ class PasswordLogin(PairingStart):
     device_name: DeviceName
     platform: Platform
     renewable: bool = False
+    manage_alerts: bool = False
+    read_diagnostics: bool = False
+    manage_watchlist: bool = False
 
 
 class PairingQR(BaseModel):
@@ -52,6 +67,9 @@ class PairingClaim(BaseModel):
     device_name: DeviceName
     platform: Platform
     renewable: bool = False
+    manage_alerts: bool = False
+    read_diagnostics: bool = False
+    manage_watchlist: bool = False
 
 
 class PairingDecision(BaseModel):
@@ -66,6 +84,9 @@ class PairingStatus(BaseModel):
     platform: Platform | None
     verification_code: VerificationCode | None
     renewable: bool = False
+    manage_alerts: bool = False
+    read_diagnostics: bool = False
+    manage_watchlist: bool = False
 
 
 class DeviceGrant(BaseModel):
@@ -78,6 +99,18 @@ class DeviceGrant(BaseModel):
     refresh_token: str | None = None
     refresh_expires_at: int | None = None
     watchlist_read: bool = False
+    alerts_manage: bool = False
+    portfolio_metrics: bool = True
+    portfolio_contributions: bool = True
+    symbol_facts: bool = True
+    disclosures: bool = True
+    disclosure_archive: bool = True
+    fact_tasks: bool = True
+    symbol_alert_history: bool = True
+    screening: bool = True
+    screening_metrics: bool = True
+    watchlist_manage: bool = False
+    diagnostics_read: bool = False
 
 
 class DeviceSummary(BaseModel):
