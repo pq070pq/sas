@@ -41,6 +41,7 @@ All paths below are relative to `/api/mobile/v1`.
 | `DELETE /devices/{id}` | Web | Revoke the selected device and return its current record. Repeating the action preserves the original revocation time. |
 | `POST /session/refresh` | Phone | Exchange the current refresh bearer and a random `Idempotency-Key` for a rotated grant on the same instance. |
 | `GET /portfolio` | Phone | Send the issued access token as the Bearer value. |
+| `GET /profile/avatar` | Phone | When capabilities include `profile_avatar: true`, use the existing portfolio read grant to fetch the instance's current avatar. The response data is a PNG or JPEG data URL, or an empty string when the owner has cleared the avatar. |
 | `GET /symbols/watchlist` | Phone | Send a watchlist-enabled access token. Returns `market`, `symbol` and `name` in the Web watchlist order. |
 
 The QR is the JSON object returned under `data` when creating a pairing. Its fields are `kind` (`panwatch-pairing`), `protocol` (`1`), `pairing_id`, normalized `origin`, `challenge` and `expires_at`. It contains short-lived pairing material. The phone displays the confirmed origin before claiming and verifies the same origin in the grant before storing it.
@@ -66,7 +67,7 @@ An updated client can request `manage_alerts: true` alongside `renewable: true` 
 | Route | Behavior |
 | --- | --- |
 | `GET /alerts` | Read the instance's rules and condition groups with the associated market and symbol. |
-| `POST /alerts` | Create a single price threshold for an existing watchlist symbol. Send `market`, `symbol`, `comparison` (`<` or `>`), `price`, and a UUID `request_id`. Reuse the request ID when retrying an ambiguous response. |
+| `POST /alerts` | Create a one-time price threshold for an existing watchlist symbol. The rule is disabled after it triggers. Send `market`, `symbol`, `comparison` (`<` or `>`), `price`, and a UUID `request_id`. Reuse the request ID when retrying an ambiguous response. |
 | `POST /alerts/{id}/enabled` | Set `enabled` explicitly. The existing price and compound conditions are preserved. |
 | `GET /events` | Read up to 50 recent persisted hits by default. A `limit` from 1 to 200 is supported. Services advertising `symbol_alert_history` accept `market` and `symbol` together to filter the result before applying the limit. |
 | `GET /events/{id}` | Read a specific hit by its instance-local event ID. The response includes the triggering rule, market, symbol, UTC timestamp and the stored observation and condition results. |
@@ -83,6 +84,7 @@ The same alert grant can manage its own push route. An instance enables push by 
 | `PUT /push` | Register or rotate a native `token` for the current device. Send the provider `environment` from the signed application. |
 | `DELETE /push` | Disable the device's route immediately for new events and schedule withdrawal from the gateway. |
 | `GET /push/events/{id}?route_id={route}` | Read the hit for an opaque notification ID through the original device and current route. Retired routes are denied. |
+| `GET /notifications/unread` | Read a boolean for the current device. It covers the full visible inbox, including earlier pages, using the same access and read receipts as `GET /notifications`. |
 
 The gateway receives the registration token and opaque identifiers. Notification delivery sends only a route ID and event ID. When a delivery is recorded for the current device, event responses include `push_delivery` with `pending`, `submitted` or `failed`. `submitted` records platform acceptance. The handset reads alert content from the paired instance.
 
@@ -108,6 +110,10 @@ When valuation is `partial`, the total includes available values and recorded ca
 
 `GET /portfolio/metrics` uses the existing portfolio read grant and reports the current holdings basis, CNY assets, and the account and aggregate P/L figures. Partial and unavailable metrics use an explicit coverage state and a null value. The original `GET /portfolio` response retains its original fields.
 
+`GET /portfolio/contributions` groups enabled holdings by market and symbol and reports daily P/L in CNY. Each row includes its available quote price in the trading currency and the source quote date. Services returning `account_contributions: true` from `/portfolio/metrics` accept an optional `account_id` and echo it in the contribution response. A missing or disabled account returns 404. Clients can still read all-account contributions from earlier services.
+
+`GET /portfolio/positions?market=US&symbol=EXAMPLE` uses the same portfolio read grant and matches both market and code. For each position it returns the account and quantity, the cost and market value in the trading currency, and daily and unrealized P/L in CNY. Unknown values are null. A known break-even position has zero unrealized P/L. This does not change the original portfolio response.
+
 Clients may request `read_diagnostics: true` with a renewable connection when `diagnostics_read` is advertised. Review that access in the QR approval or direct sign-in. Diagnostics endpoints use the explicit device grant, which stays in scope through renewal and ends on revocation.
 
 | Route | Behavior |
@@ -115,7 +121,7 @@ Clients may request `read_diagnostics: true` with a renewable connection when `d
 | `GET /diagnostics` | List the scheduled workflows visible in Web and recent provider-level source telemetry. The view projects workflow status, timestamps and aggregate source statistics. |
 | `POST /diagnostics/sources/{id}/test` | Test an enabled configured source and return its success flag, elapsed time and observed timestamp. |
 
-`GET /symbols/{market}/{symbol}?interval=1d` reads an existing symbol using its market and code. It requires watchlist read access. The response identifies the vendor observations, currency, quote freshness, daily moving average and OHLC points for the selected interval. Weekly and monthly points use the same calendar aggregation as Web. A missing observation remains null or an empty series.
+`GET /symbols/{market}/{symbol}?interval=1d` reads a symbol by market and code with watchlist read access. Services advertising `catalog_symbol_facts` also resolve exact market and code matches in the screening catalog. Reading a catalog symbol leaves the watchlist and its rules untouched. The response identifies the vendor observations, currency, quote freshness, daily moving average and OHLC points for the selected interval. The optional daily technical summary includes the latest eight MACD histogram readings in chronological order when enough data is available. Weekly and monthly points use the same calendar aggregation as Web. Each point includes volume in the vendor's units. A zero or invalid provider volume can signify missing data, so the mobile response returns null for that volume and for any period that includes it. `technicals_daily` identifies the latest daily bar date and carries numeric MACD histogram (2 × (DIF − DEA)), RSI6, and latest daily volume relative to the mean of the latest five sessions. Changing the chart interval keeps the daily measurement basis. An unavailable observation remains null or an empty series.
 
 `GET /portfolio/metrics/history` optionally takes an `account_id`. It revisits current positions using dated closing prices, the instance summary's exchange rates held fixed, and the current recorded cash. Days missing a position or its conversion rate have a null value and a coverage count. The view is a current-holdings estimate.
 
@@ -128,3 +134,5 @@ Services advertising `fact_tasks` accept `PUT /facts/tasks/{uuid}` with a `phase
 `GET /facts/tasks/{uuid}` reads the existing task state and the completed snapshot. `GET /facts/tasks` returns up to 30 summaries and accepts optional `on` (the instance's creation date), `phase`, and an exact pair of `market` and `symbol` for tasks started for that target. Both reads leave the task unchanged. The three snapshots contain issuer disclosures, sourced quotes, or current-holdings daily P/L contributions in CNY, respectively. Coverage and availability are explicit.
 
 `GET /screening` takes a market, a name or symbol query, and optional lower and upper quote bounds. It returns prices with their available source dates, lists candidates by symbol, and reports missing quotes. `POST /symbols/watchlist/add` needs the explicit `watchlist:add` grant requested with `manage_watchlist: true`. The service resolves the candidate by market and code. Repeated additions return the existing stock, preserving its name and configured agents.
+
+`POST /symbols/watchlist/remove` accepts the market and code with the existing watchlist write grant. Removal is idempotent. The instance checks holding, Agent, alert and alert history dependencies in the same SQLite delete statement. A blocked request returns `mobile_watchlist_in_use` and preserves the matched rows.

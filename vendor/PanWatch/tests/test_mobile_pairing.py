@@ -1,6 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from src.bootstrap.application import app
 from src.modules.administration.api import auth, settings
 from src.modules.market import alert_delivery, data_collector, price_alert_engine
-from src.modules.mobile import api as mobile, push
+from src.modules.mobile import api as mobile, push, watchlist_overview
 from src.modules.portfolio.api import accounts
 from src.platform.marketdata import marketdata_client
 from src.platform.persistence.database import Base, get_db
@@ -88,6 +88,31 @@ def _exchange(client, root, claim_key=PHONE_KEY):
     return client.post(f"{root}/exchange", headers=_bearer(claim_key))
 
 
+def test_device_reads_the_current_instance_avatar(instance, tmp_path, monkeypatch):
+    client, sessions = instance
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    owner = _owner(sessions)
+    qr = _start(client, owner)
+    root = f"{MOBILE}/pairings/{qr['pairing_id']}"
+    _approve(client, owner, root, qr)
+    grant = _exchange(client, root).json()["data"]
+    device = _bearer(grant["access_token"])
+    endpoint = f"{MOBILE}/profile/avatar"
+
+    assert client.get(endpoint).status_code == 401
+    assert client.get(endpoint, headers=owner).status_code == 401
+    assert client.get(endpoint, headers=device).json()["data"] == ""
+    photo = "data:image/png;base64,AAAA"
+    assert client.put("/api/settings/avatar", headers=owner, json={"value": photo}).status_code == 200
+    result = client.get(endpoint, headers=device)
+    assert result.headers["Cache-Control"] == "no-store"
+    assert result.json()["data"] == photo
+    assert client.put("/api/settings/avatar", headers=owner, json={"value": ""}).status_code == 200
+    assert client.get(endpoint, headers=device).json()["data"] == ""
+    assert client.delete(f"{MOBILE}/devices/{grant['device_id']}", headers=owner).status_code == 200
+    assert client.get(endpoint, headers=device).status_code == 401
+
+
 def _approve(client, owner, root, qr, *, renewable=False, manage_alerts=False, read_diagnostics=False, manage_watchlist=False):
     response = _claim(client, qr, renewable=renewable, manage_alerts=manage_alerts, read_diagnostics=read_diagnostics, manage_watchlist=manage_watchlist)
     assert response.status_code == 200, response.text
@@ -108,11 +133,12 @@ def test_pairing_requires_a_configured_login_and_same_https_origin(instance):
     client, sessions = instance
     assert client.get(f"{MOBILE}/capabilities").json()["data"] == {
         "service": "panwatch", "service_version": settings.get_app_version(),
-        "protocol_min": 1, "protocol_max": 1, "pairing": False, "password_login": False, "portfolio_read": True,
-        "session_refresh": True, "watchlist_read": True, "alerts_manage": True,
-        "portfolio_metrics": True, "portfolio_contributions": True, "symbol_facts": True, "diagnostics_read": True,
+        "protocol_min": 1, "protocol_max": 1, "pairing": False, "password_login": False, "portfolio_read": True, "assistant_chat": False,
+        "profile_avatar": True, "session_refresh": True, "watchlist_read": True, "alerts_manage": True,
+        "portfolio_metrics": True, "portfolio_contributions": True, "symbol_facts": True, "catalog_symbol_facts": True, "diagnostics_read": True,
         "disclosures": True, "disclosure_archive": True, "fact_tasks": True, "symbol_alert_history": True,
         "screening": True, "screening_metrics": True, "watchlist_manage": True,
+        "portfolio_overview": True, "watchlist_overview": True,
     }
     assert client.post(f"{MOBILE}/pairings", json={"origin": ORIGIN}).status_code == 403
     owner = _owner(sessions)
@@ -304,11 +330,99 @@ def test_read_only_portfolio_reports_partial_valuation_and_refreshes_real_positi
              "market_value": None, "currency": "USD"},
         ],
     }
+    with monkeypatch.context() as context:
+        context.setattr(accounts, "daily_quote_fields", lambda *_: {
+            "change_pct": None, "daily_move_status": "unavailable", "quote_date": None,
+        })
+        combined = client.get(f"{MOBILE}/portfolio/overview", headers=device).json()["data"]
+    assert {key: combined[key] for key in result} == result
+    assert combined["available_funds_cny"] == 50
+    assert combined["market_value_cny"] == 20
+    assert combined["today_pnl"]["value"] is None
+    assert [(row["target"]["market"], row["target"]["symbol"]) for row in combined["contributions"]] == [
+        ("CN", "SAME"), ("US", "SAME"),
+    ]
+    positions_path = f"{MOBILE}/portfolio/positions"
+    assert client.get(positions_path, params={"market": "CN", "symbol": "SAME"}).status_code == 401
+    china_details = client.get(positions_path, headers=device, params={"market": "CN", "symbol": "SAME"}).json()["data"]
+    us_details = client.get(positions_path, headers=device, params={"market": "US", "symbol": "SAME"}).json()["data"]
+    assert len(china_details) == len(us_details) == 1
+    assert china_details[0]["currency"] == "CNY" and china_details[0]["cost_price"] == 99
+    assert china_details[0]["account_name"] == "Private account"
+    assert china_details[0]["unrealized_pnl_cny"] == -178
+    assert us_details[0]["currency"] == "USD" and us_details[0]["unrealized_pnl_cny"] is None
+    assert client.get(positions_path, headers=device, params={"market": "HK", "symbol": "SAME"}).json()["data"] == []
     with sessions() as db:
         position = db.scalar(select(Position).where(Position.stock_id == china_id))
         position.quantity = 3
+        position.cost_price = 10
         db.commit()
     assert client.get(f"{MOBILE}/portfolio", headers=device).json()["data"]["total_assets"] == 80
+    break_even = client.get(positions_path, headers=device, params={"market": "CN", "symbol": "SAME"}).json()["data"]
+    assert break_even[0]["unrealized_pnl_cny"] == 0
+
+
+def test_watchlist_cards_scope_alert_counts_and_observations_to_each_market(instance, monkeypatch):
+    from marketdata.cache import TTLCache
+    from marketdata.types import Bar
+
+    client, sessions = instance
+    owner = _owner(sessions)
+
+    def pair(*, renewable=False, alerts=False):
+        qr = _start(client, owner)
+        root = f"{MOBILE}/pairings/{qr['pairing_id']}"
+        _approve(client, owner, root, qr, renewable=renewable, manage_alerts=alerts)
+        return _bearer(_exchange(client, root).json()["data"]["access_token"])
+
+    with sessions() as db:
+        cn = Stock(symbol="SAME", name="China fixture", market="CN", sort_order=1)
+        us = Stock(symbol="SAME", name="US fixture", market="US", sort_order=2)
+        db.add_all([cn, us])
+        db.flush()
+        db.add_all([
+            PriceAlertRule(stock_id=cn.id, name="CN enabled", enabled=True),
+            PriceAlertRule(stock_id=cn.id, name="CN paused", enabled=False),
+        ])
+        db.commit()
+    no_watchlist = pair()
+    reader = pair(renewable=True)
+    with_alerts = pair(renewable=True, alerts=True)
+    path = f"{MOBILE}/symbols/watchlist"
+    monkeypatch.setattr(watchlist_overview, "_trend_cache", TTLCache())
+    monkeypatch.setattr(watchlist_overview, "md_quote_rows", lambda symbols, market: [
+        {"market": "CN", "symbol": "SAME", "current_price": 99.7, "quote_date": "2026-11-20", "source": "isolated"},
+    ])
+
+    fetch_calls = []
+
+    def closes(symbol, *, market, days):
+        fetch_calls.append((market, symbol, days))
+        if market == "US":
+            raise RuntimeError("unavailable fixture")
+        return [Bar(day, price, price, price, price) for day, price in [
+            ("2026-11-20", 100), ("2026-11-19", 99.7), ("invalid", 1),
+        ]], "isolated-trend"
+
+    monkeypatch.setattr(watchlist_overview, "get_market_data", lambda: SimpleNamespace(klines_with_vendor=closes))
+    assert client.get(f"{path}/overview", headers=no_watchlist).status_code == 403
+    assert client.get(f"{path}/trends", headers=no_watchlist).status_code == 403
+    assert client.get(f"{path}/overview?limit=7", headers=reader).status_code == 422
+    public = client.get(f"{path}/overview?limit=1", headers=reader).json()["data"]
+    assert public["total"] == 2 and public["next_offset"] == 1
+    assert public["enabled_alerts"] is None and public["items"][0]["enabled_alerts"] is None
+    assert public["items"][0]["quote"]["price"] == 99.7
+    enriched = client.get(f"{path}/overview", headers=with_alerts).json()["data"]
+    assert enriched["enabled_alerts"] == 1 and enriched["next_offset"] is None
+    assert [(r["target"]["market"], r["enabled_alerts"]) for r in enriched["items"]] == [("CN", 1), ("US", 0)]
+    assert enriched["items"][1]["quote"] is None and enriched["items"][1]["currency"] == "USD"
+    trends = client.get(f"{path}/trends", headers=reader).json()["data"]
+    assert trends[0]["source"] == "isolated-trend" and trends[0]["points"] == [
+        {"date": "2026-11-19", "price": 99.7}, {"date": "2026-11-20", "price": 100},
+    ]
+    assert trends[1]["source"] is None and trends[1]["points"] == []
+    assert client.get(f"{path}/trends?offset=1", headers=reader).json()["data"] == trends[1:]
+    assert sorted(fetch_calls) == [("CN", "SAME", 14), ("US", "SAME", 14)]
 
 
 def _renewable_grant(client, sessions, *, manage_alerts=False, read_diagnostics=False, manage_watchlist=False):
@@ -354,6 +468,37 @@ def test_device_renewal_replays_only_the_issued_grant_after_a_lost_response(inst
     assert _renew(client, grant["refresh_token"], PHONE_KEY).status_code == 401
     assert client.delete(f"{MOBILE}/devices/{grant['device_id']}", headers=owner).status_code == 200
     assert _renew(client, next_grant["refresh_token"], "2" * 64).json()["error_code"] == "mobile_device_revoked"
+
+
+def test_phone_discards_only_its_own_device_session(instance):
+    client, sessions = instance
+    owner, existing = _renewable_grant(client, sessions)
+    _, unsaved = _renewable_grant(client, sessions)
+    existing_id, unsaved_id = existing["device_id"], unsaved["device_id"]
+    with sessions() as db:
+        for device_id in (existing_id, unsaved_id):
+            db.add(MobilePushRoute(id=str(uuid4()), device_id=device_id, instance_id=unsaved["instance_id"]))
+        db.commit()
+
+    discard = f"{MOBILE}/session"
+    assert client.delete(discard, headers=owner).status_code == 401
+    assert client.delete(discard, headers=_bearer(unsaved["refresh_token"])).status_code == 401
+    phone = _bearer(unsaved["access_token"])
+    response = client.delete(discard, headers=phone, params={"device_id": existing_id})
+    assert response.status_code == 200 and response.json()["data"] is True
+    assert response.headers["Cache-Control"] == "no-store"
+
+    repeated = client.delete(discard, headers=phone)
+    assert repeated.status_code == 401 and repeated.json()["error_code"] == "mobile_device_revoked"
+    assert client.get(f"{MOBILE}/portfolio", headers=phone).status_code == 401
+    assert _renew(client, unsaved["refresh_token"], PHONE_KEY).status_code == 401
+    assert client.get(f"{MOBILE}/portfolio", headers=_bearer(existing["access_token"])).status_code == 200
+    with sessions() as db:
+        assert db.get(MobileDevice, existing_id).revoked_at is None
+        assert db.get(MobileDevice, unsaved_id).revoked_at is not None
+        routes = {route.device_id: route.retired_at for route in db.scalars(select(MobilePushRoute))}
+        assert routes[existing_id] is None
+        assert routes[unsaved_id] is not None
 
 
 def test_different_renewal_requests_use_the_credential_only_once(instance):
@@ -422,6 +567,8 @@ def test_mobile_alerts_replay_real_engine_and_keep_web_rules_and_channels(instan
     assert [r.status_code for r in replies] == [201, 201]
     saved = replies[0].json()["data"]
     assert saved == replies[1].json()["data"]
+    with sessions() as db:
+        assert db.get(PriceAlertRule, saved["id"]).repeat_mode == "once"
     assert client.post(f"{MOBILE}/alerts", headers=device, json={**body, "price": 101}).status_code == 409
     assert client.get("/api/price-alerts", headers=device).status_code == 401
 
@@ -437,12 +584,17 @@ def test_mobile_alerts_replay_real_engine_and_keep_web_rules_and_channels(instan
     monkeypatch.setattr(engine, "_fetch_quotes_map", replay)
     fired = asyncio.run(engine.scan_once(only_rule_id=saved["id"]))
     assert fired["triggered"] == 1, fired
+    with sessions() as db:
+        assert db.get(PriceAlertRule, saved["id"]).enabled is False
+    assert asyncio.run(engine.scan_once(only_rule_id=saved["id"]))["triggered"] == 0
     event_id = fired["items"][0]["hit_id"]
     event = client.get(f"{MOBILE}/events/{event_id}", headers=device).json()["data"]
     assert event["id"] == event_id and event["rule_id"] == saved["id"]
     assert event["observed_price"] == 99.70 and event["quote_source"] == "qa_replay"
     assert event["conditions"] == [{"type": "price", "op": "<", "target": 100, "actual": 99.70, "matched": True}]
     assert client.get(f"{MOBILE}/events", headers=device).json()["data"] == [event]
+    inbox = client.get(f"{MOBILE}/notifications", headers=device).json()["data"]
+    assert [n["target"]["event_id"] for n in inbox["items"]] == [event_id]
     with sessions() as db:
         assert db.get(PriceAlertRule, web_rule_id).condition_group == group
         deliveries = db.scalars(select(PriceAlertDelivery).where(PriceAlertDelivery.hit_id == event_id)).all()
@@ -466,6 +618,195 @@ def test_mobile_alerts_replay_real_engine_and_keep_web_rules_and_channels(instan
     assert rotated["alerts_manage"] is True
     assert client.delete(f"{MOBILE}/devices/{grant['device_id']}", headers=owner).status_code == 200
     assert client.get(f"{MOBILE}/events/{event_id}", headers=_bearer(rotated["access_token"])).status_code == 401
+
+
+def test_alert_history_pages_same_second_rows_and_rejects_a_cursor_from_another_scope(instance):
+    client, sessions = instance
+    _, grant = _renewable_grant(client, sessions, manage_alerts=True)
+    _, limited = _renewable_grant(client, sessions)
+    reader = _bearer(grant["access_token"])
+    route = f"{MOBILE}/alerts/history"
+    with sessions() as db:
+        china = Stock(symbol="SAME", market="CN", name="CN price")
+        us = Stock(symbol="SAME", market="US", name="US price")
+        rule = PriceAlertRule(stock=china, name="China price reminder")
+        other_rule = PriceAlertRule(stock=us, name="US price reminder")
+        hits = [
+            PriceAlertHit(stock=china, rule=rule, trigger_bucket=f"china-{index}",
+                          trigger_snapshot={"quote": {"current_price": 99.70, "source": "qa-replay"}})
+            for index in range(61)
+        ]
+        other = PriceAlertHit(stock=us, rule=other_rule, trigger_bucket="us")
+        db.add_all([*hits, other])
+        db.flush()
+        ids = [hit.id for hit in hits]
+        other_id = other.id
+        rule_id, stock_id = rule.id, china.id
+        # The legacy scan persists whole-second ISO timestamps directly in SQLite.
+        db.execute(text("UPDATE price_alert_hits SET trigger_time = '2026-11-23 01:23:00'"))
+        db.commit()
+
+    assert client.get(route, headers=_bearer(limited["access_token"])).status_code == 403
+    assert client.get(route, headers=reader, params={"symbol": "SAME"}).status_code == 422
+    scope = {"market": "CN", "symbol": "SAME", "rule_id": rule_id}
+    page = client.get(route, headers=reader, params=scope).json()["data"]
+    assert [hit["id"] for hit in page["items"]] == ids[:-31:-1]
+    assert all(hit["observed_price"] == 99.70 and hit["quote_source"] == "qa-replay" for hit in page["items"])
+    cursor = page["next_before"]
+    assert cursor == ids[-30]
+
+    with sessions() as db:
+        db.add(PriceAlertHit(stock_id=stock_id, rule_id=rule_id, trigger_bucket="new",
+                             trigger_time=datetime(2026, 11, 23, 1, 24)))
+        db.commit()
+    next_page = client.get(route, headers=reader, params={**scope, "before": cursor}).json()["data"]
+    assert [hit["id"] for hit in next_page["items"]] == ids[-31:0:-1]
+    last = client.get(route, headers=reader, params={**scope, "before": next_page["next_before"]}).json()["data"]
+    assert [hit["id"] for hit in last["items"]] == [ids[0]]
+    assert last["next_before"] is None
+
+    wrong_scope = client.get(route, headers=reader, params={**scope, "before": other_id})
+    assert wrong_scope.status_code == 404 and wrong_scope.json()["error_code"] == "mobile_alert_history_cursor_expired"
+    assert len(client.get(f"{MOBILE}/events", headers=reader, params=scope).json()["data"]) == 50
+    with sessions() as db:
+        db.delete(db.get(PriceAlertHit, cursor))
+        db.commit()
+    removed_anchor = client.get(route, headers=reader, params={**scope, "before": cursor})
+    assert removed_anchor.status_code == 404
+    assert removed_anchor.json()["error_code"] == "mobile_alert_history_cursor_expired"
+
+
+def test_mobile_rule_management_keeps_complex_rules_and_reports_scan_health(instance):
+    from src.platform.persistence.models import PriceAlertHealth, PriceAlertScanHealth
+
+    client, sessions = instance
+    _, grant = _renewable_grant(client, sessions, manage_alerts=True)
+    _, preview = _renewable_grant(client, sessions)
+    writer = _bearer(grant["access_token"])
+    reader = _bearer(preview["access_token"])
+    route = f"{MOBILE}/alerts"
+    assert client.get(f"{route}/health", headers=reader).status_code == 403
+    assert client.get(f"{route}/health", headers=writer).json()["data"]["scan"]["status"] == "never_checked"
+    with sessions() as db:
+        stock = Stock(symbol="RULE", name="Rule fixture", market="US")
+        simple = PriceAlertRule(stock=stock, name="Once price", condition_group={
+            "op": "and", "items": [{"type": "price", "op": "<", "value": 100}],
+        }, repeat_mode="once", enabled=True)
+        complex_rule = PriceAlertRule(stock=stock, name="Compound Web rule", condition_group={
+            "op": "or", "items": [{"type": "price", "op": "<", "value": 100}, {"type": "volume", "op": ">", "value": 25}],
+        }, enabled=True)
+        db.add_all([simple, complex_rule])
+        db.flush()
+        simple_id, complex_id = simple.id, complex_rule.id
+        db.add_all([
+            PriceAlertScanHealth(id=1, status="completed", next_scan_at=datetime(2000, 1, 1)),
+            PriceAlertHealth(rule_id=simple_id, status="quote_missing", last_checked_at=datetime(2026, 11, 22)),
+            PriceAlertHit(stock=stock, rule=simple, trigger_snapshot={}, trigger_bucket="simple"),
+            PriceAlertHit(stock=stock, rule=complex_rule, trigger_snapshot={}, trigger_bucket="complex"),
+        ])
+        db.commit()
+
+    listed = {row["id"]: row for row in client.get(route, headers=writer).json()["data"]}
+    assert listed[simple_id]["editable_price"] is True
+    assert listed[complex_id]["editable_price"] is False
+    health = client.get(f"{route}/health", headers=writer).json()["data"]
+    assert health["scan"]["status"] == "monitoring_delayed"
+    assert next(row for row in health["items"] if row["rule_id"] == simple_id)["status"] == "quote_missing"
+
+    patch = {"price": 95, "previous_price": 100, "comparison": "<"}
+    assert client.put(f"{route}/{simple_id}/price", headers=reader, json=patch).status_code == 403
+    assert client.put(f"{route}/{complex_id}/price", headers=writer, json=patch).status_code == 409
+    edited = client.put(f"{route}/{simple_id}/price", headers=writer, json=patch)
+    assert edited.status_code == 200
+    assert edited.json()["data"]["condition_group"]["items"] == [{"type": "price", "op": "<", "value": 95}]
+    assert client.put(f"{route}/{simple_id}/price", headers=writer, json=patch).status_code == 409
+    with sessions() as db:
+        assert db.get(PriceAlertRule, simple_id).repeat_mode == "once"
+        assert db.get(PriceAlertRule, complex_id).condition_group == listed[complex_id]["condition_group"]
+    assert [item["rule_id"] for item in client.get(f"{MOBILE}/events?rule_id={simple_id}", headers=writer).json()["data"]] == [simple_id]
+    assert client.delete(f"{route}/{simple_id}", headers=reader).status_code == 403
+    assert client.delete(f"{route}/{simple_id}", headers=writer).json()["data"] is True
+    assert client.delete(f"{route}/{simple_id}", headers=writer).json()["data"] is True
+    assert client.get(f"{MOBILE}/events?rule_id={simple_id}", headers=writer).json()["data"] == []
+    assert len(client.get(f"{MOBILE}/events?rule_id={complex_id}", headers=writer).json()["data"]) == 1
+
+
+def test_inbox_marks_observed_events_for_one_device_and_preserves_deleted_summary(instance):
+    from src.modules.notifications.service import NotificationService
+    from src.modules.notifications.sources import price_hit
+
+    client, sessions = instance
+    _, first = _renewable_grant(client, sessions, manage_alerts=True)
+    _, second = _renewable_grant(client, sessions, manage_alerts=True)
+    _, limited = _renewable_grant(client, sessions)
+    auth = _bearer(first["access_token"])
+    other = _bearer(second["access_token"])
+    restricted = _bearer(limited["access_token"])
+    url = f"{MOBILE}/notifications"
+    unread = f"{url}/unread"
+    assert client.get(url).status_code == 401
+    assert client.get(unread).status_code == 401
+    assert client.get(url, headers=auth).json()["data"]["items"] == []
+    assert client.get(unread, headers=auth).json()["data"] is False
+    seen_at = datetime(2026, 11, 20, 12, 30)
+    with sessions() as db:
+        stock = Stock(symbol="ALRT", market="US", name="Inbox fixture")
+        rule = PriceAlertRule(stock=stock, name="Saved alert summary")
+        hits = [
+            PriceAlertHit(stock=stock, rule=rule, trigger_time=seen_at + timedelta(minutes=offset),
+                          trigger_bucket=str(offset), trigger_snapshot={})
+            for offset in range(2)
+        ]
+        db.add_all(hits)
+        db.flush()
+        ids = [price_hit(db, hit, rule).id for hit in hits]
+        # These rows use SQLite's historical whole-second timestamp representation.
+        db.execute(text("UPDATE notification_events SET occurred_at = '2026-11-20 12:30:00'"))
+        deleted_target = hits[-1].id
+        rule_id = rule.id
+        NotificationService(db).publish(
+            source="agent", event_type="agent_succeeded", dedupe_key="legacy-agent-body", subject_kind="agent_run",
+            subject_id="12", title="PRIVATE LEGACY REPORT", action={},
+        )
+        db.commit()
+
+    page = client.get(f"{url}?limit=1", headers=auth).json()["data"]
+    newest = page["items"][0]
+    assert page["next_before"] == newest["id"] == page["observed_id"] == ids[1]
+    assert newest["read_at"] is None and newest["target"]["event_id"] == deleted_target
+    follow = f"{url}?limit=1&before={page['next_before']}&through={page['observed_id']}"
+    assert client.get(follow, headers=auth).json()["data"]["items"][0]["id"] == ids[0]
+    assert client.get(url, headers=restricted).json()["data"]["items"] == []
+    assert client.post(f"{url}/read", headers=restricted, json={"ids": ids}).status_code == 200
+    assert client.get(unread, headers=restricted).json()["data"] is False
+    assert client.post(f"{url}/read", headers=auth, json={"ids": [ids[1]]}).status_code == 200
+    assert client.get(unread, headers=auth).json()["data"] is True  # Older page still unread.
+
+    with sessions() as db:
+        rule = db.get(PriceAlertRule, rule_id)
+        new_hit = PriceAlertHit(stock=rule.stock, rule=rule, trigger_time=seen_at + timedelta(minutes=2),
+                               trigger_bucket="2", trigger_snapshot={})
+        db.add(new_hit)
+        db.flush()
+        recent = price_hit(db, new_hit, rule).id
+        db.delete(db.get(PriceAlertHit, deleted_target))
+        db.commit()
+
+    assert client.post(f"{url}/read", headers=auth, json={"through_id": page["observed_id"]}).status_code == 200
+    reply = client.get(url, headers=auth)
+    assert "PRIVATE LEGACY REPORT" not in reply.text
+    inbox = reply.json()["data"]["items"]
+    assert [row["id"] for row in inbox] == [recent, *reversed(ids)]
+    assert [row["read_at"] is not None for row in inbox] == [False, True, True]
+    assert inbox[1]["target"]["title"] == "Saved alert summary"
+    assert client.get(f"{MOBILE}/events/{deleted_target}", headers=auth).status_code == 404
+    assert client.get(unread, headers=auth).json()["data"] is True  # Arrived after the bulk-read snapshot.
+    assert client.post(f"{url}/read", headers=auth, json={"ids": [recent]}).status_code == 200
+    assert client.get(unread, headers=auth).json()["data"] is False
+    assert client.get(unread, headers=other).json()["data"] is True
+    assert all(row["read_at"] is None for row in client.get(url, headers=other).json()["data"]["items"])
+    with sessions() as db:
+        assert NotificationService(db).query(source="market", view="unread").count() == 3
 
 
 def test_push_route_owns_opaque_event_and_retires_with_device(instance, monkeypatch):
@@ -694,6 +1035,7 @@ def test_portfolio_metrics_use_same_device_scope_and_preserve_original_response(
     assert client.get(metrics_path, headers=owner).status_code == 401
     result = client.get(metrics_path, headers=device)
     assert result.status_code == 200 and result.headers["Cache-Control"] == "no-store"
+    assert result.json()["data"]["account_contributions"] is True
     assert result.json()["data"]["accounts"][0]["unrealized_pnl"] == {"value": 3, "coverage": "complete"}
     assert "private_note" not in result.text
     original = client.get(f"{MOBILE}/portfolio", headers=device).json()["data"]
@@ -725,6 +1067,7 @@ def test_portfolio_contributions_are_scoped_to_real_holdings_and_quote_coverage(
         america = Stock(symbol="SAME", market="US", name="US fixture")
         db.add_all([first, second, disabled, china, america, Stock(symbol="UNHELD", market="CN", name="Watchlist only")])
         db.flush()
+        first_id, second_id, disabled_id = first.id, second.id, disabled.id
         db.add_all([
             Position(account_id=first.id, stock_id=china.id, quantity=2, cost_price=10),
             Position(account_id=second.id, stock_id=china.id, quantity=4, cost_price=10),
@@ -735,7 +1078,9 @@ def test_portfolio_contributions_are_scoped_to_real_holdings_and_quote_coverage(
 
     monkeypatch.setattr(accounts, "get_usd_cny_rate", lambda: 7)
     monkeypatch.setattr(trading_calendar, "market_status", lambda *_: "trading")
-    observations = {"CN": {"symbol": "SAME", "current_price": 12, "prev_close": 10}}
+    quote_time = datetime(2026, 11, 20, 12, tzinfo=UTC)
+    monkeypatch.setattr(trading_calendar, "_now_in_market_tz", lambda _: quote_time)
+    observations = {"CN": {"symbol": "SAME", "current_price": 12, "prev_close": 10, "quote_date": "2026-11-20"}}
     monkeypatch.setattr(accounts, "md_quote_rows", lambda symbols, market: [observations[market]] if market in observations else [])
 
     before = datetime.now(UTC)
@@ -746,10 +1091,12 @@ def test_portfolio_contributions_are_scoped_to_real_holdings_and_quote_coverage(
     assert stamp.utcoffset() == timedelta(0) and before <= stamp <= datetime.now(UTC)
     assert china_data == {
         "phase": "postmarket", "state": "ready", "currency": "CNY", "basis": "current_holdings",
+        "account_id": None,
         "total_daily_pnl": {"value": 12, "coverage": "complete"},
         "contributions": [{
             "target": {"symbol": "SAME", "market": "CN", "name": "China fixture"},
             "daily_pnl": {"value": 12, "coverage": "complete"},
+            "quote_price": 12, "quote_date": "2026-11-20",
         }],
     }
 
@@ -759,12 +1106,23 @@ def test_portfolio_contributions_are_scoped_to_real_holdings_and_quote_coverage(
     assert missing["contributions"] == [{
         "target": {"symbol": "SAME", "market": "US", "name": "US fixture"},
         "daily_pnl": {"value": None, "coverage": "unavailable"},
+        "quote_price": None, "quote_date": None,
     }]
     empty = client.get(path, params={"market": "CN", "symbol": "UNHELD"}, headers=headers).json()["data"]
     assert empty["state"] == "empty" and empty["contributions"] == []
     partial = client.get(path, headers=headers).json()["data"]
     assert partial["state"] == "partial"
     assert partial["total_daily_pnl"] == {"value": None, "coverage": "partial"}
+
+    first_scope = client.get(path, headers=headers, params={"account_id": first_id}).json()["data"]
+    assert first_scope["account_id"] == first_id and first_scope["state"] == "ready"
+    assert first_scope["total_daily_pnl"] == {"value": 4, "coverage": "complete"}
+    assert [(row["target"]["market"], row["daily_pnl"]["value"]) for row in first_scope["contributions"]] == [("CN", 4)]
+    second_china = client.get(path, headers=headers, params={"account_id": second_id, "market": "CN", "symbol": "SAME"})
+    assert second_china.json()["data"]["total_daily_pnl"] == {"value": 8, "coverage": "complete"}
+    assert client.get(path, headers=headers, params={"account_id": disabled_id}).status_code == 404
+    assert client.get(path, headers=headers, params={"account_id": disabled_id + 99}).status_code == 404
+    assert client.get(path, headers=headers, params={"account_id": 0}).status_code == 422
 
     observations["US"] = {"symbol": "SAME", "current_price": 10, "prev_close": 12}
     whole = client.get(path, headers=headers).json()["data"]
@@ -788,7 +1146,8 @@ def test_diagnostics_preserve_explicit_scope_and_hide_provider_internals(instanc
         agent = AgentConfig(name="diagnostic-fixture", display_name="Synthetic agent", config={"prompt": sentinel})
         db.add(agent)
         db.add(AgentRun(agent_name=agent.name, status="failed", error=sentinel, result=sentinel))
-        source = DataSource(name="Synthetic source", type="quote", provider="fixture", config={"secret": sentinel})
+        source = DataSource(name="Synthetic source", type="quote", provider="fixture", priority=3,
+                            config={"secret": sentinel})
         db.add(source)
         db.commit()
         source_id = source.id
@@ -800,21 +1159,24 @@ def test_diagnostics_preserve_explicit_scope_and_hide_provider_internals(instanc
 
     async def probe(source):
         probes.append(source.id)
-        return SimpleNamespace(success=False, duration_ms=7, error=sentinel)
+        return SimpleNamespace(success=len(probes) > 1, count=3, duration_ms=7, error=sentinel)
 
     monkeypatch.setattr(data_collector, "get_collector_manager", lambda: SimpleNamespace(test_source=probe))
     response = client.get(base, headers=device)
     assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
     assert sentinel not in response.text
     data = response.json()["data"]
-    assert data["sources"][0]["provider_success_rate"] == 0.75
+    assert data["sources"][0]["provider_success_rate"] == 0.75 and data["sources"][0]["priority"] == 3
     assert data["agents"][0]["label"] == "Synthetic agent" and data["agents"][0]["result"] == "failed"
     path = f"{base}/sources/{source_id}/test"
     assert client.post(path, headers=owner).status_code == 401 and not probes
     tested = client.post(path, headers=device)
     assert tested.status_code == 200 and sentinel not in tested.text
     assert tested.json()["data"]["passed"] is False and tested.json()["data"]["duration_ms"] == 7
-    assert probes == [source_id]
+    assert tested.json()["data"]["sample_count"] is None
+    repeated = client.post(path, headers=device)
+    assert repeated.json()["data"]["sample_count"] == 3 and sentinel not in repeated.text
+    assert probes == [source_id, source_id]
     rotated = _renew(client, grant["refresh_token"], "e" * 64).json()["data"]
     assert rotated["diagnostics_read"] is True
     assert client.delete(f"{MOBILE}/devices/{grant['device_id']}", headers=owner).status_code == 200
@@ -824,8 +1186,9 @@ def test_diagnostics_preserve_explicit_scope_and_hide_provider_internals(instanc
 def test_symbol_facts_keep_market_identity_and_aggregate_real_bar_periods(instance, monkeypatch):
     from datetime import date, timedelta
     from marketdata.types import Bar
-    from src.modules.mobile import symbol_facts
+    from src.modules.mobile import screening, symbol_facts
 
+    monkeypatch.setattr(screening, "search_stocks", lambda *_args, **_kwargs: [])
     client, sessions = instance
     _, current = _renewable_grant(client, sessions)
     with sessions() as db:
@@ -843,10 +1206,16 @@ def test_symbol_facts_keep_market_identity_and_aggregate_real_bar_periods(instan
         ]
 
     def bars(symbol, *, market, days):
+        assert symbol == "SAME" and days == 360
         price = 100 if market == "US" else 10
+        count = 40 if market == "US" else 24
         data = [
-            Bar((date(2026, 9, 1) + timedelta(days=index)).isoformat(), price, price + index, price + index + 1, price - 1)
-            for index in range(24)
+            Bar(
+                (date(2026, 9, 1) + timedelta(days=index)).isoformat(),
+                price, price + index, price + index + 1, price - 1,
+                0 if market == "CN" and index == count - 1 else 100 * (index + 1),
+            )
+            for index in range(count)
         ]
         return data, f"{market.lower()}-bars"
 
@@ -862,12 +1231,26 @@ def test_symbol_facts_keep_market_identity_and_aggregate_real_bar_periods(instan
     result = us.json()["data"]
     assert result["target"]["market"] == "US" and result["currency"] == "USD"
     assert result["quote"]["price"] == 125 and result["quote"]["source"] == "us-fixture"
-    assert result["bars_source"] == "us-bars" and len(result["bars"]) == 24
-    assert result["sma20_daily"] == 113.5
+    assert result["bars_source"] == "us-bars" and len(result["bars"]) == 40
+    assert result["bars"][-1]["volume"] == 4000
+    assert result["sma20_daily"] == 129.5
+    technicals = result["technicals_daily"]
+    assert technicals["as_of"] == "2026-10-10"
+    assert technicals["macd_hist"] > 0 and technicals["rsi6"] == 100
+    assert len(technicals["macd_history"]) == 8
+    assert technicals["macd_history"][-1] == technicals["macd_hist"]
+    assert technicals["volume_ratio_5d"] == pytest.approx(4000 / 3800)
+    us_month = client.get(f"{path}/US/SAME?interval=1m", headers=device).json()["data"]
+    assert us_month["bars"][-1]["volume"] == 35500
+    assert us_month["technicals_daily"] == technicals
     cn = client.get(f"{path}/CN/SAME?interval=1w", headers=device).json()["data"]
     assert cn["target"]["market"] == "CN" and cn["currency"] == "CNY"
     assert cn["quote"]["price"] == 18 and cn["bars_source"] == "cn-bars"
     assert len(cn["bars"]) == 4 and cn["bars"][-1]["close"] == 33
+    assert cn["bars"][-1]["volume"] is None
+    assert cn["technicals_daily"]["volume_ratio_5d"] is None
+    assert cn["technicals_daily"]["macd_hist"] is None
+    assert cn["technicals_daily"]["macd_history"] == []
 
 
 def test_disclosures_project_only_typed_facts_and_verified_source_links(instance, monkeypatch):
@@ -1026,8 +1409,74 @@ def test_fact_task_resumes_same_id_and_preserves_device_bound_history(instance, 
     ).json()["data"]
     assert [row["id"] for row in filtered] == [task_id] and "result" not in filtered[0]
     assert client.get(f"{MOBILE}/facts/tasks", headers=outsider).json()["data"] == []
+    inbox = f"{MOBILE}/notifications"
+    own = client.get(inbox, headers=auth).json()["data"]["items"]
+    assert len(own) == 1 and own[0]["target"] == {"kind": "fact_task", "task_id": task_id, "phase": "premarket"}
+    assert client.get(inbox, headers=outsider).json()["data"]["items"] == []
+    assert client.get(f"{inbox}/unread", headers=auth).json()["data"] is True
+    assert client.get(f"{inbox}/unread", headers=outsider).json()["data"] is False
+    assert client.post(f"{inbox}/read", headers=outsider, json={"ids": [own[0]["id"]]}).status_code == 200
+    assert client.get(inbox, headers=auth).json()["data"]["items"][0]["read_at"] is None
+    assert client.post(f"{inbox}/read", headers=auth, json={"ids": [own[0]["id"]]}).status_code == 200
+    assert client.get(inbox, headers=auth).json()["data"]["items"][0]["read_at"] is not None
+    assert client.get(f"{inbox}/unread", headers=auth).json()["data"] is False
     assert client.delete(f"{MOBILE}/devices/{device['device_id']}", headers=owner).status_code == 200
     assert client.get(route, headers=auth).status_code == 401
+    assert client.get(inbox, headers=auth).status_code == 401
+
+
+def test_fact_history_range_paginates_with_device_bound_cursors(instance):
+    from src.platform.persistence.models import MobileFactTask
+
+    client, sessions = instance
+    _, device = _renewable_grant(client, sessions)
+    _, other = _renewable_grant(client, sessions)
+    auth = _bearer(device["access_token"])
+    start, end = date(2026, 11, 20), date(2026, 11, 21)
+
+    def row(day, *, owner=device["device_id"], phase="intraday", market="CN"):
+        return MobileFactTask(
+            id=str(uuid4()), device_id=owner, phase=phase, market=market, symbol="SAME", state="complete",
+            created_on=day, created_at=int(datetime.combine(day, datetime.min.time(), tzinfo=UTC).timestamp()),
+        )
+
+    matching = [row(start), *(row(end) for _ in range(34))]
+    foreign = row(end, owner=other["device_id"])
+    wrong_market = row(end, market="US")
+    with sessions() as db:
+        db.add_all([*matching, foreign, wrong_market, row(end, phase="postmarket"),
+                    row(start - timedelta(days=1)), row(end + timedelta(days=1))])
+        expected = [item.id for item in sorted(matching, key=lambda item: (item.created_at, item.id), reverse=True)]
+        foreign_id, wrong_market_id = foreign.id, wrong_market.id
+        db.commit()
+
+    route = f"{MOBILE}/facts/task-history"
+    filters = {"start_on": str(start), "end_on": str(end), "market": "CN", "symbol": "SAME", "phase": "intraday"}
+    first = client.get(route, params=filters, headers=auth)
+    assert first.status_code == 200
+    page = first.json()["data"]
+    assert [item["id"] for item in page["items"]] == expected[:30]
+    assert page["next_before"] == expected[29] and all("result" not in item for item in page["items"])
+    with sessions() as db:
+        newest = row(end)
+        newest.created_at += 1
+        db.add(newest)
+        db.commit()
+    rest = client.get(route, params={**filters, "before": page["next_before"]}, headers=auth)
+    assert rest.status_code == 200
+    assert [item["id"] for item in rest.json()["data"]["items"]] == expected[30:]
+    assert rest.json()["data"]["items"][-1]["created_on"] == str(start)
+    assert rest.json()["data"]["next_before"] is None
+
+    legacy = client.get(f"{MOBILE}/facts/tasks", params={"on": str(start), "market": "CN", "symbol": "SAME"}, headers=auth)
+    assert [item["id"] for item in legacy.json()["data"]] == [expected[-1]]
+    assert client.get(route, params=filters).status_code == 401
+    assert client.get(route, params={**filters, "start_on": "2026-11-22"}, headers=auth).status_code == 422
+    assert client.get(route, params={"market": "CN"}, headers=auth).status_code == 422
+    for cursor in (foreign_id, wrong_market_id):
+        invalid = client.get(route, params={**filters, "before": cursor}, headers=auth)
+        assert invalid.status_code == 422
+        assert invalid.json()["error_code"] == "mobile_fact_history_cursor_invalid"
 
 
 def test_fact_snapshots_keep_stale_and_missing_data_explicit(instance, monkeypatch):
@@ -1067,7 +1516,8 @@ def test_fact_snapshots_keep_stale_and_missing_data_explicit(instance, monkeypat
 
 
 def test_screening_is_numeric_and_watchlist_add_is_explicit_and_idempotent(instance, monkeypatch):
-    from src.modules.mobile import screening
+    from marketdata.types import Bar
+    from src.modules.mobile import screening, symbol_facts
 
     client, sessions = instance
     owner, viewer = _renewable_grant(client, sessions)
@@ -1084,11 +1534,19 @@ def test_screening_is_numeric_and_watchlist_add_is_explicit_and_idempotent(insta
         return rows
 
     monkeypatch.setattr(screening, "search_stocks", search)
-    monkeypatch.setattr(screening, "md_quote_rows", lambda *_: [
+    quotes = [
         {"symbol": "EXP", "market": "US", "current_price": 50},
         {"symbol": "SAME", "market": "US", "current_price": 12, "source": "fixture-quote", "quote_date": "2026-11-20"},
         {"symbol": "SAME", "market": "CN", "current_price": 95, "source": "wrong-market"},
-    ])
+    ]
+    monkeypatch.setattr(screening, "md_quote_rows", lambda *_: quotes)
+    monkeypatch.setattr(symbol_facts, "md_quote_rows", lambda *_: quotes)
+
+    def bars(symbol, *, market, days):
+        assert (market, symbol) == ("US", "SAME")
+        return [Bar("2026-11-19", 10, 11, 12, 9, 50), Bar("2026-11-20", 11, 12, 13, 10, 60)], "fixture-bars"
+
+    monkeypatch.setattr(symbol_facts, "get_market_data", lambda: SimpleNamespace(klines_with_vendor=bars))
     view = _bearer(viewer["access_token"])
     write = _bearer(editor["access_token"])
     default = client.get(f"{MOBILE}/screening?q=TEST&market=US", headers=view).json()["data"]
@@ -1102,6 +1560,17 @@ def test_screening_is_numeric_and_watchlist_add_is_explicit_and_idempotent(insta
     assert data["candidates"][0]["target"]["market"] == "US" and "wrong-market" not in screened.text
     assert client.get(f"{MOBILE}/screening?q=TEST&market=US&min_price=30&max_price=20", headers=view).status_code == 400
     assert client.get(f"{MOBILE}/screening?q=TEST&market=US&min_price=-1", headers=view).status_code == 422
+    assert viewer["catalog_symbol_facts"] and not viewer["watchlist_manage"]
+    symbol_path = f"{MOBILE}/symbols"
+    facts = client.get(f"{symbol_path}/US/SAME", headers=view).json()["data"]
+    assert facts["target"] == rows[1] and facts["currency"] == "USD"
+    assert (facts["quote"]["price"], facts["quote"]["source"]) == (12, "fixture-quote")
+    assert (facts["bars_source"], [bar["close"] for bar in facts["bars"]]) == ("fixture-bars", [11, 12])
+    assert client.get(f"{symbol_path}/HK/SAME", headers=view).status_code == 404
+    assert client.get(f"{symbol_path}/US/SAM", headers=view).status_code == 404
+    assert client.get(f"{symbol_path}/watchlist", headers=view).json()["data"] == []
+    with sessions() as db:
+        assert db.query(Stock).count() == db.query(PriceAlertRule).count() == 0
     path = f"{MOBILE}/symbols/watchlist/add"
     body = {"market": "US", "symbol": "SAME"}
     assert client.post(path, headers=view, json=body).status_code == 403
@@ -1114,6 +1583,39 @@ def test_screening_is_numeric_and_watchlist_add_is_explicit_and_idempotent(insta
         assert db.query(Stock).filter_by(symbol="SAME", market="US").count() == 1
     assert client.post("/api/stocks", headers=owner, json={**body, "name": "Duplicate"}).status_code == 400
     assert client.get(f"{MOBILE}/symbols/watchlist", headers=view).json()["data"] == [rows[1]]
+
+
+def test_watchlist_removal_is_market_scoped_and_preserves_dependencies(instance):
+    from src.platform.persistence.models import StockAgent
+
+    client, sessions = instance
+    _, viewer = _renewable_grant(client, sessions)
+    _, editor = _renewable_grant(client, sessions, manage_watchlist=True)
+    read = _bearer(viewer["access_token"])
+    write = _bearer(editor["access_token"])
+    with sessions() as db:
+        protected = Stock(symbol="SAME", name="Protected China", market="CN")
+        duplicate = Stock(symbol="SAME", name="Old China duplicate", market="CN")
+        removable = Stock(symbol="SAME", name="Removable US", market="US")
+        legacy = Stock(symbol="LEGACY", name="Legacy holding", market="CN", quantity=1)
+        db.add_all([protected, duplicate, removable, legacy])
+        db.flush()
+        db.add(StockAgent(stock_id=duplicate.id, agent_name="fixture_agent"))
+        db.commit()
+
+    path = f"{MOBILE}/symbols/watchlist/remove"
+    cn = {"market": "CN", "symbol": "SAME"}
+    us = {"market": "US", "symbol": "SAME"}
+    assert client.post(path, headers=read, json=us).status_code == 403
+    blocked = client.post(path, headers=write, json=cn)
+    assert blocked.status_code == 409 and blocked.json()["error_code"] == "mobile_watchlist_in_use"
+    assert client.post(path, headers=write, json={"market": "CN", "symbol": "LEGACY"}).status_code == 409
+    for _ in range(2):
+        assert client.post(path, headers=write, json=us).json()["data"] is True
+    with sessions() as db:
+        assert db.query(Stock).filter_by(symbol="SAME", market="US").count() == 0
+        assert db.query(Stock).filter_by(symbol="SAME", market="CN").count() == 2
+        assert db.query(StockAgent).filter_by(agent_name="fixture_agent").count() == 1
 
 
 def test_screening_ranks_actual_observations_within_the_selected_watchlist_market(instance, monkeypatch):
@@ -1181,3 +1683,158 @@ def test_screening_ranks_actual_observations_within_the_selected_watchlist_marke
     }
     for invalid in ({"sort": "prediction"}, {"direction": "other"}, {"q": "x" * 49}):
         assert client.get(path, params={"market": "US", **invalid}, headers=headers).status_code == 422
+
+
+def test_mobile_chat_stays_device_owned_and_renders_only_selected_facts(instance, monkeypatch):
+    from src.modules.mobile import assistant
+    from src.platform.persistence.models import AIModel, AIService
+
+    client, sessions = instance
+    uri = f"{MOBILE}/assistant/conversations"
+    _, first = _renewable_grant(client, sessions)
+    header = _bearer(first["access_token"])
+    assert first["assistant_chat"] is False
+    assert client.get(uri, headers=header).status_code == 503
+    with sessions() as db:
+        service = AIService(name="Unit test model", base_url="http://127.0.0.1:1/v1")
+        db.add(service)
+        db.flush()
+        model = AIModel(service_id=service.id, name="Test", model="unit-fixture")
+        db.add(model)
+        db.commit()
+        monkeypatch.setenv("MOBILE_ASSISTANT_MODEL_ID", str(model.id))
+
+    class TestModel:
+        invocations = 0
+
+        def __init__(self, *args):
+            self.client = self
+
+        async def close(self):
+            pass
+
+        async def chat_stream(self, messages, **kwargs):
+            TestModel.invocations += 1
+            assert not kwargs.get("tools")
+            yield "token", "F0"
+            yield "token", "1\n"
+            yield "token", "Content that is not in the source."
+            yield "message", {"content": "", "tool_calls": []}
+
+    monkeypatch.setattr(assistant, "AIClient", TestModel)
+    assert client.get(f"{MOBILE}/capabilities").json()["data"]["assistant_chat"]
+    _, second = _renewable_grant(client, sessions)
+    assert second["assistant_chat"]
+    other = _bearer(second["access_token"])
+    thread = uri + "/" + str(uuid4())
+    turn = thread + "/turns/" + str(uuid4())
+    body = {"text": "RSI 的范围是什么？", "context": None, "locale": "zh-CN"}
+    assert client.put(turn, headers=header, json=body).status_code == 200
+    result = client.get(thread, headers=header).json()["data"]
+    assert result["turns"][0]["state"] == "complete"
+    assert "0 至 100" in result["turns"][0]["answer"]
+    assert "not in the source" not in result["turns"][0]["answer"]
+    assert len(result["turns"][0]["sources"]) == 1
+    assert client.put(turn, headers=header, json=body).json()["data"] == result
+    assert TestModel.invocations == 1
+    assert client.put(turn, headers=header, json={**body, "text": "different"}).status_code == 409
+    assert client.get(thread, headers=other).status_code == 404
+    assert client.get(uri, headers=other).json()["data"]["items"] == []
+    assert client.post(turn + "/cancel", headers=other).status_code == 404
+    assert client.get(uri, headers=header).json()["data"]["items"][0]["id"] == result["id"]
+    assert client.get("/api/assistant/conversations", headers=header).status_code in (401, 403)
+
+
+def test_chat_only_selects_evidence_for_the_asked_subject_and_date():
+    from datetime import date
+
+    from src.modules.mobile.assistant import _relevant
+    from src.modules.mobile.assistant_facts import Evidence
+
+    day = date(2026, 11, 23)
+    quote = Evidence(kind="quote", title="云帆 · CN 600901", detail="38.62", observed_on=day)
+    latest_close = Evidence(kind="close", title=quote.title, detail="39.52", observed_on=day)
+    older_close = Evidence(kind="close", title=quote.title, detail="34.17", observed_on=date(2026, 10, 19))
+    definition = Evidence(kind="definition", title="RSI · 6", detail="0 至 100", metric="rsi")
+    data = [quote, latest_close, older_close, definition]
+    assert _relevant("苏州的天气怎么样？", data) == []
+    assert _relevant("1998-05-01 的收盘价是多少？", data) == []
+    assert _relevant("2026年10月19日的收盘价是多少？", data) == [older_close]
+    assert _relevant("这份简报里云帆的报价是多少？", data) == [quote]
+    assert _relevant("这只标的最新价格是多少？", data) == [quote]
+    assert _relevant("1998-05-01 的价格是多少？", data) == []
+    assert _relevant("CN 900001 的报价是多少？", data) == []
+    basis = Evidence(kind="basis", title="Valuation sources", detail="Test basis")
+    coverage = Evidence(kind="coverage", title="Valuation coverage", detail="Test coverage")
+    lookback = Evidence(kind="lookback", title="Fixed-holdings lookback", detail="Synthetic closing value",
+                        observed_on=day, sensitive_amounts=True)
+    for prompt in ("这份资料的主要依据是什么？", "What evidence supports this?"):
+        assert _relevant(prompt, data + [basis, coverage]) == [basis]
+    for prompt in ("还有哪些数据缺失？", "What information is missing?"):
+        assert _relevant(prompt, data + [basis, coverage]) == [coverage]
+    assert _relevant("2026-11-23 按当前持仓回看", data + [lookback]) == [lookback]
+    assert _relevant("1998-05-01 按当前持仓回看", data + [lookback]) == []
+    assert _relevant("1998-05-01 实际账户收益是多少？", data + [lookback]) == []
+    assert _relevant("What does RSI mean?", data) == [definition]
+    assert _relevant("当前 RSI6 读数是多少？", data) == []
+    assert _relevant("它的范围呢？", data, "RSI6 怎么解释？") == [definition]
+
+
+def test_mobile_chat_requires_one_bound_explicit_decision_for_each_price_alert(instance, monkeypatch):
+    from src.modules.mobile import assistant
+    from src.platform.persistence.models import AIModel, AIService, MobileAssistantApproval
+
+    client, sessions = instance
+    with sessions() as db:
+        service = AIService(name="Unit model", base_url="http://127.0.0.1:1/v1")
+        db.add(service)
+        db.flush()
+        model = AIModel(service_id=service.id, name="Unit", model="local")
+        db.add_all([model, Stock(market="CN", symbol="600901", name="云帆科技")])
+        db.commit()
+        monkeypatch.setenv("MOBILE_ASSISTANT_MODEL_ID", str(model.id))
+    _, grant = _renewable_grant(client, sessions, manage_alerts=True)
+    _, outsider = _renewable_grant(client, sessions, manage_alerts=True)
+    _, reader = _renewable_grant(client, sessions)
+    def new_request(header, question, *, context=None):
+        thread = f"{MOBILE}/assistant/conversations/{uuid4()}"
+        turn = thread + f"/turns/{uuid4()}"
+        body = {"text": question, "context": context, "locale": "zh-CN"}
+        result = client.put(turn, headers=header, json=body)
+        assert result.status_code == 200, result.text
+        reply = result.json()["data"]["turns"][0]
+        assert reply["state"] == "complete"
+        return turn, reply["approval"], body
+
+    headers = _bearer(grant["access_token"])
+    q = "当 CN 600901 价格低于 35 时提醒我"
+    turn, approval, body = new_request(headers, q)
+    assert approval["state"] == "pending" and approval["rule_id"] is None
+    assert (approval["symbol"], approval["comparison"], approval["price"], approval["currency"]) == ("600901", "<", 35, "CNY")
+    with sessions() as db:
+        assert db.query(PriceAlertRule).count() == 0
+    assert client.put(turn, headers=headers, json=body).json()["data"]["turns"][0]["approval"] == approval
+    decision = turn + "/approvals/" + approval["id"]
+    assert client.post(decision, headers=_bearer(outsider["access_token"]), json={"decision": "approve"}).status_code == 404
+    assert client.post(decision, headers=headers, json={"decision": "approve", "price": 7}).status_code == 422
+    for _ in range(2):
+        result = client.post(decision, headers=headers, json={"decision": "approve"})
+        assert result.status_code == 200, result.text
+        stored = result.json()["data"]["turns"][0]["approval"]
+        assert stored["state"] == "approved" and stored["rule_id"]
+    assert client.post(decision, headers=headers, json={"decision": "reject"}).status_code == 409
+    rejected_turn, rejected, _ = new_request(headers, "价格高于 40 时通知我", context={"kind":"symbol","market":"CN","symbol":"600901"})
+    res = client.post(rejected_turn + "/approvals/" + rejected["id"], headers=headers, json={"decision":"reject"})
+    assert res.json()["data"]["turns"][0]["approval"]["state"] == "rejected"
+    expired_turn, pending, _ = new_request(headers, q)
+    with sessions() as db:
+        db.get(MobileAssistantApproval, pending["id"]).expires_at = assistant._now() - 1
+        db.commit()
+    expired = client.post(expired_turn + "/approvals/" + pending["id"], headers=headers, json={"decision":"approve"})
+    assert expired.json()["data"]["turns"][0]["approval"]["state"] == "expired"
+    assert new_request(headers, "当 CN 600901 价格低于 35 或高于 39 时提醒我")[1] is None
+    assert new_request(_bearer(reader["access_token"]), q)[1] is None
+    with sessions() as db:
+        rule = db.query(PriceAlertRule).one()
+        assert rule.id == stored["rule_id"] and rule.repeat_mode == "once"
+        assert rule.condition_group == {"op":"and", "items":[{"type":"price", "op":"<", "value":35}]}

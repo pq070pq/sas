@@ -9,7 +9,7 @@ import secrets
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -22,12 +22,15 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from src.modules.mobile.alerts import create_alert_router
+from src.modules.mobile.assistant import create_assistant_router, is_enabled as assistant_enabled
 from src.modules.mobile.disclosures import create_disclosures_router
 from src.modules.mobile.fact_snapshots import FactTarget, PortfolioContributions, Symbol, build_postmarket_snapshot
 from src.modules.mobile.fact_tasks import create_fact_tasks_router
 from src.modules.mobile.diagnostics import create_diagnostics_router
+from src.modules.mobile.notifications import create_notifications_router
 from src.modules.mobile.portfolio_history import PortfolioLookback, build_portfolio_lookback
 from src.modules.mobile.portfolio_metrics import PortfolioMetrics, build_portfolio_metrics
+from src.modules.mobile.portfolio_overview import PortfolioOverview, build_overview, build_portfolio
 from src.modules.mobile.push import create_push_router, retire_device_push
 from src.modules.mobile.symbol_facts import Market, create_symbol_facts_router
 from src.modules.mobile.screening import create_screening_router
@@ -35,7 +38,7 @@ from src.modules.mobile.schemas import (
     Capabilities,
     DeviceGrant,
     DeviceSummary,
-    Holding,
+    SymbolHolding,
     MobileResponse,
     PairingClaim,
     PairingDecision,
@@ -46,6 +49,9 @@ from src.modules.mobile.schemas import (
     Platform,
     Portfolio,
     WatchlistSymbol,
+)
+from src.modules.mobile.watchlist_overview import (
+    PAGE_SIZE, WatchlistOverview, WatchlistTrend, load_watchlist_overview, load_watchlist_trends,
 )
 from src.platform.persistence.database import get_db
 from src.platform.persistence.models import MobileDevice, MobileInstallation, MobilePairing, Stock
@@ -259,6 +265,8 @@ def _device_grant(db: Session, device: MobileDevice, token: str, refresh_token: 
         access_token=token, expires_at=device.access_expires_at or device.expires_at,
         refresh_token=refresh_token, refresh_expires_at=device.expires_at if refresh_token else None,
         watchlist_read=_WATCHLIST_SCOPE in scopes,
+        watchlist_overview=_WATCHLIST_SCOPE in scopes,
+        assistant_chat=_WATCHLIST_SCOPE in scopes and _PORTFOLIO_SCOPE in scopes and assistant_enabled(db),
         alerts_manage=_ALERTS_SCOPE in scopes,
         diagnostics_read=_DIAGNOSTICS_SCOPE in scopes,
         watchlist_manage=_WATCHLIST_ADD_SCOPE in scopes,
@@ -327,18 +335,21 @@ def list_devices(db: DB) -> MobileResponse[list[DeviceSummary]]:
     return MobileResponse(data=[DeviceSummary.model_validate(device, from_attributes=True) for device in devices])
 
 
+def _revoke_device(db: Session, device_id: str, now: int) -> None:
+    db.execute(
+        update(MobileDevice).where(MobileDevice.id == device_id, MobileDevice.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    retire_device_push(db, device_id, now)
+
+
 @owner.delete("/devices/{device_id}")
 def revoke_device(device_id: UUID, db: DB) -> MobileResponse[DeviceSummary]:
     key = str(device_id)
-    now = _now()
-    db.execute(
-        update(MobileDevice).where(MobileDevice.id == key, MobileDevice.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
+    _revoke_device(db, key, _now())
     device = db.get(MobileDevice, key)
     if device is None:
         raise api_error(404, "mobile_device_not_found", "未找到此设备。")
-    retire_device_push(db, key, now)
     result = DeviceSummary.model_validate(device, from_attributes=True)
     db.commit()
     return MobileResponse(data=result)
@@ -373,6 +384,14 @@ def _verify_device(credentials: HTTPAuthorizationCredentials | None, db: Session
     if not set(scopes).issubset(device.scope.split()):
         raise api_error(403, "mobile_scope_required", "请重新连接以授权此功能。", headers=_NO_STORE)
     return device
+
+
+@phone.delete("/session")
+def discard_device_session(credentials: Bearer, db: DB) -> MobileResponse[bool]:
+    device = _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+    _revoke_device(db, device.id, _now())
+    db.commit()
+    return MobileResponse(data=True)
 
 
 def _rotated_token(old_token: str, request_key: str, prefix: str) -> str:
@@ -436,6 +455,7 @@ def create_router(
     get_stored_username: Callable[[Session], str | None],
     verify_login_credentials: Callable[[Session, str, str], None],
     get_app_version: Callable[[], str],
+    get_avatar_data_url: Callable[[Session], str],
     get_portfolio_summary: Callable[[Session], dict],
     load_positions_without_quotes: Callable[[Session, int | None], dict],
     read_agent_health: Callable[[Session], dict],
@@ -452,7 +472,7 @@ def create_router(
     def capabilities(db: DB) -> MobileResponse[Capabilities]:
         pairing = bool(get_password_hash(db))
         return MobileResponse(data=Capabilities(
-            service_version=get_app_version(), pairing=pairing,
+            service_version=get_app_version(), pairing=pairing, assistant_chat=pairing and assistant_enabled(db),
             password_login=pairing and bool(get_stored_username(db)),
         ))
 
@@ -467,28 +487,47 @@ def create_router(
         db.commit()
         return MobileResponse(data=grant)
 
+    @router.get("/profile/avatar")
+    def profile_avatar(credentials: Bearer, db: DB) -> MobileResponse[str]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        return MobileResponse(data=get_avatar_data_url(db))
+
     @router.get("/portfolio")
     def portfolio(credentials: Bearer, db: DB) -> MobileResponse[Portfolio]:
         _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        return MobileResponse(data=build_portfolio(get_portfolio_summary(db)))
+
+    @router.get("/portfolio/overview")
+    def portfolio_overview(credentials: Bearer, db: DB) -> MobileResponse[PortfolioOverview]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
+        return MobileResponse(data=build_overview(get_portfolio_summary(db)))
+
+    @router.get("/portfolio/positions")
+    def symbol_positions(
+        credentials: Bearer, db: DB, market: Literal["CN", "HK", "US"],
+        symbol: Annotated[str, Query(min_length=1, max_length=80)],
+    ) -> MobileResponse[list[SymbolHolding]]:
+        _verify_device(credentials, db, _PORTFOLIO_SCOPE)
         summary = get_portfolio_summary(db)
-        holdings = [
-            Holding(
-                symbol=position["symbol"],
+        return MobileResponse(data=[
+            SymbolHolding(
+                symbol=symbol,
                 name=position["name"],
-                market=position["market"],
+                market=market,
                 quantity=position["quantity"],
                 market_value=position["market_value"],
-                currency={"HK": "HKD", "US": "USD"}.get(position["market"], "CNY"),
+                currency={"CN": "CNY", "HK": "HKD", "US": "USD"}[market],
+                position_id=position["id"],
+                account_id=account["id"],
+                account_name=account["name"],
+                cost_price=position["cost_price"],
+                daily_pnl_cny=position["daily_pnl"],
+                # The shared summary omits a zero P/L, but an available valuation makes it known.
+                unrealized_pnl_cny=(position["pnl"] or 0.0) if position["market_value_cny"] is not None else None,
             )
             for account in summary["accounts"] for position in account["positions"]
-        ]
-        covered = sum(holding.market_value is not None for holding in holdings)
-        valuation = "complete"
-        if covered < len(holdings):
-            valuation = "partial" if covered else "unavailable"
-        return MobileResponse(data=Portfolio(
-            total_assets=summary["total"]["total_assets"], valuation=valuation, holdings=holdings,
-        ))
+            if position["market"] == market and position["symbol"] == symbol
+        ])
 
     @router.get("/portfolio/metrics")
     def portfolio_metrics(credentials: Bearer, db: DB) -> MobileResponse[PortfolioMetrics]:
@@ -499,13 +538,22 @@ def create_router(
     def portfolio_contributions(
         credentials: Bearer, db: DB,
         market: Market | None = None, symbol: Annotated[Symbol | None, Query()] = None,
+        account_id: Annotated[int | None, Query(ge=1)] = None,
     ) -> MobileResponse[PortfolioContributions]:
         _verify_device(credentials, db, _PORTFOLIO_SCOPE)
         if (market is None) != (symbol is None):
             raise api_error(400, "mobile_contribution_target_incomplete", "请同时提供市场和标的代码。")
         target = FactTarget(market=market, symbol=symbol) if market is not None and symbol is not None else None
-        snapshot = build_postmarket_snapshot(get_portfolio_summary(db), target)
-        return MobileResponse(data=PortfolioContributions(**snapshot.model_dump(), computed_at=datetime.now(UTC)))
+        summary = get_portfolio_summary(db)
+        if account_id is not None:
+            account = next((row for row in summary["accounts"] if row["id"] == account_id), None)
+            if account is None:
+                raise api_error(404, "mobile_portfolio_account_not_found", "此账户不可用。")
+            summary = {"accounts": [account], "total": account}
+        snapshot = build_postmarket_snapshot(summary, target)
+        return MobileResponse(data=PortfolioContributions(
+            **snapshot.model_dump(), computed_at=datetime.now(UTC), account_id=account_id,
+        ))
 
     @router.get("/portfolio/metrics/history")
     def portfolio_history(
@@ -522,6 +570,24 @@ def create_router(
         _verify_device(credentials, db, _WATCHLIST_SCOPE)
         rows = db.execute(select(Stock.symbol, Stock.name, Stock.market).order_by(Stock.sort_order, Stock.id))
         return MobileResponse(data=[WatchlistSymbol(symbol=symbol, name=name, market=market) for symbol, name, market in rows])
+
+    @router.get("/symbols/watchlist/overview")
+    def watchlist_overview(
+        credentials: Bearer, db: DB, offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
+    ) -> MobileResponse[WatchlistOverview]:
+        device = _verify_device(credentials, db, _WATCHLIST_SCOPE)
+        return MobileResponse(data=load_watchlist_overview(
+            db, offset=offset, limit=limit, read_alerts=_ALERTS_SCOPE in device.scope.split(),
+        ))
+
+    @router.get("/symbols/watchlist/trends")
+    def watchlist_trends(
+        credentials: Bearer, db: DB, offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
+    ) -> MobileResponse[list[WatchlistTrend]]:
+        _verify_device(credentials, db, _WATCHLIST_SCOPE)
+        return MobileResponse(data=load_watchlist_trends(db, offset=offset, limit=limit))
 
     def require_alert_device(credentials: Bearer, db: DB) -> MobileDevice:
         return _verify_device(credentials, db, _ALERTS_SCOPE)
@@ -542,6 +608,15 @@ def create_router(
     router.include_router(create_symbol_facts_router(require_symbol_device, aggregate_klines))
     router.include_router(create_disclosures_router(require_symbol_device))
     router.include_router(create_fact_tasks_router(require_fact_task_device, get_portfolio_summary))
+
+    def require_assistant_device(credentials: Bearer, db: DB) -> MobileDevice:
+        device = require_fact_task_device(credentials, db)
+        if not assistant_enabled(db):
+            raise api_error(503, "mobile_assistant_unavailable", "此实例尚未启用移动事实对话。", headers=_NO_STORE)
+        return device
+
+    router.include_router(create_assistant_router(require_assistant_device, get_portfolio_summary, aggregate_klines))
+    router.include_router(create_notifications_router(require_fact_task_device, _ALERTS_SCOPE))
     router.include_router(create_diagnostics_router(require_diagnostics_device, read_agent_health))
     router.include_router(phone)
     router.include_router(create_alert_router(require_alert_device))
