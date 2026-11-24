@@ -42,6 +42,7 @@ from .shariah import check_shariah
 from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
+from .radar_targets import validate_bullish_plan
 from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
@@ -476,14 +477,24 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     rvol = num(first(intraday.get("rvol"), intraday.get("intraday_rvol"),
                      checks.get("momentum_rvol"), classification.get("rvol"),
                      tech.get("volume_ratio")))
-    entry = num(first(tech.get("entry"), tech.get("entry_price"), tech.get("price"), price))
+    entry = num(first(tech.get("entry"), tech.get("entry_price"), tech.get("price"),
+                     getattr(outcome, "entry_price", None) if outcome is not None else None, price))
     stop = num(first(getattr(outcome, "current_stop", None) if outcome is not None else None,
                      tech.get("exit"), tech.get("stop"), tech.get("stop_loss")))
-    targets = sorted(set(x for x in (num(v) for v in (tech.get("targets") or []))
-                         if x is not None and x > 0))
-    target_ok = checks.get("target")
-    if target_ok is False:
+    raw_targets = [num(v) for v in (tech.get("targets") or [])]
+    raw_targets = [v for v in raw_targets if v is not None]
+    # A trailing stop may move to/above breakeven after a confirmed target.
+    # Validate the original technical stop for a new signal; outcome stops are
+    # allowed to trail only after the outcome tracker records a reached target.
+    achieved = int(getattr(outcome, "achieved_target", 0) or 0) if outcome is not None else 0
+    plan = validate_bullish_plan(entry, raw_targets,
+                                 stop if outcome is None or achieved <= 0 else None)
+    targets = plan["targets"] if plan["valid"] else []
+    if checks.get("target") is False:
         targets = []
+    if not plan["valid"]:
+        logger.warning("Radar report suppressed invalid target plan: symbol=%s reason=%s entry=%s targets=%s stop=%s",
+                       symbol, plan["reason"], entry, raw_targets, stop)
     rr = None
     if entry is not None and stop is not None and targets:
         risk, reward = entry - stop, targets[0] - entry
