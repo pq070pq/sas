@@ -22,6 +22,7 @@ from .maintenance import cleanup_old_data
 from .quality_score import score_quality
 from .quality_backtest import summarize_quality_outcomes
 from .radar_lifecycle import is_current_active_opportunity, is_within_monitoring_window, is_fresh_quote_timestamp, has_post_signal_reverse_split
+from .radar_targets import validate_bullish_plan
 from sqlalchemy import func
 
 logger = logging.getLogger(__name__)
@@ -269,17 +270,30 @@ async def evaluate_radar_outcomes():
                 except (TypeError, ValueError):
                     continue
 
-            entry = payload.get("live_price") or payload.get("price")
-            try:
-                entry = float(entry) if entry is not None else None
-            except (TypeError, ValueError):
-                entry = None
+            # Use exactly the same canonical entry priority as build_report().
+            # Never let the live quote override an explicit technical entry.
+            entry = None
+            for candidate in (
+                tech.get("entry"), tech.get("entry_price"), tech.get("price"),
+                payload.get("live_price"), payload.get("price"),
+            ):
+                try:
+                    parsed = float(candidate)
+                    if math.isfinite(parsed) and parsed > 0:
+                        entry = parsed
+                        break
+                except (TypeError, ValueError, OverflowError):
+                    continue
 
-            exit_level = tech.get("exit")
-            try:
-                exit_level = float(exit_level) if exit_level is not None else None
-            except (TypeError, ValueError):
-                exit_level = None
+            exit_level = None
+            for candidate in (tech.get("exit"), tech.get("stop"), tech.get("stop_loss")):
+                try:
+                    parsed = float(candidate)
+                    if math.isfinite(parsed) and parsed > 0:
+                        exit_level = parsed
+                        break
+                except (TypeError, ValueError, OverflowError):
+                    continue
 
             existing = (await db.execute(
                 select(RadarOutcome).where(RadarOutcome.radar_signal_id == signal.id)
@@ -345,27 +359,30 @@ async def evaluate_radar_outcomes():
                 ) if x is not None
             ]
 
-            # Reject malformed bullish targets: every target must be above entry
-            # and targets must increase strictly. Invalid records can never alert.
+            # The report and outcome tracker must agree on one immutable entry.
+            # A legacy row created from a different price source is quarantined;
+            # it is never silently rebased and can never emit a target alert.
             if existing.entry_price is None or existing.entry_price <= 0:
                 existing.status = "failed"
                 logger.warning("Invalid radar outcome without entry: %s id=%s", signal.symbol, signal.id)
                 continue
-            valid_targets = (
-                bool(ordered_targets)
-                and all(float(t) > float(existing.entry_price) for t in ordered_targets)
-                and all(
-                    float(ordered_targets[i]) > float(ordered_targets[i - 1])
-                    for i in range(1, len(ordered_targets))
-                )
-            )
-            if not valid_targets:
+            if entry is None or not math.isclose(float(existing.entry_price), float(entry), rel_tol=1e-7, abs_tol=1e-7):
                 existing.status = "failed"
-                logger.warning(
-                    "Invalid radar targets rejected: %s id=%s entry=%s targets=%s",
-                    signal.symbol, signal.id, existing.entry_price, ordered_targets,
+                logger.error(
+                    "Radar outcome entry mismatch rejected: %s id=%s stored_entry=%s canonical_entry=%s",
+                    signal.symbol, signal.id, existing.entry_price, entry,
                 )
                 continue
+            plan = validate_bullish_plan(existing.entry_price, ordered_targets, existing.exit_level)
+            if not plan["valid"]:
+                existing.status = "failed"
+                logger.warning(
+                    "Invalid radar targets rejected: %s id=%s reason=%s entry=%s targets=%s stop=%s",
+                    signal.symbol, signal.id, plan["reason"], existing.entry_price,
+                    ordered_targets, existing.exit_level,
+                )
+                continue
+            ordered_targets = plan["targets"]
 
             if existing.status == "failed" or int(existing.achieved_target or 0) >= len(ordered_targets):
                 continue
