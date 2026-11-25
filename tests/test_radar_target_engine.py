@@ -1,10 +1,26 @@
 import unittest
 
 from app.radar_targets import validate_bullish_plan
+from app.jobs import _resolve_radar_entry
 from app.main import build_report
 
 
 class BullishTargetPlanTests(unittest.TestCase):
+    def test_entry_is_frozen_from_same_quote_when_no_technical_entry_exists(self):
+        entry, source = _resolve_radar_entry({}, {"live_price": 1.49}, {"price": 1.53})
+        self.assertEqual(entry, 1.53)
+        self.assertEqual(source, "live_quote")
+
+    def test_technical_entry_has_priority_over_live_quote(self):
+        entry, source = _resolve_radar_entry({"entry": 1.50}, {"price": 1.48}, {"price": 1.53})
+        self.assertEqual(entry, 1.50)
+        self.assertEqual(source, "technical_entry")
+
+    def test_invalid_entry_candidates_are_skipped(self):
+        entry, source = _resolve_radar_entry({"entry": float("nan")}, {"live_price": 1.49}, {"price": 1.53})
+        self.assertEqual(entry, 1.53)
+        self.assertEqual(source, "live_quote")
+
     def test_accepts_valid_long_plan(self):
         result = validate_bullish_plan(1.515, [1.520, 1.530, 1.545], 1.500)
         self.assertTrue(result["valid"])
