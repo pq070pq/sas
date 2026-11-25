@@ -270,20 +270,13 @@ async def evaluate_radar_outcomes():
                 except (TypeError, ValueError):
                     continue
 
-            # Use exactly the same canonical entry priority as build_report().
-            # Never let the live quote override an explicit technical entry.
-            entry = None
-            for candidate in (
-                tech.get("entry"), tech.get("entry_price"), tech.get("price"),
-                payload.get("live_price"), payload.get("price"),
-            ):
-                try:
-                    parsed = float(candidate)
-                    if math.isfinite(parsed) and parsed > 0:
-                        entry = parsed
-                        break
-                except (TypeError, ValueError, OverflowError):
-                    continue
+            # Entry is frozen before publication; never reconstruct it from a later quote.
+            try:
+                entry = float(payload.get("radar_entry_price"))
+                if not math.isfinite(entry) or entry <= 0:
+                    entry = None
+            except (TypeError, ValueError, OverflowError):
+                entry = None
 
             exit_level = None
             for candidate in (tech.get("exit"), tech.get("stop"), tech.get("stop_loss")):
@@ -551,6 +544,22 @@ RADAR_STATUS = """📡 SAS PRO RADAR ⏳
 الدقة أولًا • بدون مطاردة • بدون إشارات وهمية"""
 
 
+def _resolve_radar_entry(tech, row, quote_data):
+    """Resolve the immutable entry once, before publishing a radar signal."""
+    tech = tech if isinstance(tech, dict) else {}
+    row = row if isinstance(row, dict) else {}
+    quote_data = quote_data if isinstance(quote_data, dict) else {}
+    candidates = (("technical_entry", tech.get("entry")), ("technical_entry_price", tech.get("entry_price")), ("technical_price", tech.get("price")), ("live_quote", quote_data.get("price")), ("row_live_price", row.get("live_price")), ("row_price", row.get("price")))
+    for source, value in candidates:
+        try:
+            parsed = float(value)
+            if math.isfinite(parsed) and parsed > 0:
+                return parsed, source
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return None, None
+
+
 def _compact_radar_report(symbol, quote_data, tech, classification, row):
     """Build a concise stock alert using only fields supplied by data providers."""
     quote_data = quote_data if isinstance(quote_data, dict) else {}
@@ -632,6 +641,9 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
         lines.append("ℹ️ <b>مصدر الاكتشاف:</b> Finviz؛ السعر الحي والتأكيد النهائي من SAS PRO")
     if price is not None:
         lines.append(f"💵 <b>السعر:</b> ${fmt_number(price, 4)}")
+    reference_entry = row.get("radar_entry_price")
+    if reference_entry is not None:
+        lines.append(f"🎯 <b>سعر مرجع الأهداف:</b> ${fmt_number(reference_entry, 4)}")
     if change is not None:
         lines.append(f"📊 <b>الارتفاع:</b> {fmt_number(change, 2)}%")
     if float_shares is not None:
@@ -1568,6 +1580,10 @@ async def stock_radar_cycle():
                 # Persist verified corporate-action context with the signal so the
                 # outcome monitor can invalidate pre-split levels safely.
                 row["corporate_actions"] = tech.get("corporate_actions") or {}
+                # Freeze the exact reference entry before Telegram publication.
+                radar_entry, radar_entry_source = _resolve_radar_entry(tech, row, q)
+                row["radar_entry_price"] = radar_entry
+                row["radar_entry_source"] = radar_entry_source
                 report = _compact_radar_report(symbol, q, tech, classification, row)
 
                 try:
