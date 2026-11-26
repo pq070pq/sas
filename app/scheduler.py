@@ -155,15 +155,32 @@ async def scheduler():
                 logger.exception("Radar self-learning cycle failed; keeping safe defaults.")
 
             logger.info("Scheduler: radar outcome evaluation completed.")
-            # Site-first mode: recurring summaries/news digests are not broadcast
-            # to Telegram. The website news feed remains active independently via
-            # /api/market/news (market providers + GlobeNewswire ribbon ingestion).
+            # Keep news alerts flowing to Telegram. Only market/radar summaries
+            # and periodic performance reports are disabled in site-first mode.
+            try:
+                newswire_result = await publish_globenewswire_news()
+                if newswire_result.get("sent"):
+                    logger.info(
+                        "GlobeNewswire published %s release(s).",
+                        newswire_result.get("news", 0),
+                    )
+            except Exception:
+                logger.exception("GlobeNewswire polling failed; continuing with the radar.")
 
             status = market_status()
             if status["holiday"] or status["session"] == "weekend":
                 logger.info("Scheduler mode: holiday/weekend radar.")
-                # No holiday/market summary posts in the channel in site-first mode.
-                # The website remains the place for scan status and diagnostics.
+                # Keep news-only holiday headlines in Telegram; suppress market,
+                # Bitcoin and routine holiday radar summaries.
+                try:
+                    holiday_news_result = await publish_holiday_news()
+                    if holiday_news_result.get("sent"):
+                        logger.info(
+                            "Holiday news published %s item(s).",
+                            holiday_news_result.get("news", 0),
+                        )
+                except Exception:
+                    logger.exception("Holiday news publishing failed; continuing normally.")
             else:
                 logger.info("Scheduler mode: stock radar.")
                 await stock_radar_cycle()
