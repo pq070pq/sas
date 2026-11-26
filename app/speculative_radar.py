@@ -66,7 +66,7 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
         )
 
     report = (
-        "🟡 <b>فرصة مبكرة | SAS PRO</b>\n"
+        "📊 <b>رصد أخبار وحركة السهم | SAS PRO</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
         f"📌 السهم: <b>${symbol}</b>\n"
         f"💵 السعر الحالي: <b>${float(candidate['price']):,.4f}</b>\n"
