@@ -407,9 +407,52 @@ async def evaluate_radar_outcomes():
                     newly_reached.append((idx, target))
 
                 if newly_reached:
-                    # Target progress remains in the website; Telegram is reserved
-                    # for newly qualified radar signals only.
-                    logger.info("Radar target progress updated in website symbol=%s targets=%s", signal.symbol, [x[0] for x in newly_reached])
+                    from .main import build_report
+                    updated_report = build_report(
+                        signal.symbol,
+                        {"price": price, "change_pct": payload.get("change_pct"), "source": q.get("source")},
+                        tech,
+                        payload.get("classification") or {},
+                        existing,
+                    )
+                    try:
+                        await edit_message(settings.telegram_channel_id, int(signal.telegram_message_id), updated_report)
+                    except Exception:
+                        logger.exception("Radar parent message edit failed: %s", signal.symbol)
+
+                    # Send exactly one notification for the highest newly crossed target.
+                    idx, target = newly_reached[0]
+                    profit_text = ""
+                    if existing.entry_price and existing.entry_price > 0:
+                        profit = ((price / existing.entry_price) - 1.0) * 100.0
+                        profit_text = f"\n📈 العائد من دخول الرصد: <b>{profit:+.2f}%</b>"
+                    stop_text = (
+                        f"\n🛡 الوقف الجديد: <b>{_money(existing.current_stop)}</b>"
+                        if existing.current_stop is not None else ""
+                    )
+                    final = idx == len(ordered_targets)
+                    title = "📢 <b>تنبيه أهداف ✅</b>\n\n🏆 تحقق آخر هدف" if final else f"📢 <b>تنبيه أهداف ✅</b>\n\n🎯 تحقق الهدف {idx}"
+                    next_target = ordered_targets[idx] if idx < len(ordered_targets) else None
+                    next_text = (
+                        f"\n🎯 الهدف التالي: <b>{_money(next_target)}</b>"
+                        if next_target is not None else "\n🏆 اكتملت جميع الأهداف المسجلة."
+                    )
+                    quote_source = str(q.get("source") or "").strip()
+                    source_text = ""  # Provider names are internal diagnostics, not user-facing report content.
+                    checked_at = utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+                    await send_message(
+                        settings.telegram_channel_id,
+                        f"{title} — لسهم <b>${signal.symbol}</b>\n\n"
+                        f"💵 السعر الحالي: <b>{_money(price)}</b>"
+                        f"{profit_text}\n"
+                        f"🎯 الهدف المحقق: <b>{_money(target)}</b>"
+                        f"{stop_text}{next_text}\n"
+                        "━━━━━━━━━━━━━━━━━━\n"
+                        f"📌 حالة الرصد: <b>{'مستمر إذا استمر الزخم' if next_target is not None else 'اكتملت الأهداف المسجلة'}</b>\n"
+                        f"⏱ تم التحقق: <b>{checked_at}</b>\n\n"
+                        "📡 <b>SAS PRO</b>",
+                        reply_to_message_id=int(signal.telegram_message_id),
+                    )
 
                 stop_triggered = (
                     existing.current_stop is not None
@@ -426,8 +469,29 @@ async def evaluate_radar_outcomes():
                     signal_payload["strategy_status"] = "cancelled"
                     signal_payload["strategy_cancel_reason"] = "لم يتحقق الهدف وتم تفعيل الوقف"
                     signal.payload = json.dumps(signal_payload, ensure_ascii=False)
-                    # Stop/expiry state is reflected in the website; no Telegram
-                    # follow-up post or edit is sent in new-signals-only mode.
+                    from .main import build_report
+                    updated_report = build_report(
+                        signal.symbol,
+                        {"price": price, "change_pct": payload.get("change_pct")},
+                        tech,
+                        payload.get("classification") or {},
+                        existing,
+                    )
+                    try:
+                        await edit_message(settings.telegram_channel_id, int(signal.telegram_message_id), updated_report)
+                    except Exception:
+                        logger.exception("Radar parent message stop edit failed: %s", signal.symbol)
+
+                    await send_message(
+                        settings.telegram_channel_id,
+                        "❌ <b>لم تتحقق الفرصة</b> — \x24" + signal.symbol + "\n\n"
+                        f"💵 السعر عند الإنهاء: <b>{_money(price)}</b>\n"
+                        f"🛡 الوقف المفعّل: <b>{_money(existing.current_stop)}</b>\n"
+                        f"🎯 الأهداف المحققة: <b>{existing.achieved_target}</b>\n"
+                        "🚫 <b>الاستراتيجية ملغية</b>\n"
+                        "📌 لم يتحقق الهدف المطلوب وتم تفعيل الوقف، لذلك تم إنهاء الرصد.",
+                        reply_to_message_id=int(signal.telegram_message_id),
+                    )
 
             except Exception as exc:
                 if "429" in str(exc) or "Too Many Requests" in str(exc):
@@ -908,8 +972,10 @@ async def stock_radar_cycle():
             run.channel_sent, run.channel_app_only,
         )
 
-    # The website is the primary radar surface. Scanning and persistence must
-    # continue even when Telegram delivery is unavailable or disabled.
+    if not settings.telegram_channel_id or not settings.telegram_bot_token:
+        await finish_cycle("skipped", {"status": "telegram_not_configured"})
+        logger.warning("Stock radar skipped: Telegram channel/token is not configured.")
+        return
 
     try:
         learning_profile = await get_radar_profile()
@@ -1557,10 +1623,41 @@ async def stock_radar_cycle():
                     cycle_stats["failed"],
                 )
 
-        # No scan-status or "no opportunity" messages are sent to Telegram.
-        # Diagnostics and empty-cycle status remain available in the website/admin logs.
+        # Publish the no-opportunity notice only after a completed, healthy scan
+        # with no channel-qualified candidates. Persist the once-per-session key
+        # so process/container restarts cannot spam the channel.
         scan_errors = int(diagnostics.get("errors") or 0)
-        if scan_errors:
+        no_channel_opportunity = channel_gate_passed == 0 and cycle_stats.get("sent", 0) == 0
+        if no_channel_opportunity and scan_errors == 0 and settings.telegram_channel_id:
+            no_opportunity_key = f"radar-no-op:{session_date}"[:64]
+            try:
+                async with SessionLocal() as status_db:
+                    already_notified = (await status_db.execute(
+                        select(ScheduledReport).where(
+                            ScheduledReport.report_key == no_opportunity_key
+                        )
+                    )).scalars().first()
+                    if already_notified is None:
+                        await send_message(settings.telegram_channel_id, RADAR_STATUS)
+                        status_db.add(ScheduledReport(report_key=no_opportunity_key))
+                        await status_db.commit()
+                        _radar_no_opportunity_announced = True
+                        _radar_no_opportunity_last_sent = time.monotonic()
+                        logger.info(
+                            "Stock radar no-opportunity status sent once for session=%s cycle=%s.",
+                            session_date, run.id,
+                        )
+                    else:
+                        logger.info(
+                            "Stock radar no-opportunity status suppressed: already sent for session=%s.",
+                            session_date,
+                        )
+            except Exception as exc:
+                logger.exception(
+                    "Stock radar no-opportunity status failed; continuing radar cycle: %s",
+                    exc,
+                )
+        elif scan_errors:
             logger.warning(
                 "Stock radar no-opportunity status suppressed because scan had errors: cycle=%s errors=%s.",
                 run.id, scan_errors,
