@@ -155,32 +155,26 @@ async def scheduler():
                 logger.exception("Radar self-learning cycle failed; keeping safe defaults.")
 
             logger.info("Scheduler: radar outcome evaluation completed.")
-            # Keep news alerts flowing to Telegram. Only market/radar summaries
-            # and periodic performance reports are disabled in site-first mode.
+            await weekly_radar_report()
+            await publish_market_brief()
+            logger.info("Scheduler: market brief cycle completed.")
+
+            # Newswire polling is independent of market session and must never block the stock radar.
             try:
                 newswire_result = await publish_globenewswire_news()
                 if newswire_result.get("sent"):
-                    logger.info(
-                        "GlobeNewswire published %s release(s).",
-                        newswire_result.get("news", 0),
-                    )
+                    logger.info("GlobeNewswire published %s release(s).", newswire_result.get("news", 0))
             except Exception:
-                logger.exception("GlobeNewswire polling failed; continuing with the radar.")
+                logger.exception("GlobeNewswire polling failed; continuing with the market radar.")
 
             status = market_status()
             if status["holiday"] or status["session"] == "weekend":
                 logger.info("Scheduler mode: holiday/weekend radar.")
-                # Keep news-only holiday headlines in Telegram; suppress market,
-                # Bitcoin and routine holiday radar summaries.
-                try:
-                    holiday_news_result = await publish_holiday_news()
-                    if holiday_news_result.get("sent"):
-                        logger.info(
-                            "Holiday news published %s item(s).",
-                            holiday_news_result.get("news", 0),
-                        )
-                except Exception:
-                    logger.exception("Holiday news publishing failed; continuing normally.")
+                # ثلاث رسائل مستقلة: مؤشرات السوق، بيتكوين، وموجز الأخبار.
+                # كل وظيفة لها مؤقتها الخاص لمنع التداخل والتكرار.
+                await publish_holiday_radar()
+                await publish_btc_holiday_update()
+                await publish_holiday_news()
             else:
                 logger.info("Scheduler mode: stock radar.")
                 await stock_radar_cycle()
@@ -217,6 +211,7 @@ async def scheduler():
                 # Run it separately so a failure here cannot block the confirmed radar.
                 await run_speculative_radar_cycle()
 
+            await weekly_radar_report()
             logger.info(
                 "Scheduler cycle completed in %.1fs.",
                 (utcnow() - cycle_started).total_seconds(),
