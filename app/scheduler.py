@@ -155,26 +155,14 @@ async def scheduler():
                 logger.exception("Radar self-learning cycle failed; keeping safe defaults.")
 
             logger.info("Scheduler: radar outcome evaluation completed.")
-            await weekly_radar_report()
-            await publish_market_brief()
-            logger.info("Scheduler: market brief cycle completed.")
-
-            # Newswire polling is independent of market session and must never block the stock radar.
-            try:
-                newswire_result = await publish_globenewswire_news()
-                if newswire_result.get("sent"):
-                    logger.info("GlobeNewswire published %s release(s).", newswire_result.get("news", 0))
-            except Exception:
-                logger.exception("GlobeNewswire polling failed; continuing with the market radar.")
+            # Site-first mode: periodic briefs and news digests are intentionally
+            # not delivered to Telegram. The website remains the full activity log.
 
             status = market_status()
             if status["holiday"] or status["session"] == "weekend":
                 logger.info("Scheduler mode: holiday/weekend radar.")
-                # ثلاث رسائل مستقلة: مؤشرات السوق، بيتكوين، وموجز الأخبار.
-                # كل وظيفة لها مؤقتها الخاص لمنع التداخل والتكرار.
-                await publish_holiday_radar()
-                await publish_btc_holiday_update()
-                await publish_holiday_news()
+                # No holiday/market summary posts in the channel in site-first mode.
+                # The website remains the place for scan status and diagnostics.
             else:
                 logger.info("Scheduler mode: stock radar.")
                 await stock_radar_cycle()
@@ -211,7 +199,6 @@ async def scheduler():
                 # Run it separately so a failure here cannot block the confirmed radar.
                 await run_speculative_radar_cycle()
 
-            await weekly_radar_report()
             logger.info(
                 "Scheduler cycle completed in %.1fs.",
                 (utcnow() - cycle_started).total_seconds(),
