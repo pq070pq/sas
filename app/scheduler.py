@@ -155,8 +155,9 @@ async def scheduler():
                 logger.exception("Radar self-learning cycle failed; keeping safe defaults.")
 
             logger.info("Scheduler: radar outcome evaluation completed.")
-            # Site-first mode: periodic briefs and news digests are intentionally
-            # not delivered to Telegram. The website remains the full activity log.
+            # Site-first mode: recurring summaries/news digests are not broadcast
+            # to Telegram. The website news feed remains active independently via
+            # /api/market/news (market providers + GlobeNewswire ribbon ingestion).
 
             status = market_status()
             if status["holiday"] or status["session"] == "weekend":
