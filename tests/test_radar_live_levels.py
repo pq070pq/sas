@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from app.radar_targets import validate_bullish_plan
+from app.jobs import _radar_channel_gate
 
 
 class LiveRadarTargetValidationTests(unittest.TestCase):
@@ -29,6 +31,46 @@ class LiveRadarTargetValidationTests(unittest.TestCase):
         result = validate_bullish_plan(2.22, [], 2.15)
         self.assertFalse(result["valid"])
         self.assertEqual(result["reason"], "missing_targets")
+
+    @patch("app.jobs.is_fresh_quote_timestamp", return_value=True)
+    def test_publication_gate_rejects_target_already_below_live_quote(self, _fresh):
+        row = {
+            "volume": 1_000_000,
+            "targets": {"targets": [2.19], "exit": 2.165},
+            "classification": {
+                "opportunity_status": "confirmed",
+                "confirmation_ready": True,
+            },
+        }
+        quote = {
+            "price": 2.22,
+            "session_volume": 1_000_000,
+            "source": "Twelve Data",
+            "datetime": "2026-11-27T17:00:00+00:00",
+        }
+        passed, reason = _radar_channel_gate({"session": "regular"}, row, quote)
+        self.assertFalse(passed)
+        self.assertIn("target_not_above_entry", reason)
+
+    @patch("app.jobs.is_fresh_quote_timestamp", return_value=True)
+    def test_publication_gate_rejects_missing_stop(self, _fresh):
+        row = {
+            "volume": 1_000_000,
+            "targets": {"targets": [2.30]},
+            "classification": {
+                "opportunity_status": "confirmed",
+                "confirmation_ready": True,
+            },
+        }
+        quote = {
+            "price": 2.22,
+            "session_volume": 1_000_000,
+            "source": "Twelve Data",
+            "datetime": "2026-11-27T17:00:00+00:00",
+        }
+        passed, reason = _radar_channel_gate({"session": "regular"}, row, quote)
+        self.assertFalse(passed)
+        self.assertIn("الوقف", reason)
 
 
 if __name__ == "__main__":
