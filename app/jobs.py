@@ -305,6 +305,25 @@ async def evaluate_radar_outcomes():
                 db.add(existing)
                 await db.flush()
 
+            # Legacy signals without a captured publication-time live quote are
+            # quarantined; an old discovery close is never a safe substitute.
+            if entry is None:
+                existing.status = "failed"
+                logger.warning(
+                    "Radar outcome quarantined without immutable live entry: %s id=%s",
+                    signal.symbol, signal.id,
+                )
+                continue
+            if existing.entry_price is not None and not math.isclose(
+                float(existing.entry_price), float(entry), rel_tol=1e-7, abs_tol=1e-7
+            ):
+                existing.status = "failed"
+                logger.error(
+                    "Radar outcome entry mismatch rejected: %s id=%s stored=%s payload_live=%s",
+                    signal.symbol, signal.id, existing.entry_price, entry,
+                )
+                continue
+
             # A verified reverse split changes the price scale. Never compare the
             # pre-split entry/stop/targets with post-split quotes or emit a false stop.
             if has_post_signal_reverse_split(signal.session_date, payload.get("corporate_actions")):
@@ -1194,6 +1213,11 @@ async def stock_radar_cycle():
                         previous = json.loads(existing.payload or "{}")
                     except Exception:
                         previous = {}
+                    # Preserve the original publication-time entry across duplicate
+                    # refreshes; never replace it with a later quote.
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                        if previous.get(immutable_key) is not None:
+                            row[immutable_key] = previous[immutable_key]
                     previous_volume = float(previous.get("volume") or 0)
                     current_volume = float(row.get("volume") or 0)
                     previous_change = float(previous.get("change_pct") or 0)
@@ -1272,16 +1296,26 @@ async def stock_radar_cycle():
                 q = live_quotes.get(symbol) or {"symbol": symbol, "price": None, "source": "unavailable"}
                 # Freeze the exact quote used by the publication gate as the trade entry.
                 # Keep the scanner's discovery price separate; it may be a prior daily close.
-                try:
-                    live_entry = float(q.get("price"))
-                    if math.isfinite(live_entry) and live_entry > 0 and not q.get("stale"):
-                        row["live_price"] = live_entry
-                        row["live_price_source"] = q.get("source")
-                        row["live_price_datetime"] = q.get("datetime")
-                    else:
+                if existing and existing.telegram_message_id:
+                    # Re-analysis of a published signal must not reset its entry.
+                    try:
+                        prior_payload = json.loads(existing.payload or "{}")
+                    except Exception:
+                        prior_payload = {}
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                        if prior_payload.get(immutable_key) is not None:
+                            row[immutable_key] = prior_payload[immutable_key]
+                else:
+                    try:
+                        live_entry = float(q.get("price"))
+                        if math.isfinite(live_entry) and live_entry > 0 and not q.get("stale"):
+                            row["live_price"] = live_entry
+                            row["live_price_source"] = q.get("source")
+                            row["live_price_datetime"] = q.get("datetime")
+                        else:
+                            row.pop("live_price", None)
+                    except (TypeError, ValueError, OverflowError):
                         row.pop("live_price", None)
-                except (TypeError, ValueError, OverflowError):
-                    row.pop("live_price", None)
                 # لا نستخدم لقطة الاكتشاف كبديل للسعر الحي عند النشر.
                 if q.get("price") is None:
                     logger.warning("Radar live quote unavailable; keeping candidate in watchlist: %s source=%s", symbol, q.get("source"))
