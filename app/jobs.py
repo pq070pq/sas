@@ -308,7 +308,11 @@ async def evaluate_radar_outcomes():
             # Legacy signals without a captured publication-time live quote are
             # quarantined; an old discovery close is never a safe substitute.
             if entry is None:
-                existing.status = "failed"
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "لا يتوفر سعر دخول حي ثابت وقت نشر الإشارة"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.warning(
                     "Radar outcome quarantined without immutable live entry: %s id=%s",
                     signal.symbol, signal.id,
@@ -317,7 +321,11 @@ async def evaluate_radar_outcomes():
             if existing.entry_price is not None and not math.isclose(
                 float(existing.entry_price), float(entry), rel_tol=1e-7, abs_tol=1e-7
             ):
-                existing.status = "failed"
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "تعارض سعر الدخول المحفوظ مع سعر النشر الحي"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.error(
                     "Radar outcome entry mismatch rejected: %s id=%s stored=%s payload_live=%s",
                     signal.symbol, signal.id, existing.entry_price, entry,
@@ -370,12 +378,20 @@ async def evaluate_radar_outcomes():
             # Reject malformed bullish targets: every target must be above entry
             # and targets must increase strictly. Invalid records can never alert.
             if existing.entry_price is None or existing.entry_price <= 0:
-                existing.status = "failed"
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "سعر الدخول غير صالح ولا يمكن احتساب نتائج الصفقة"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.warning("Invalid radar outcome without entry: %s id=%s", signal.symbol, signal.id)
                 continue
             plan = validate_bullish_plan(existing.entry_price, ordered_targets, existing.exit_level)
             if not plan["valid"]:
-                existing.status = "failed"
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "مستويات الهدف أو الوقف غير صالحة مقابل سعر الدخول الحي"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.warning(
                     "Invalid radar targets rejected: %s id=%s reason=%s entry=%s targets=%s stop=%s",
                     signal.symbol, signal.id, plan["reason"], existing.entry_price,
