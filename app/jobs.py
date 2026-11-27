@@ -34,6 +34,7 @@ if not logger.handlers:
 logger.propagate = False
 
 from .radar_policy import is_confirmed_opportunity
+from .radar_targets import validate_bullish_plan
 
 
 
@@ -269,10 +270,12 @@ async def evaluate_radar_outcomes():
                 except (TypeError, ValueError):
                     continue
 
-            entry = payload.get("live_price") or payload.get("price")
+            # Only the live quote captured at publication is a valid entry.
+            # Discovery/daily-close prices must never be substituted retrospectively.
+            entry = payload.get("live_price")
             try:
-                entry = float(entry) if entry is not None else None
-            except (TypeError, ValueError):
+                entry = float(entry) if entry is not None and math.isfinite(float(entry)) and float(entry) > 0 else None
+            except (TypeError, ValueError, OverflowError):
                 entry = None
 
             exit_level = tech.get("exit")
@@ -301,6 +304,33 @@ async def evaluate_radar_outcomes():
                 )
                 db.add(existing)
                 await db.flush()
+
+            # Legacy signals without a captured publication-time live quote are
+            # quarantined; an old discovery close is never a safe substitute.
+            if entry is None:
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "لا يتوفر سعر دخول حي ثابت وقت نشر الإشارة"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
+                logger.warning(
+                    "Radar outcome quarantined without immutable live entry: %s id=%s",
+                    signal.symbol, signal.id,
+                )
+                continue
+            if existing.entry_price is not None and not math.isclose(
+                float(existing.entry_price), float(entry), rel_tol=1e-7, abs_tol=1e-7
+            ):
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "تعارض سعر الدخول المحفوظ مع سعر النشر الحي"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
+                logger.error(
+                    "Radar outcome entry mismatch rejected: %s id=%s stored=%s payload_live=%s",
+                    signal.symbol, signal.id, existing.entry_price, entry,
+                )
+                continue
 
             # A verified reverse split changes the price scale. Never compare the
             # pre-split entry/stop/targets with post-split quotes or emit a false stop.
@@ -348,24 +378,27 @@ async def evaluate_radar_outcomes():
             # Reject malformed bullish targets: every target must be above entry
             # and targets must increase strictly. Invalid records can never alert.
             if existing.entry_price is None or existing.entry_price <= 0:
-                existing.status = "failed"
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "سعر الدخول غير صالح ولا يمكن احتساب نتائج الصفقة"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.warning("Invalid radar outcome without entry: %s id=%s", signal.symbol, signal.id)
                 continue
-            valid_targets = (
-                bool(ordered_targets)
-                and all(float(t) > float(existing.entry_price) for t in ordered_targets)
-                and all(
-                    float(ordered_targets[i]) > float(ordered_targets[i - 1])
-                    for i in range(1, len(ordered_targets))
-                )
-            )
-            if not valid_targets:
-                existing.status = "failed"
+            plan = validate_bullish_plan(existing.entry_price, ordered_targets, existing.exit_level)
+            if not plan["valid"]:
+                existing.status = "expired"
+                payload["radar_active"] = False
+                payload["strategy_status"] = "expired"
+                payload["strategy_cancel_reason"] = "مستويات الهدف أو الوقف غير صالحة مقابل سعر الدخول الحي"
+                signal.payload = json.dumps(payload, ensure_ascii=False)
                 logger.warning(
-                    "Invalid radar targets rejected: %s id=%s entry=%s targets=%s",
-                    signal.symbol, signal.id, existing.entry_price, ordered_targets,
+                    "Invalid radar targets rejected: %s id=%s reason=%s entry=%s targets=%s stop=%s",
+                    signal.symbol, signal.id, plan["reason"], existing.entry_price,
+                    ordered_targets, existing.exit_level,
                 )
                 continue
+            ordered_targets = plan["targets"]
 
             if existing.status == "failed" or int(existing.achieved_target or 0) >= len(ordered_targets):
                 continue
@@ -762,10 +795,13 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     if classification.get("opportunity_status") != "confirmed" or not bool(classification.get("confirmation_ready")):
         return False, "الفرصة ما زالت تحت المراقبة ولم تكتمل شروط التأكيد"
     targets = row.get("targets") or {}
+    # Publication decisions must use the provider quote itself. Never fall back
+    # to the scanner's daily-close/discovery snapshot when the live quote is zero/missing.
     price = None
     try:
-        price = float((quote_data or {}).get("price") or row.get("live_price") or row.get("price") or 0)
-    except (TypeError, ValueError):
+        quote_value = (quote_data or {}).get("price")
+        price = float(quote_value) if quote_value is not None else 0.0
+    except (TypeError, ValueError, OverflowError):
         price = 0.0
 
     change = (quote_data or {}).get("change_pct")
@@ -792,7 +828,7 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     # Stooq close when the US market is actively being scanned.
     quote_source = str((quote_data or {}).get("source") or "").strip().lower()
     quote_price = (quote_data or {}).get("price")
-    if price <= 0 or volume <= 0 or quote_price is None:
+    if not math.isfinite(price) or price <= 0 or not math.isfinite(volume) or volume <= 0 or quote_price is None:
         return False, "بيانات السعر/الحجم الحي غير متاحة"
     if bool((quote_data or {}).get("stale")):
         return False, "السعر موسوم كبيانات قديمة"
@@ -800,6 +836,12 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     max_quote_age = 900 if extended else 300
     if not is_fresh_quote_timestamp(quote_time, max_age_seconds=max_quote_age):
         return False, "وقت تحديث السعر غير متاح أو تجاوز حد الحداثة المسموح"
+    raw_targets = targets.get("targets") if isinstance(targets, dict) else None
+    if raw_targets:
+        stop_candidate = targets.get("exit") or targets.get("stop") or targets.get("stop_loss")
+        plan = validate_bullish_plan(price, raw_targets, stop_candidate)
+        if not plan["valid"]:
+            return False, f"مستويات الهدف/الوقف غير صالحة مقابل السعر الحي: {plan['reason']}"
     if not extended and (
         "stooq" in quote_source
         or "last close" in quote_source
@@ -854,10 +896,11 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
         stop_level = float(targets.get("exit") or targets.get("stop") or 0)
     except (TypeError, ValueError):
         stop_level = 0
-    if stop_level > 0 and price > 0:
-        stop_distance_pct = ((price - stop_level) / price) * 100
-        if stop_distance_pct < 0.75:
-            return False, "وقف ضيق بشكل غير واقعي"
+    if not math.isfinite(stop_level) or stop_level <= 0 or stop_level >= price:
+        return False, "مستوى الوقف غير صالح مقابل سعر الدخول الحي"
+    stop_distance_pct = ((price - stop_level) / price) * 100
+    if stop_distance_pct < 0.75:
+        return False, "وقف ضيق بشكل غير واقعي"
 
     if not extended:
         # لا نضع حدًا ثانيًا للحركة أو RVOL هنا. إذا وصل السهم إلى هذه
@@ -1190,6 +1233,11 @@ async def stock_radar_cycle():
                         previous = json.loads(existing.payload or "{}")
                     except Exception:
                         previous = {}
+                    # Preserve the original publication-time entry across duplicate
+                    # refreshes; never replace it with a later quote.
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                        if previous.get(immutable_key) is not None:
+                            row[immutable_key] = previous[immutable_key]
                     previous_volume = float(previous.get("volume") or 0)
                     current_volume = float(row.get("volume") or 0)
                     previous_change = float(previous.get("change_pct") or 0)
@@ -1266,6 +1314,28 @@ async def stock_radar_cycle():
                     logger.info("Radar pending candidate rechecked: %s", symbol)
 
                 q = live_quotes.get(symbol) or {"symbol": symbol, "price": None, "source": "unavailable"}
+                # Freeze the exact quote used by the publication gate as the trade entry.
+                # Keep the scanner's discovery price separate; it may be a prior daily close.
+                if existing and existing.telegram_message_id:
+                    # Re-analysis of a published signal must not reset its entry.
+                    try:
+                        prior_payload = json.loads(existing.payload or "{}")
+                    except Exception:
+                        prior_payload = {}
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                        if prior_payload.get(immutable_key) is not None:
+                            row[immutable_key] = prior_payload[immutable_key]
+                else:
+                    try:
+                        live_entry = float(q.get("price"))
+                        if math.isfinite(live_entry) and live_entry > 0 and not q.get("stale"):
+                            row["live_price"] = live_entry
+                            row["live_price_source"] = q.get("source")
+                            row["live_price_datetime"] = q.get("datetime")
+                        else:
+                            row.pop("live_price", None)
+                    except (TypeError, ValueError, OverflowError):
+                        row.pop("live_price", None)
                 # لا نستخدم لقطة الاكتشاف كبديل للسعر الحي عند النشر.
                 if q.get("price") is None:
                     logger.warning("Radar live quote unavailable; keeping candidate in watchlist: %s source=%s", symbol, q.get("source"))
