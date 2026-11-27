@@ -42,6 +42,7 @@ from .shariah import check_shariah
 from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
+from .radar_targets import validate_bullish_plan
 from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
@@ -476,11 +477,21 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     rvol = num(first(intraday.get("rvol"), intraday.get("intraday_rvol"),
                      checks.get("momentum_rvol"), classification.get("rvol"),
                      tech.get("volume_ratio")))
-    entry = num(first(tech.get("entry"), tech.get("entry_price"), tech.get("price"), price))
+    # A prior daily close (tech.price) is not a tradable entry. Use the
+    # immutable recorded live entry for outcomes, otherwise the live quote.
+    entry = num(first(
+        getattr(outcome, "entry_price", None) if outcome is not None else None,
+        tech.get("entry"), tech.get("entry_price"), price,
+    ))
     stop = num(first(getattr(outcome, "current_stop", None) if outcome is not None else None,
                      tech.get("exit"), tech.get("stop"), tech.get("stop_loss")))
-    targets = sorted(set(x for x in (num(v) for v in (tech.get("targets") or []))
-                         if x is not None and x > 0))
+    raw_targets = tech.get("targets") if isinstance(tech.get("targets"), (list, tuple)) else []
+    achieved = int(getattr(outcome, "achieved_target", 0) or 0) if outcome is not None else 0
+    plan = validate_bullish_plan(
+        entry, raw_targets,
+        stop if outcome is None or achieved <= 0 else None,
+    )
+    targets = plan["targets"] if plan["valid"] else []
     target_ok = checks.get("target")
     if target_ok is False:
         targets = []
