@@ -53,6 +53,28 @@ class LiveRadarTargetValidationTests(unittest.TestCase):
         self.assertIn("target_not_above_entry", reason)
 
     @patch("app.jobs.is_fresh_quote_timestamp", return_value=True)
+    def test_publication_gate_never_falls_back_to_discovery_price(self, _fresh):
+        row = {
+            "price": 2.22,
+            "live_price": 2.22,
+            "volume": 1_000_000,
+            "targets": {"targets": [2.30], "exit": 2.15},
+            "classification": {
+                "opportunity_status": "confirmed",
+                "confirmation_ready": True,
+            },
+        }
+        quote = {
+            "price": 0,
+            "session_volume": 1_000_000,
+            "source": "Twelve Data",
+            "datetime": "2026-11-27T17:00:00+00:00",
+        }
+        passed, reason = _radar_channel_gate({"session": "regular"}, row, quote)
+        self.assertFalse(passed)
+        self.assertIn("السعر/الحجم الحي", reason)
+
+    @patch("app.jobs.is_fresh_quote_timestamp", return_value=True)
     def test_publication_gate_rejects_missing_stop(self, _fresh):
         row = {
             "volume": 1_000_000,
