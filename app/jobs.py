@@ -779,10 +779,13 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     if classification.get("opportunity_status") != "confirmed" or not bool(classification.get("confirmation_ready")):
         return False, "الفرصة ما زالت تحت المراقبة ولم تكتمل شروط التأكيد"
     targets = row.get("targets") or {}
+    # Publication decisions must use the provider quote itself. Never fall back
+    # to the scanner's daily-close/discovery snapshot when the live quote is zero/missing.
     price = None
     try:
-        price = float((quote_data or {}).get("price") or row.get("live_price") or row.get("price") or 0)
-    except (TypeError, ValueError):
+        quote_value = (quote_data or {}).get("price")
+        price = float(quote_value) if quote_value is not None else 0.0
+    except (TypeError, ValueError, OverflowError):
         price = 0.0
 
     change = (quote_data or {}).get("change_pct")
