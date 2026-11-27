@@ -809,7 +809,7 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
     # Stooq close when the US market is actively being scanned.
     quote_source = str((quote_data or {}).get("source") or "").strip().lower()
     quote_price = (quote_data or {}).get("price")
-    if price <= 0 or volume <= 0 or quote_price is None:
+    if not math.isfinite(price) or price <= 0 or not math.isfinite(volume) or volume <= 0 or quote_price is None:
         return False, "بيانات السعر/الحجم الحي غير متاحة"
     if bool((quote_data or {}).get("stale")):
         return False, "السعر موسوم كبيانات قديمة"
@@ -877,10 +877,11 @@ def _radar_channel_gate(status, row, quote_data, learning=None):
         stop_level = float(targets.get("exit") or targets.get("stop") or 0)
     except (TypeError, ValueError):
         stop_level = 0
-    if stop_level > 0 and price > 0:
-        stop_distance_pct = ((price - stop_level) / price) * 100
-        if stop_distance_pct < 0.75:
-            return False, "وقف ضيق بشكل غير واقعي"
+    if not math.isfinite(stop_level) or stop_level <= 0 or stop_level >= price:
+        return False, "مستوى الوقف غير صالح مقابل سعر الدخول الحي"
+    stop_distance_pct = ((price - stop_level) / price) * 100
+    if stop_distance_pct < 0.75:
+        return False, "وقف ضيق بشكل غير واقعي"
 
     if not extended:
         # لا نضع حدًا ثانيًا للحركة أو RVOL هنا. إذا وصل السهم إلى هذه
