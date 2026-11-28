@@ -1,0 +1,47 @@
+#sasUnifiedRadarRoot{--ur-bg:#071321;--ur-panel:#0c1c2d;--ur-line:rgba(148,190,211,.16);margin:14px 0 24px;color:#e8f3fa}
+#sasUnifiedRadarRoot .sas-ur-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px;border:1px solid var(--ur-line);border-radius:18px;background:linear-gradient(135deg,#10263a,#091522)}
+#sasUnifiedRadarRoot .sas-ur-kicker{font-size:10px;letter-spacing:.12em;color:#65d9d0;font-weight:800}
+#sasUnifiedRadarRoot h2{margin:5px 0;font-size:22px;color:#f3f8fc}
+#sasUnifiedRadarRoot .sas-ur-heading p{margin:4px 0 0;color:#9db5c7;font-size:12px;line-height:1.7}
+#sasUnifiedRadarRoot .sas-ur-scan{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(135deg,#1cc7b5,#167d9b);color:#03131d;font-weight:800;white-space:nowrap;cursor:pointer}
+#sasUnifiedRadarRoot .sas-ur-stats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#sasUnifiedRadarRoot .sas-ur-stat{padding:9px 13px;border:1px solid var(--ur-line);border-radius:12px;background:#0b1a29;color:#a9c0d0;font-size:12px}
+#sasUnifiedRadarRoot .sas-ur-stat b{color:#f0f8fc;margin-inline-start:5px}
+#sasUnifiedRadarRoot .sas-ur-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:12px 0}
+#sasUnifiedRadarRoot input,#sasUnifiedRadarRoot select{width:100%;min-width:0;background:#091725;border:1px solid var(--ur-line);border-radius:11px;padding:11px 12px;color:#edf7fb;outline:none}
+#sasUnifiedRadarRoot input:focus-visible,#sasUnifiedRadarRoot select:focus-visible,#sasUnifiedRadarRoot button:focus-visible{outline:2px solid #43d7cb;outline-offset:2px}
+#sasUnifiedRadarRoot .sas-ur-filters{display:flex;gap:7px;overflow-x:auto;padding:3px 0 10px;scrollbar-width:thin}
+#sasUnifiedRadarRoot .sas-ur-filters button,#sasUnifiedRadarRoot .sas-ur-view button{flex:0 0 auto;border:1px solid var(--ur-line);border-radius:999px;background:#0b1b2a;color:#b7cbd8;padding:8px 12px;font-size:11px;cursor:pointer}
+#sasUnifiedRadarRoot .sas-ur-filters button.is-active,#sasUnifiedRadarRoot .sas-ur-view button.is-active{background:#153b47;border-color:#31c7b9;color:#eafffc}
+#sasUnifiedRadarRoot .sas-ur-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 12px;color:#9bb2c4;font-size:12px}
+#sasUnifiedRadarRoot .sas-ur-view{display:flex;gap:6px}
+#sasUnifiedRadarRoot .sas-ur-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#sasUnifiedRadarRoot .sas-ur-card{min-width:0;border:1px solid var(--ur-line);border-radius:16px;padding:14px;background:linear-gradient(160deg,#0e2032,#091624);box-shadow:0 10px 24px rgba(0,0,0,.16)}
+#sasUnifiedRadarRoot .sas-ur-card-top,#sasUnifiedRadarRoot .sas-ur-price-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#sasUnifiedRadarRoot .sas-ur-symbol{font-size:18px;font-weight:900;color:#f5fbff;direction:ltr;display:inline-block}
+#sasUnifiedRadarRoot .sas-ur-market{font-size:10px;color:#8da9bc;margin-inline-start:7px}
+#sasUnifiedRadarRoot .sas-ur-status{font-size:10px;border-radius:20px;padding:5px 8px}
+#sasUnifiedRadarRoot .is-confirmed{background:rgba(39,190,137,.13);color:#65dfb0}
+#sasUnifiedRadarRoot .is-watch{background:rgba(230,177,79,.13);color:#e9c27b}
+#sasUnifiedRadarRoot .sas-ur-price-row{margin:15px 0 5px}
+#sasUnifiedRadarRoot .sas-ur-price-row strong{font-size:23px;color:#fff;direction:ltr}
+#sasUnifiedRadarRoot .sas-ur-price-row span{font-weight:800;direction:ltr}
+#sasUnifiedRadarRoot .is-up{color:#4cdbad}#sasUnifiedRadarRoot .is-down{color:#ff8e91}
+#sasUnifiedRadarRoot .sas-ur-meta{display:flex;justify-content:space-between;gap:8px;color:#7f9bae;font-size:10px;flex-wrap:wrap}
+#sasUnifiedRadarRoot .sas-ur-tags{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#sasUnifiedRadarRoot .sas-ur-tags span{background:#142b3d;color:#a9cbd7;border-radius:8px;padding:5px 7px;font-size:10px}
+#sasUnifiedRadarRoot .sas-ur-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--ur-line);padding-top:11px}
+#sasUnifiedRadarRoot .sas-ur-levels div{min-width:0}
+#sasUnifiedRadarRoot .sas-ur-levels small{display:block;color:#7f9bae;font-size:9px}
+#sasUnifiedRadarRoot .sas-ur-levels b{display:block;color:#e4f2f8;font-size:11px;margin-top:4px;direction:ltr;text-align:right;overflow-wrap:anywhere}
+#sasUnifiedRadarRoot .sas-ur-actions{display:flex;gap:7px;margin-top:13px}
+#sasUnifiedRadarRoot .sas-ur-actions button,#sasUnifiedRadarRoot .sas-ur-table button{border:1px solid #218e91;border-radius:9px;background:#12434b;color:#e9ffff;padding:8px 11px;font-size:11px;font-weight:700;cursor:pointer}
+#sasUnifiedRadarRoot .sas-ur-actions button.is-secondary{background:transparent;border-color:var(--ur-line);color:#a9c0d0}
+#sasUnifiedRadarRoot .sas-ur-empty{padding:28px 16px;text-align:center;border:1px dashed var(--ur-line);border-radius:16px;color:#b1c5d2;background:#0b1a29}
+#sasUnifiedRadarRoot .sas-ur-empty p{font-size:12px;color:#8fa9ba}
+#sasUnifiedRadarRoot .sas-ur-table-wrap{overflow:auto;border:1px solid var(--ur-line);border-radius:14px}
+#sasUnifiedRadarRoot .sas-ur-table{border-collapse:collapse;width:100%;min-width:760px;background:#0b1a29;font-size:12px}
+#sasUnifiedRadarRoot .sas-ur-table th,#sasUnifiedRadarRoot .sas-ur-table td{padding:11px;text-align:right;border-bottom:1px solid var(--ur-line);white-space:nowrap}
+#sasUnifiedRadarRoot .sas-ur-table th{color:#82a7ba;background:#102437}
+#sasUnifiedRadarRoot .sas-ur-table td{color:#d7e7ef}
+@media(max-width:640px){#sasUnifiedRadarRoot .sas-ur-heading{flex-direction:column}#sasUnifiedRadarRoot .sas-ur-scan{width:100%}#sasUnifiedRadarRoot .sas-ur-controls{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-grid{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-levels{grid-template-columns:repeat(4,minmax(0,1fr))}#sasUnifiedRadarRoot .sas-ur-toolbar{align-items:flex-start;flex-direction:column}}
