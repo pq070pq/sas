@@ -45,3 +45,5 @@
 #sasUnifiedRadarRoot .sas-ur-table th{color:#82a7ba;background:#102437}
 #sasUnifiedRadarRoot .sas-ur-table td{color:#d7e7ef}
 @media(max-width:640px){#sasUnifiedRadarRoot .sas-ur-heading{flex-direction:column}#sasUnifiedRadarRoot .sas-ur-scan{width:100%}#sasUnifiedRadarRoot .sas-ur-controls{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-grid{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-levels{grid-template-columns:repeat(4,minmax(0,1fr))}#sasUnifiedRadarRoot .sas-ur-toolbar{align-items:flex-start;flex-direction:column}}
+
+.sas-ur-legacy{display:none!important}
