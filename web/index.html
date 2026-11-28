@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2">
 <link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1">
 <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-<script src="/assets/unified-radar-ui.js?v=20261128-radar-1" defer></script>
+<script src="/assets/unified-radar-ui.js?v=20261128-radar-1" defer></script>\n<script src="/assets/radar-command-center.js?v=20261128-1" defer></script>
 
 <link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1">
 <link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1">
 <link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1">
 <link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1">
-<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-1">
+<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-1">\n<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1">
 <script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9" defer></script>
 <script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11" defer></script>
 
@@ -218,22 +218,52 @@
   <p class="spec-radar-disclaimer">الرادار في مرحلة الفرز الأولي؛ ظهور السهم هنا لا يعني توصية شراء أو ضمان استمرار الصعود.</p>
 </section>
 
-<section class="sas-radar-showcase" aria-label="رادار الفرص">
- <div class="sas-radar-visual-wrap">
-  <button type="button" class="sas-radar-visual" onclick="runRadar(false)" aria-label="بدء مسح تفاعلي للفرص" title="اضغط لبدء مسح جديد">
-   <span class="sas-radar-ring ring-one"></span><span class="sas-radar-ring ring-two"></span><span class="sas-radar-ring ring-three"></span>
-   <span class="sas-radar-cross cross-h"></span><span class="sas-radar-cross cross-v"></span>
-   <span class="sas-radar-sweep"></span><span class="sas-radar-dot dot-one"></span><span class="sas-radar-dot dot-two"></span><span class="sas-radar-dot dot-three"></span>
-   <span class="sas-radar-center"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0Z" stroke="currentColor" stroke-width="1.5"/><path d="M12 12 18.5 5.5M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></span>
-  </button>
-  <div class="sas-radar-auto-panel sas-radar-status-panel" id="sasRadarAutoPanel" data-state="waiting" role="status" aria-live="polite">
-   <span class="sas-radar-state-indicator" aria-hidden="true"></span>
-   <div class="sas-radar-auto-copy"><b id="sasRadarAutoTitle">الرادار التلقائي جاهز</b><small id="sasRadarAutoDetail">حالة الرصد ستظهر هنا دون عداد تنازلي</small></div>
+<section id="sasRadarCommandCenter" class="sas-radar-command-center" aria-labelledby="sasRadarCommandTitle">
+  <div class="sas-rcc-topline">
+    <div><span class="sas-rcc-kicker">SAS PRO • SMART RADAR</span><span class="sas-rcc-live"><i></i> <span id="sasRadarCommandState">جاهز للرصد</span></span></div>
+    <span class="sas-rcc-scope">US MARKET · ALL STOCKS</span>
   </div>
- </div>
- <div class="sas-radar-copy"><span class="eyebrow">SAS PRO • SMART RADAR</span><h2>رادار الفرص</h2><p>يمسح النتائج الفعلية ويعرض الفرص المكتشفة أسفل الرادار.</p><div class="sas-radar-status"><i></i><span>الرصد المباشر</span><b id="sasRadarCount">0 فرصة</b></div><div class="sas-radar-actions"><button type="button" class="sas-radar-scan-btn" onclick="runRadar(false)"><span>⟳</span> ابدأ مسحًا جديدًا</button><button type="button" class="sas-view-all" onclick="switchTerminalTab('radar')">كل النتائج <span>←</span></button></div></div>
+  <div class="sas-rcc-main">
+    <div class="sas-rcc-visual-column">
+      <button type="button" class="sas-rcc-radar" onclick="runRadar(false)" aria-label="ابدأ مسحًا جديدًا للرادار" title="اضغط لبدء مسح جديد">
+        <span class="sas-rcc-ring ring-a"></span><span class="sas-rcc-ring ring-b"></span><span class="sas-rcc-ring ring-c"></span>
+        <span class="sas-rcc-axis axis-x"></span><span class="sas-rcc-axis axis-y"></span><span class="sas-rcc-sweep"></span>
+        <span class="sas-rcc-blip blip-a"></span><span class="sas-rcc-blip blip-b"></span><span class="sas-rcc-blip blip-c"></span>
+        <span class="sas-rcc-center"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="2.2"/><path d="M24 6v36M6 24h36M24 24 37 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="3.2" fill="currentColor"/></svg></span>
+      </button>
+      <div id="sasRadarAutoPanel" class="sas-rcc-status" data-state="waiting" role="status" aria-live="polite">
+        <span class="sas-rcc-status-dot" aria-hidden="true"></span>
+        <div><b id="sasRadarAutoTitle">الرادار التلقائي جاهز</b><small id="sasRadarAutoDetail">بانتظار دورة الرصد التالية أو تشغيل مسح يدوي</small></div>
+      </div>
+    </div>
+    <div class="sas-rcc-copy">
+      <span class="sas-rcc-eyebrow">UNIFIED STOCK INTELLIGENCE</span>
+      <h2 id="sasRadarCommandTitle">رادار الفرص الذكي</h2>
+      <p>محرك واحد يجمع اكتشاف الأسهم وفحص الزخم والسيولة والتأكيد الفني، ثم يعرض المرشحين والفرص المؤكدة في مكان واحد.</p>
+      <div class="sas-rcc-metrics">
+        <div><small>إجمالي الفرص</small><b id="sasRadarCount">0 فرصة</b></div>
+        <div><small>فرص مؤكدة</small><b id="sasRadarConfirmedCount">—</b></div>
+        <div><small>قيد المراقبة</small><b id="sasRadarWatchCount">—</b></div>
+      </div>
+      <div class="sas-rcc-actions">
+        <button type="button" class="sas-rcc-primary" onclick="runRadar(false)">⟳ ابدأ مسحًا جديدًا</button>
+        <button type="button" class="sas-rcc-secondary" onclick="switchTerminalTab('radar')">استعراض كل النتائج ←</button>
+      </div>
+    </div>
+  </div>
+  <div class="sas-rcc-lower">
+    <div class="sas-rcc-filter-head"><b>استكشف حسب الاستراتيجية</b><span>تفتح النتائج مع تطبيق الفلتر مباشرة</span></div>
+    <div class="sas-rcc-filters" aria-label="فلاتر الرادار السريعة">
+      <button type="button" data-rcc-filter="all">الكل</button><button type="button" data-rcc-filter="momentum">⚡ الزخم</button><button type="button" data-rcc-filter="breakout">↗ الاختراق</button><button type="button" data-rcc-filter="reversal">◉ الارتداد</button><button type="button" data-rcc-filter="accumulation">◎ التجميع</button><button type="button" data-rcc-filter="short">⇧ ضغط شورت</button>
+    </div>
+    <details class="sas-rcc-how">
+      <summary>كيف يعمل الرادار؟ <span>⌄</span></summary>
+      <p>يبدأ باكتشاف الأسهم من مصادر البيانات المتاحة، ثم يزيل التكرار ويفحص شروط الاستراتيجية والسيولة والتأكيد الفني. لا تتحول الإشارة إلى فرصة مؤكدة إلا عند اجتياز شروطها، وتظهر البيانات غير المتاحة بوضوح دون تقدير أو اختلاق.</p>
+    </details>
+    <div class="sas-rcc-results-head"><b>أحدث نتائج الرادار</b><span>تُحدّث من بيانات SAS PRO الحالية</span></div>
+    <div id="dashboardRadar" class="stock-grid"><div class="loading">جاري تحميل نتائج الرادار...</div></div>
+  </div>
 </section>
-        <div id="dashboardRadar" class="stock-grid"><div class="loading">جاري التحميل...</div></div>
         <div class="sas-insight-grid sas-insight-grid-single"><section class="sas-insight-panel"><div class="sas-insight-title"><span>📈</span><div><b>أعلى الأسهم حركة</b><small>فرص الرادار الفعلية • الشروط التي اجتازها كل سهم</small></div></div><div id="liveMovers" class="sas-live-movers"><div class="loading">جاري تحميل بيانات الرادار...</div></div></section></div>
         <section class="sas-insight-panel sas-perp-movers-panel" aria-label="الأكثر تحركًا خلال 24 ساعة">
           <div class="sas-insight-title"><span>↕️</span><div><b>الأكثر تحركًا خلال 24 ساعة</b><small>الرابحون والخاسرون للأسهم الأمريكية من ناسداك ونيويورك وأمريكان إكستشينج</small></div><a class="sas-movers-source" hidden href="https://finviz.com/screener?v=111&amp;f=exch_nasd%2Csh_curvol_o100%2Csh_float_u50%2Csh_relvol_o0.5%2Cta_perf_1wup&amp;ft=4" target="_blank" rel="noopener noreferrer">Finviz ↗</a></div>
