@@ -10,6 +10,7 @@ from .smart_memory import dedupe_records
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze
 from .sec_edgar import sec_company_intelligence
 from .panwatch import gann_analysis
+from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
 
 
 def _safe_http_url(value):
@@ -656,11 +657,24 @@ async def build_private_analysis(symbol: str):
     gann_text = "\\n".join(gann_lines)
 
     report = (
-        f"🚀 <b>SAS PRO | التحليل الخاص — {html.escape(symbol)}</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        "📌 <b>الحالة الحالية</b>\n"
-        f"💵 السعر: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\n"
-        f"🧭 السلوك: <b>{html.escape(behavior_display)}</b>\n"
+        "\\n".join(
+            report_header(
+                "التحليل التفصيلي للسهم",
+                subtitle="تحليل متعدد المحاور • لا ينشئ إشارة مستقلة",
+                as_of=riyadh_timestamp(),
+            )
+            + stock_identity(
+                symbol,
+                strategy=str(tech.get("momentum_section") or tech.get("radar_type") or "الرادار الموحد"),
+                status=behavior_display,
+                price=price,
+                change=change,
+                source=str(quote_data.get("source") or "") or None,
+                updated_at=str(quote_data.get("datetime") or "") or None,
+            )
+        )
+        + "\\n━━━━━━━━━━━━━━━━━━\\n"
+        f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\\n"
         f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
         f"⭐ SAS Core: <b>{score_text}</b>   ⚠️ المخاطرة: <b>{risk_text}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
@@ -693,6 +707,6 @@ async def build_private_analysis(symbol: str):
         "━━━━━━━━━━━━━━━━━━\n"
         f"🧠 <b>الخلاصة:</b> {html.escape(_evidence_summary(behavior_display, rvol_n, rsi14, score, stop_n, target1_n))}\n"
         f"{('🧾 <b>سبب الحالة:</b> ' + html.escape(str(sas_reason)) + chr(10)) if sas_reason else ''}"
-        "⚠️ <b>تنبيه:</b> معلومات تعليمية وإخبارية فقط، وليست توصية شراء أو بيع. قرار التداول وإدارة المخاطر مسؤولية المتداول."
     )
+    report += "\\n" + "\\n".join(report_footer(kind="stock"))
     return report.replace(chr(92) + "r" + chr(92) + "n", chr(10)).replace(chr(92) + "n", chr(10)).replace(chr(92) + "r", chr(13))
