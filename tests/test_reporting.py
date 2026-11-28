@@ -1,0 +1,52 @@
+import unittest
+
+from app.reporting import report_footer, report_header, stock_identity
+
+
+class UnifiedReportingTests(unittest.TestCase):
+    def test_stock_identity_omits_unverified_price_and_escapes_input(self):
+        lines = stock_identity(
+            "<NVDA>",
+            strategy="اختراق",
+            status="فرصة مؤكدة",
+            price=None,
+            change=None,
+            source="",
+            updated_at="",
+        )
+        joined = "\n".join(lines)
+        self.assertIn("&lt;NVDA&gt;", joined)
+        self.assertNotIn("السعر المرصود", joined)
+        self.assertNotIn("مصدر السعر", joined)
+
+    def test_stock_identity_includes_verified_market_metadata(self):
+        joined = "\n".join(stock_identity(
+            "NVDA", strategy="زخم", status="فرصة مؤكدة",
+            price=125.5, change=2.25, source="Provider A",
+            updated_at="2026-11-28 10:30",
+        ))
+        self.assertIn("$125.5000", joined)
+        self.assertIn("+2.25%", joined)
+        self.assertIn("Provider A", joined)
+        self.assertIn("2026-11-28 10:30", joined)
+
+    def test_footer_keeps_stock_and_informational_disclaimers_separate(self):
+        stock = "\n".join(report_footer(kind="stock", shariah=True))
+        market = "\n".join(report_footer(kind="market"))
+        self.assertIn("قرار التداول وإدارة المخاطر", stock)
+        self.assertIn("شرعية السهم مسؤوليتك", stock)
+        self.assertNotIn("شرعية السهم", market)
+        self.assertIn("تحديث معلوماتي", market)
+
+    def test_header_has_consistent_brand_and_metadata(self):
+        joined = "\n".join(report_header(
+            "فرصة رادار موحد", session="السوق الرسمي",
+            as_of="2026-11-28 17:00 بتوقيت الرياض",
+        ))
+        self.assertIn("SAS PRO", joined)
+        self.assertIn("السوق الرسمي", joined)
+        self.assertIn("2026-11-28 17:00", joined)
+
+
+if __name__ == "__main__":
+    unittest.main()
