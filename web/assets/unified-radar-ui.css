@@ -98,3 +98,28 @@
  #sasRadarCommandCenter .sas-rcc-metrics small{font-size:9px}
  #sasRadarCommandCenter .sas-rcc-metrics b{font-size:14px}
 }
+
+
+/* The scan handler replaces the button label with nested icon/title/subtitle spans.
+   Keep the two Arabic text lines stacked instead of allowing inline text collision. */
+#sasRadarCommandCenter #radarScanBtn .radar-scan-copy{
+ display:flex;flex:1 1 auto;min-width:0;flex-direction:column;
+ align-items:center;justify-content:center;gap:2px;
+ white-space:normal;line-height:1.35;text-align:center;
+}
+#sasRadarCommandCenter #radarScanBtn .radar-scan-copy b,
+#sasRadarCommandCenter #radarScanBtn .radar-scan-copy small{
+ display:block;max-width:100%;white-space:normal;
+ overflow-wrap:anywhere;word-break:normal;
+}
+#sasRadarCommandCenter #radarScanBtn .radar-scan-copy b{font-size:14px;font-weight:800}
+#sasRadarCommandCenter #radarScanBtn .radar-scan-copy small{font-size:11px;font-weight:500;opacity:.86}
+#sasRadarCommandCenter #radarScanBtn .radar-scan-icon,
+#sasRadarCommandCenter #radarScanBtn .radar-scan-arrow{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+#sasRadarCommandCenter #radarScanBtn .radar-scan-icon svg{display:block;width:21px;height:21px}
+#sasRadarCommandCenter #radarScanBtn.is-scanning{opacity:.88;cursor:wait}
+@media(max-width:820px){
+ #sasRadarCommandCenter #radarScanBtn{min-height:56px;gap:9px;padding:11px 14px}
+ #sasRadarCommandCenter #radarScanBtn .radar-scan-copy b{font-size:14px}
+ #sasRadarCommandCenter #radarScanBtn .radar-scan-copy small{font-size:11px}
+}
