@@ -1,0 +1,114 @@
+/* SAS PRO Admin Command Center — visual-only redesign.
+   Scope: #adminPage only. Existing markup, IDs, API calls and permissions remain unchanged. */
+#adminPage{
+  --adm-bg:#04111b;--adm-panel:rgba(5,25,36,.92);--adm-line:rgba(49,220,232,.18);
+  --adm-cyan:#35e7ed;--adm-muted:#8ca8b2;--adm-green:#20d69a;
+  max-width:1320px;padding:clamp(10px,2vw,24px) clamp(10px,2.2vw,28px) 100px;
+  color:#e9f7fa;isolation:isolate;
+}
+#adminPage:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 12% 0,rgba(18,175,190,.12),transparent 34%),
+  radial-gradient(ellipse at 90% 22%,rgba(17,111,145,.10),transparent 30%);}
+#adminPage .admin-header{
+  min-height:74px;padding:13px 17px;border:1px solid var(--adm-line);border-radius:20px;
+  background:linear-gradient(120deg,rgba(5,32,44,.97),rgba(2,13,22,.96));
+  box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035);
+}
+#adminPage .admin-brand-mark{width:46px;height:46px;border-radius:15px;font-size:23px;
+  box-shadow:0 0 26px rgba(53,231,237,.2);}
+#adminPage .admin-brand b{font-size:17px;letter-spacing:1.1px}
+#adminPage .admin-brand span{font-size:10px;color:#91abb5}
+#adminPage .admin-header-actions{gap:7px}
+#adminPage .admin-live{font-size:10px;padding:8px 11px}
+#adminPage .admin-refresh{min-height:38px;padding:8px 12px!important;border-radius:11px!important;font-size:11px}
+#adminPage .admin-nav{
+  top:91px;z-index:25;display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;
+  padding:7px;margin:12px 0 16px;border:1px solid var(--adm-line);border-radius:17px;
+  background:rgba(2,14,22,.94);box-shadow:0 10px 28px rgba(0,0,0,.25);
+}
+#adminPage .admin-nav button{
+  flex:1 0 auto;min-width:94px;min-height:42px;padding:9px 13px;border-radius:12px;
+  color:#9ab3bc;font-size:11px;white-space:nowrap;transition:background .18s,border-color .18s,color .18s;
+}
+#adminPage .admin-nav button.active{
+  color:#f1ffff;background:linear-gradient(135deg,rgba(53,231,237,.2),rgba(13,102,119,.13));
+  box-shadow:inset 0 0 0 1px rgba(53,231,237,.22),0 5px 16px rgba(0,0,0,.15);
+}
+#adminPage .admin-welcome{
+  position:relative;overflow:hidden;min-height:132px;margin:0 0 13px;padding:22px;
+  border:1px solid rgba(53,231,237,.2);border-radius:22px;
+  background:radial-gradient(circle at 8% 0,rgba(53,231,237,.16),transparent 34%),
+  linear-gradient(120deg,rgba(7,35,47,.98),rgba(2,15,24,.98));
+}
+#adminPage .admin-welcome h1{font-size:clamp(20px,2.5vw,27px);margin:7px 0 5px}
+#adminPage .admin-welcome p{font-size:12px;line-height:1.8;color:#9bb5bf}
+#adminPage .admin-security{min-width:178px;padding:13px;border-radius:15px;
+  border-color:rgba(53,231,237,.22);background:rgba(0,12,20,.36)}
+#adminPage .admin-security b{font-size:13px}
+#adminPage .admin-security small{font-size:10px}
+#adminPage .admin-panel,#adminPage .owner-card{
+  margin:12px 0!important;padding:18px!important;border-radius:19px!important;
+  border:1px solid var(--adm-line)!important;
+  background:linear-gradient(145deg,rgba(6,29,41,.94),rgba(2,14,23,.97))!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.025)!important;
+}
+#adminPage .admin-panel:before{opacity:.55}
+#adminPage .section-head{gap:12px;align-items:center;padding-bottom:13px;margin-bottom:12px;
+  border-bottom:1px solid rgba(255,255,255,.065)}
+#adminPage .section-head>b,#adminPage .section-head>div>b{font-size:14px;color:#effdff}
+#adminPage .section-head small,#adminPage .section-head>span{font-size:10px;color:var(--adm-muted)}
+#adminPage .admin-alerts-panel{margin:0 0 13px;padding:16px;border-radius:18px;
+  border:1px solid rgba(53,231,237,.15);background:rgba(3,18,28,.8)}
+#adminPage .admin-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+#adminPage .admin-stat-card{min-height:104px;padding:15px!important;border-radius:16px!important;
+  border:1px solid rgba(53,231,237,.15)!important;background:linear-gradient(145deg,rgba(7,35,47,.98),rgba(3,17,27,.98))!important}
+#adminPage .admin-stat-card small{font-size:10px;color:#9cb6c0}
+#adminPage .admin-stat-card strong{font-size:25px;color:var(--adm-cyan)}
+#adminPage .admin-stat-card span{font-size:9px;color:#7897a2}
+#adminPage .subscriber-status-row,#adminPage .subscriber-real-row{
+  border-color:rgba(53,231,237,.11);border-radius:13px;background:rgba(1,13,21,.62)}
+#adminPage input:not([type=checkbox]):not([type=radio]),#adminPage select,#adminPage textarea{
+  border-radius:11px;border:1px solid rgba(53,231,237,.18);background:#031722;color:#eafcff;
+  min-height:40px;padding:10px 12px;
+}
+#adminPage button{transition:transform .16s ease,border-color .16s ease,background .16s ease}
+#adminPage button:active{transform:translateY(1px)}
+#adminPage .save-btn,#adminPage .staff-save-btn{
+  border-radius:12px;min-height:43px;font-weight:800;box-shadow:0 7px 18px rgba(16,190,202,.12)}
+#adminPage .owner-card{display:flex;align-items:center;gap:15px}
+#adminPage .owner-badge{border-radius:15px}
+#adminPage .owner-name{font-size:15px}
+#adminPage .admin-system-ok,#adminPage .admin-system-bad{border-radius:13px}
+#adminPage .admin-close-list{min-height:34px;border-radius:10px!important;font-size:10px!important}
+#adminPage [hidden]{display:none!important}
+@media(min-width:900px){
+  #adminPage .admin-nav{justify-content:space-between}
+  #adminPage .admin-overview{scroll-margin-top:150px}
+}
+@media(max-width:760px){
+  #adminPage{padding:8px 8px 84px}
+  #adminPage .admin-header{top:4px;min-height:62px;padding:9px 11px;border-radius:16px}
+  #adminPage .admin-brand-mark{width:39px;height:39px}
+  #adminPage .admin-brand b{font-size:14px}
+  #adminPage .admin-brand span{font-size:8px}
+  #adminPage .admin-live{display:none}
+  #adminPage .admin-nav{top:68px;margin:8px 0 12px;padding:5px;gap:5px}
+  #adminPage .admin-nav button{min-width:86px;min-height:39px;padding:8px 10px;font-size:10px}
+  #adminPage .admin-welcome{display:block;min-height:0;padding:16px;border-radius:17px}
+  #adminPage .admin-welcome h1{font-size:19px}
+  #adminPage .admin-welcome p{font-size:10px}
+  #adminPage .admin-security{margin-top:12px;min-width:0;text-align:right}
+  #adminPage .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #adminPage .admin-stat-card{min-height:88px;padding:12px!important}
+  #adminPage .admin-stat-card strong{font-size:22px}
+  #adminPage .admin-panel,#adminPage .owner-card{padding:14px!important;border-radius:16px!important}
+  #adminPage .section-head{align-items:flex-start;flex-wrap:wrap}
+  #adminPage .section-head>b,#adminPage .section-head>div>b{font-size:12px}
+  #adminPage .owner-card{flex-wrap:wrap}
+}
+@media(max-width:390px){
+  #adminPage .admin-header-actions{gap:4px}
+  #adminPage .admin-refresh{font-size:9px;padding:7px 8px!important}
+  #adminPage .admin-stats{gap:6px}
+  #adminPage .admin-stat-card strong{font-size:20px}
+}
