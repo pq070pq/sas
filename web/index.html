@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2">
 <link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1">
 <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-<script src="/assets/unified-radar-ui.js?v=20261128-radar-1" defer></script>\n<script src="/assets/radar-command-center.js?v=20261128-1" defer></script>
+<script src="/assets/unified-radar-ui.js?v=20261128-radar-1" defer></script>
+<script src="/assets/radar-command-center.js?v=20261128-1" defer></script>
 
 <link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1">
 <link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9">
@@ -20,7 +21,8 @@
 <link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1">
 <link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1">
 <link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1">
-<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-1">\n<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1">
+<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-1">
+<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1">
 <script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9" defer></script>
 <script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11" defer></script>
 
@@ -246,22 +248,34 @@
         <div><small>قيد المراقبة</small><b id="sasRadarWatchCount">—</b></div>
       </div>
       <div class="sas-rcc-actions">
-        <button type="button" class="sas-rcc-primary" onclick="runRadar(false)">⟳ ابدأ مسحًا جديدًا</button>
+        <button type="button" id="radarScanBtn" class="sas-rcc-primary">⟳ ابدأ مسحًا جديدًا</button>
         <button type="button" class="sas-rcc-secondary" onclick="switchTerminalTab('radar')">استعراض كل النتائج ←</button>
       </div>
     </div>
   </div>
   <div class="sas-rcc-lower">
     <div class="sas-rcc-filter-head"><b>استكشف حسب الاستراتيجية</b><span>تفتح النتائج مع تطبيق الفلتر مباشرة</span></div>
-    <div class="sas-rcc-filters" aria-label="فلاتر الرادار السريعة">
-      <button type="button" data-rcc-filter="all">الكل</button><button type="button" data-rcc-filter="momentum">⚡ الزخم</button><button type="button" data-rcc-filter="breakout">↗ الاختراق</button><button type="button" data-rcc-filter="reversal">◉ الارتداد</button><button type="button" data-rcc-filter="accumulation">◎ التجميع</button><button type="button" data-rcc-filter="short">⇧ ضغط شورت</button>
-    </div>
+    <nav class="sas-ur-filters sas-rcc-filters" aria-label="تصفية استراتيجيات الرادار">
+<button type="button" data-sas-radar-filter="all" aria-pressed="true" class="is-active">الكل</button>
+<button type="button" data-sas-radar-filter="momentum" aria-pressed="false">⚡ الزخم</button>
+<button type="button" data-sas-radar-filter="breakout" aria-pressed="false">↗ الاختراق</button>
+<button type="button" data-sas-radar-filter="reversal" aria-pressed="false">◉ الارتداد</button>
+<button type="button" data-sas-radar-filter="accumulation" aria-pressed="false">◎ التجميع</button>
+<button type="button" data-sas-radar-filter="short" aria-pressed="false">⇧ ضغط شورت</button>
+<button type="button" data-sas-radar-filter="intraday" aria-pressed="false">مضاربة</button>
+</nav>
     <details class="sas-rcc-how">
       <summary>كيف يعمل الرادار؟ <span>⌄</span></summary>
       <p>يبدأ باكتشاف الأسهم من مصادر البيانات المتاحة، ثم يزيل التكرار ويفحص شروط الاستراتيجية والسيولة والتأكيد الفني. لا تتحول الإشارة إلى فرصة مؤكدة إلا عند اجتياز شروطها، وتظهر البيانات غير المتاحة بوضوح دون تقدير أو اختلاق.</p>
     </details>
-    <div class="sas-rcc-results-head"><b>أحدث نتائج الرادار</b><span>تُحدّث من بيانات SAS PRO الحالية</span></div>
-    <div id="dashboardRadar" class="stock-grid"><div class="loading">جاري تحميل نتائج الرادار...</div></div>
+    <div id="sasUnifiedRadarRoot" class="sas-ur-integrated" data-filter="all" data-sort="score" data-view="cards" aria-label="نتائج الرادار الموحد">
+      <div class="sas-ur-controls"><input id="sasUnifiedRadarSearch" type="search" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم…" aria-label="البحث في نتائج الرادار"><select id="sasUnifiedRadarSort" aria-label="ترتيب النتائج"><option value="score">الأعلى تقييمًا</option><option value="change">أعلى تغير</option><option value="volume">الأعلى حجمًا</option></select></div>
+      <div class="sas-ur-toolbar"><span>النتائج الموحّدة • بيانات السعر والمصدر ووقت التحديث عند توفرها</span><div class="sas-ur-view"><button type="button" class="is-active" data-sas-ur-view="cards">بطاقات</button><button type="button" data-sas-ur-view="table">جدول</button></div></div>
+      <div class="sas-ur-results-head"><b>نتائج الرادار</b><span><b id="sasUnifiedRadarCount">0 سهم</b> من <b id="sasUnifiedRadarTotal">0</b> رمز فريد</span></div>
+      <div id="sasUnifiedRadarLifecycle" class="sas-ur-lifecycle">متابعة الفرص: —</div>
+      <div id="sasUnifiedRadarList" aria-live="polite"><div class="sas-ur-empty">جارٍ تحميل بيانات الرادار المحفوظة…</div></div>
+    </div>
+    <div id="dashboardRadar" class="sas-ur-legacy" aria-hidden="true"><div class="loading">جاري تحميل نتائج الرادار...</div></div>
   </div>
 </section>
         <div class="sas-insight-grid sas-insight-grid-single"><section class="sas-insight-panel"><div class="sas-insight-title"><span>📈</span><div><b>أعلى الأسهم حركة</b><small>فرص الرادار الفعلية • الشروط التي اجتازها كل سهم</small></div></div><div id="liveMovers" class="sas-live-movers"><div class="loading">جاري تحميل بيانات الرادار...</div></div></section></div>
@@ -278,21 +292,12 @@
         <div id="macroGrid" class="macro-grid"></div>
       </section>
       <section id="tab-radar" class="terminal-tab">
-        <section id="sasUnifiedRadarRoot" class="sas-unified-radar" data-filter="all" data-sort="score" data-view="cards" aria-labelledby="sasUnifiedRadarTitle">
-          <header class="sas-ur-heading">
-            <div><span class="sas-ur-kicker">SAS PRO • UNIFIED STOCK RADAR</span><h2 id="sasUnifiedRadarTitle">مركز الرادار الموحد</h2><p>مساحة واحدة لفرص الأسهم الأمريكية؛ الاستراتيجيات فلاتر عرض وليست رادارات نشر منفصلة.</p></div>
-            <button id="radarScanBtn" type="button" class="sas-ur-scan" aria-label="مسح الأسهم">⟳ مسح الأسهم الآن</button>
-          </header>
-          <div class="sas-ur-stats"><span class="sas-ur-stat">الأسهم المعروضة <b id="sasUnifiedRadarCount">0 سهم</b></span><span class="sas-ur-stat">إجمالي الرموز الفريدة <b id="sasUnifiedRadarTotal">0</b></span><span class="sas-ur-stat" id="sasUnifiedRadarLifecycle">متابعة الفرص: —</span></div>
-          <div class="sas-ur-controls"><input id="sasUnifiedRadarSearch" type="search" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم…" aria-label="البحث في نتائج الرادار"><select id="sasUnifiedRadarSort" aria-label="ترتيب النتائج"><option value="score">الأعلى تقييمًا</option><option value="change">أعلى تغير</option><option value="volume">الأعلى حجمًا</option></select></div>
-          <nav class="sas-ur-filters" aria-label="تصفية استراتيجيات الرادار">
-            <button type="button" data-sas-radar-filter="all" aria-pressed="true" class="is-active">الكل</button><button type="button" data-sas-radar-filter="momentum" aria-pressed="false">زخم</button><button type="button" data-sas-radar-filter="breakout" aria-pressed="false">اختراق</button><button type="button" data-sas-radar-filter="reversal" aria-pressed="false">ارتداد</button><button type="button" data-sas-radar-filter="accumulation" aria-pressed="false">تجميع</button><button type="button" data-sas-radar-filter="short" aria-pressed="false">ضغط شورت</button><button type="button" data-sas-radar-filter="intraday" aria-pressed="false">مضاربة</button>
-          </nav>
-          <div class="sas-ur-toolbar"><span>النتائج من بيانات SAS PRO الحالية • لا يتم اختلاق سعر أو مستوى غير متاح</span><div class="sas-ur-view"><button type="button" class="is-active" data-sas-ur-view="cards">بطاقات</button><button type="button" data-sas-ur-view="table">جدول</button></div></div>
-          <div id="sasUnifiedRadarList" aria-live="polite"><div class="sas-ur-empty">جارٍ تحميل بيانات الرادار المحفوظة…</div></div>
-        </section>
-        <div class="sas-ur-legacy" aria-hidden="true"><div id="radarLifecycle" class="radar-lifecycle"></div><div id="radarDiagnostics" class="diagnostics"></div><div id="radarCandidates" class="radar-candidates" hidden></div><div id="radarGrid" class="stock-grid"></div></div>
-      </section>
+  <div class="sas-radar-tab-redirect">
+    <b>تم توحيد الرادار في لوحة واحدة</b>
+    <p>كل عمليات المسح والفلاتر والنتائج أصبحت في مركز الرادار الرئيسي دون تكرار.</p>
+    <button type="button" class="sas-rcc-primary" onclick="switchTerminalTab('home')">العودة إلى لوحة الرادار الرئيسية</button>
+  </div>
+</section>
       <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • الرسم • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، الرسم، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div>
         <details class="sas-reading-guide">
           <summary><span>كيف أقرأ نتيجة التحليل؟</span><span class="sas-reading-guide-hint">شرح مبسط للمبتدئ</span></summary>
