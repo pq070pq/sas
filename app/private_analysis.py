@@ -681,7 +681,6 @@ async def build_private_analysis(symbol: str):
         )
         + "\n━━━━━━━━━━━━━━━━━━\n"
         f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
-        f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
         f"⭐ SAS Core: <b>{score_text}</b>   ⚠️ المخاطرة: <b>{risk_text}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "🎯 <b>الرصد الفني</b>\n"
