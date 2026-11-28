@@ -29,6 +29,18 @@ class UnifiedRadarUiWiringTests(unittest.TestCase):
         self.assertIn("document.querySelectorAll('[data-sas-radar-filter]')", script)
         self.assertIn("root.dataset.filter=filter.dataset.sasRadarFilter", script)
 
+    def test_mobile_radar_actions_do_not_clip_and_duplicate_card_is_hidden(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "web" / "assets" / "unified-radar-ui.css").read_text(encoding="utf-8")
+        script = (ROOT / "web" / "assets" / "unified-radar-ui.js").read_text(encoding="utf-8")
+        self.assertIn("ابدأ فحص الأسهم", html)
+        self.assertIn('id="sasRadarShowResultsBtn"', html)
+        self.assertIn("#tab-dashboard .spec-radar-card{display:none!important}", css)
+        self.assertIn("@media(max-width:820px)", css)
+        self.assertIn("overflow-wrap:anywhere", css)
+        self.assertIn("sasRadarShowResultsBtn", script)
+        self.assertIn("scrollIntoView", script)
+
     def test_legacy_dashboard_results_are_hidden_not_deleted(self):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardRadar" class="sas-ur-legacy"', html)
