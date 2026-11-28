@@ -225,9 +225,8 @@ async def publish_market_brief():
             "🧭 <b>قراءة الافتتاح</b>",
             f"⏱️ الافتتاح المنتظم: <b>09:30 ET</b> | قبل الافتتاح بـ <b>{minutes} دقيقة</b>",
             "📌 تعتمد النشرة على آخر البيانات الموثقة قبل الافتتاح، ولا تستبدل الرصد الفني للأسهم.",
-            "",
-            "📡 <b>SAS PRO</b>",
         ]
+        lines += report_footer(kind="market")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
         db.add(ScheduledReport(report_key=key))
         await db.commit()
