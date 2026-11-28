@@ -288,11 +288,11 @@ async def build_private_analysis(symbol: str):
                 ("RSI داعم", confirmation.get("rsi")),
                 ("ADX يدعم الاتجاه", confirmation.get("adx")),
             ]
-            check_text = "\\n".join(
+            check_text = "\n".join(
                 f"{'🟢' if ok else '⚪'} {html.escape(label)}"
                 for label, ok in checks
             )
-            target_text = "\\n".join(
+            target_text = "\n".join(
                 f"🎯 <b>الهدف {i}:</b> {_money(level)}"
                 for i, level in enumerate(targets[:3], 1)
             ) or "⚠️ لا يوجد هدف موثوق من البيانات الحالية."
@@ -300,41 +300,47 @@ async def build_private_analysis(symbol: str):
             state = html.escape(str(data.get("state") or "غير واضح"))
             risk = "مرتفع" if (data.get("atr_pct") or 0) >= 5 else "متوسط"
             return (
-                f"🚀 <b>SAS PRO | التحليل الكامل — {html.escape(pair)}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "📡 <b>مصدر البيانات: Binance Spot</b>\\n"
-                f"💵 السعر الحالي: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\\n"
-                f"🧭 الحالة: <b>{state}</b>   ⭐ SAS Score: <b>{score}/100</b>\\n"
-                f"⚠️ مستوى المخاطرة: <b>{risk}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "🎯 <b>الخطة المشروطة</b>\\n"
-                f"🔵 الدخول المرجعي: <b>{_money(entry)}</b>\\n"
-                f"🛑 الوقف: <b>{_money(stop)}</b>\\n"
-                f"{target_text}\\n"
-                f"⚖️ R:R للهدف الأول: <b>{rr_text}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "📊 <b>المؤشرات</b>\\n"
-                f"EMA20: <b>{_money(data.get('ema20'))}</b>\\n"
-                f"EMA50: <b>{_money(data.get('ema50'))}</b>\\n"
-                f"EMA200: <b>{_money(data.get('ema200'))}</b>\\n"
-                f"RSI 14: <b>{_num(rsi)}</b>\\n"
-                f"ADX 14: <b>{_num(data.get('adx14'))}</b>\\n"
-                f"ATR 14: <b>{_money(data.get('atr14'))}</b> ({_pct(data.get('atr_pct'))})\\n"
-                f"RVOL: <b>{_num(rvol, '×')}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "🧠 <b>لماذا ظهرت هذه الحالة؟</b>\\n"
-                f"{check_text}\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\\n"
-                "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\\n"
+                "\\n".join(report_header(
+                    "تحليل أصل رقمي",
+                    subtitle="Binance Spot • إطار ساعة",
+                    as_of=riyadh_timestamp(),
+                )) + "\\n"
+                "📡 <b>مصدر البيانات: Binance Spot</b>\n"
+                f"💵 السعر الحالي: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\n"
+                f"🧭 الحالة: <b>{state}</b>   ⭐ SAS Score: <b>{score}/100</b>\n"
+                f"⚠️ مستوى المخاطرة: <b>{risk}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "🎯 <b>الخطة المشروطة</b>\n"
+                f"🔵 الدخول المرجعي: <b>{_money(entry)}</b>\n"
+                f"🛑 الوقف: <b>{_money(stop)}</b>\n"
+                f"{target_text}\n"
+                f"⚖️ R:R للهدف الأول: <b>{rr_text}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "📊 <b>المؤشرات</b>\n"
+                f"EMA20: <b>{_money(data.get('ema20'))}</b>\n"
+                f"EMA50: <b>{_money(data.get('ema50'))}</b>\n"
+                f"EMA200: <b>{_money(data.get('ema200'))}</b>\n"
+                f"RSI 14: <b>{_num(rsi)}</b>\n"
+                f"ADX 14: <b>{_num(data.get('adx14'))}</b>\n"
+                f"ATR 14: <b>{_money(data.get('atr14'))}</b> ({_pct(data.get('atr_pct'))})\n"
+                f"RVOL: <b>{_num(rvol, '×')}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "🧠 <b>لماذا ظهرت هذه الحالة؟</b>\n"
+                f"{check_text}\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\n"
+                "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\n"
                 "⚠️ معلومات تعليمية فقط وليست توصية شراء أو بيع."
             )
         except Exception as exc:
             return (
-                f"🚀 <b>SAS PRO | التحليل الكامل — {html.escape(pair)}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "⚠️ تعذر الحصول على بيانات Binance Spot الحية.\\n"
-                f"الخطأ التقني: <code>{html.escape(type(exc).__name__)}</code>\\n"
+                "\\n".join(report_header(
+                    "تعذر تحليل الأصل الرقمي",
+                    subtitle="Binance Spot",
+                    as_of=riyadh_timestamp(),
+                )) + "\\n"
+                "⚠️ تعذر الحصول على بيانات Binance Spot الحية.\n"
+                f"الخطأ التقني: <code>{html.escape(type(exc).__name__)}</code>\n"
                 "لم يتم تخمين سعر أو هدف أو وقف."
             )
 
