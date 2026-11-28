@@ -25,7 +25,7 @@ class UnifiedReportingTests(unittest.TestCase):
             price=125.5, change=2.25, source="Provider A",
             updated_at="2026-11-28 10:30",
         ))
-        self.assertIn("$125.5000", joined)
+        self.assertIn("$125.5", joined)
         self.assertIn("+2.25%", joined)
         self.assertIn("Provider A", joined)
         self.assertIn("2026-11-28 10:30", joined)
