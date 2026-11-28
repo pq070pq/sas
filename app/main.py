@@ -706,7 +706,6 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
         report += [
             "",
             f"🕌 <b>الشرعية:</b> {esc(shariah.get('status_ar') or 'غير واضح / يحتاج تحقق')}",
-            "⛔ شرعية السهم مسؤوليتك — تحقق منها قبل التداول.",
         ]
 
     report += report_footer(kind="stock", shariah=bool(shariah))
