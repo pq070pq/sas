@@ -21,7 +21,7 @@ from .tradingview_mcp import discover_tradingview_mcp
 
 # رادار SAS PRO:
 # - السوق: NASDAQ + NYSE + AMEX
-# - السعر: $0.30 - $6.00 (حدود المستخدم المعتمدة)
+# - السعر: جميع مستويات الأسعار الموجبة؛ لا يوجد حد عام للسعر.
 # - لا نعتمد على نسبة الارتفاع وحدها؛ نبحث عن حركة مؤكدة أو تجميع قابل للقياس.
 # - Twelve Data ليس مصدر الرصد الأساسي ولا يُستهلك أثناء دورة الرادار.
 # - استراتيجية SAS: السلوك، التداول، RVOL، الدعم/المقاومة والثبات.
@@ -562,9 +562,8 @@ async def _apply_daily_momentum_filter(candidates):
     if threshold is None:
         return [], {"session_date": now.strftime("%Y-%m-%d"), "status": "outside_main_session"}
 
-    # The SAS PRO radar is intentionally scoped to US equities priced $0.30-$6.
-    # Drop out-of-range rows before requesting historical candles; the broad
-    # gainers feed can also include larger-cap names above this user's target.
+    # The unified SAS PRO radar accepts positive-priced US common equities at every price level.
+    # Exclude invalid quotes and unsupported security types before requesting candles.
     candidates = [
         row for row in candidates
         if _f(row.get("price") or row.get("regularMarketPrice") or row.get("current_price"), 0.0) > 0
@@ -579,9 +578,9 @@ async def _apply_daily_momentum_filter(candidates):
     # unavailable; other candidates continue through the keyless shared OHLCV
     # fallback chain. This repairs the RVOL gate without spending credits on
     # every discovered symbol.
-    # Spend the tightly capped Twelve Data fallback budget on the actual
-    # requested low-priced US equity universe, not larger-cap rows that may
-    # enter the broad gainers feed. This keeps the same maximum call count.
+    # Spend the tightly capped Twelve Data fallback budget on the strongest
+    # eligible US equity candidates across all price levels. Keep the same
+    # maximum call count so broader coverage does not drain the API allowance.
     fallback_candidates = [
         row for row in candidates
         if _f(row.get("price"), 0.0) > 0
@@ -634,16 +633,14 @@ async def _apply_daily_momentum_filter(candidates):
             change_pct = _f(row.get("change_pct"), 0)
             volume = _f(row.get("volume"), 0)
             market_cap = _f(row.get("market_cap"), 0)
-            if _is_gap_watch_candidate(row):
-                section = "gap_watch"
-            elif (
-                MIN_PRICE <= price <= MAX_PRICE
+            if (
+                price > 0
                 and change_pct >= 4.0
                 and volume >= 250_000.0
             ):
                 section = "early_mover"
             elif (
-                MIN_PRICE <= price <= MAX_PRICE
+                price > 0
                 and change_pct > MOMENTUM_SMALL_MIN_GAIN
                 and volume > MOMENTUM_SMALL_MIN_VOLUME
             ):
@@ -3470,7 +3467,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
             "discovery_source_errors": discovery_source_errors,
             "momentum_source": "Multi-source US movers + OHLCV staging",
         "momentum_rules": {
-            "small": {"price": "0.30-6.00", "change_pct": ">10", "volume": ">500000"},
+            "small": {"price": "any_positive", "change_pct": ">10", "volume": ">500000"},
             "large": {"market_cap": ">1B", "change_pct": ">3"},
             "rvol_formula": "today_volume / average_volume_last_10_sessions",
             "rvol_time_thresholds": MOMENTUM_RVOL_THRESHOLDS,
