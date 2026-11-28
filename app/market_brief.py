@@ -10,14 +10,13 @@ from .market import macro_quote, quote, _fred_index_quote, _stooq_quote
 from .market_calendar import market_status
 from .telegram import send_message
 from .db import SessionLocal, ScheduledReport
+from .reporting import report_header, report_footer, riyadh_timestamp
 
 RIYADH = ZoneInfo("Asia/Riyadh")
 ET = ZoneInfo("America/New_York")
 
 INTRO = """🕌 <b>اللهم صلِّ وسلم على نبينا محمد ﷺ</b>
-<b>بسم الله نبدأ</b> 🤲
-📡 <b>نشرة افتتاح السوق الأمريكي</b> 🇺🇸
-أهم الأخبار المؤثرة + نقاط حركة السوق قبل الافتتاح."""
+<b>بسم الله نبدأ</b> 🤲"""
 
 def _fmt_price(value):
     if value is None:
@@ -165,7 +164,12 @@ async def publish_market_brief():
 
         # اعرض فقط البيانات الحقيقية المتاحة، ولا تطبع حقولًا فارغة أو "غير متوفر".
         available_quotes = [(label, q) for label, q in quotes if q and q.get("price") is not None]
-        lines = [INTRO, "", "━━━━━━━━━━━━━━━━━━"]
+        lines = [INTRO, ""] + report_header(
+            "نشرة ما قبل افتتاح السوق الأمريكي",
+            subtitle="الأخبار والمؤشرات والأحداث الاقتصادية • لا تتضمن إشارات دخول للأسهم",
+            as_of=riyadh_timestamp(),
+            session="قبل الافتتاح",
+        )
         if available_quotes:
             lines += ["", "📊 <b>مؤشرات السوق قبل الافتتاح</b>"]
             for label, q in available_quotes:
