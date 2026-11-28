@@ -474,17 +474,31 @@ async def evaluate_radar_outcomes():
                     quote_source = str(q.get("source") or "").strip()
                     source_text = ""  # Provider names are internal diagnostics, not user-facing report content.
                     checked_at = utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+                    target_lines = report_header(
+                        "تحديث نتيجة فرصة الرادار",
+                        subtitle=f"{signal.symbol} • {'تحقق آخر هدف' if final else f'تحقق الهدف {idx}'}",
+                        as_of=riyadh_timestamp(),
+                    )
+                    target_lines += stock_identity(
+                        signal.symbol,
+                        strategy=str(payload.get("momentum_section") or payload.get("radar_type") or "الرادار الموحد"),
+                        status="تم تحقق هدف فعلي",
+                        price=price,
+                        change=payload.get("change_pct"),
+                        source=str(q.get("source") or "") or None,
+                        updated_at=str(q.get("datetime") or "") or None,
+                    )
+                    target_lines += [
+                        f"🎯 <b>الهدف المحقق:</b> {_money(target)}",
+                        f"📈 <b>العائد من دخول الرصد:</b> {((price / existing.entry_price) - 1.0) * 100.0:+.2f}%" if existing.entry_price and existing.entry_price > 0 else "📈 العائد: غير محسوب",
+                        f"🛡 <b>الوقف المحدّث:</b> {_money(existing.current_stop)}" if existing.current_stop is not None else "🛡 الوقف المحدّث: غير متوفر",
+                        f"🎯 <b>الهدف التالي:</b> {_money(next_target)}" if next_target is not None else "🏆 اكتملت جميع الأهداف المسجلة.",
+                        "📌 حالة الرصد: مستمر إذا استمر الزخم" if next_target is not None else "📌 حالة الرصد: اكتملت الأهداف المسجلة",
+                    ]
+                    target_lines += report_footer(kind="stock")
                     await send_message(
                         settings.telegram_channel_id,
-                        f"{title} — لسهم <b>${signal.symbol}</b>\n\n"
-                        f"💵 السعر الحالي: <b>{_money(price)}</b>"
-                        f"{profit_text}\n"
-                        f"🎯 الهدف المحقق: <b>{_money(target)}</b>"
-                        f"{stop_text}{next_text}\n"
-                        "━━━━━━━━━━━━━━━━━━\n"
-                        f"📌 حالة الرصد: <b>{'مستمر إذا استمر الزخم' if next_target is not None else 'اكتملت الأهداف المسجلة'}</b>\n"
-                        f"⏱ تم التحقق: <b>{checked_at}</b>\n\n"
-                        "📡 <b>SAS PRO</b>",
+                        "\\n".join(target_lines),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -516,14 +530,29 @@ async def evaluate_radar_outcomes():
                     except Exception:
                         logger.exception("Radar parent message stop edit failed: %s", signal.symbol)
 
+                    stop_lines = report_header(
+                        "إغلاق فرصة الرادار",
+                        subtitle=f"{signal.symbol} • تم تفعيل الوقف",
+                        as_of=riyadh_timestamp(),
+                    )
+                    stop_lines += stock_identity(
+                        signal.symbol,
+                        strategy=str(payload.get("momentum_section") or payload.get("radar_type") or "الرادار الموحد"),
+                        status="انتهت الفرصة عند الوقف",
+                        price=price,
+                        source=str(q.get("source") or "") or None,
+                        updated_at=str(q.get("datetime") or "") or None,
+                    )
+                    stop_lines += [
+                        f"🛡 <b>الوقف المفعّل:</b> {_money(existing.current_stop)}",
+                        f"🎯 <b>الأهداف المحققة:</b> {existing.achieved_target}",
+                        "🚫 <b>حالة الاستراتيجية:</b> ملغية",
+                        "📌 تم إنهاء المتابعة بعد رصد تفعيل الوقف فعليًا.",
+                    ]
+                    stop_lines += report_footer(kind="stock")
                     await send_message(
                         settings.telegram_channel_id,
-                        "❌ <b>لم تتحقق الفرصة</b> — \x24" + signal.symbol + "\n\n"
-                        f"💵 السعر عند الإنهاء: <b>{_money(price)}</b>\n"
-                        f"🛡 الوقف المفعّل: <b>{_money(existing.current_stop)}</b>\n"
-                        f"🎯 الأهداف المحققة: <b>{existing.achieved_target}</b>\n"
-                        "🚫 <b>الاستراتيجية ملغية</b>\n"
-                        "📌 لم يتحقق الهدف المطلوب وتم تفعيل الوقف، لذلك تم إنهاء الرصد.",
+                        "\\n".join(stop_lines),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -542,30 +571,20 @@ _radar_no_opportunity_announced = False
 _radar_no_opportunity_last_sent = 0.0
 _radar_seen = set()
 
-RADAR_STATUS = """📡 SAS PRO RADAR ⏳
-
-🟢 الرصد مستمر الآن... 🕒
-
-🛰️ نتابع السوق لحظة بلحظة
-📊 نفحص الأسهم والنماذج والسلوك
-🎯 لا يتم إرسال أي سهم إلا بعد تحقق الشروط المطلوبة
-
-⏳ لا توجد فرصة مؤكدة حاليًا
-
-🚨 عند ظهور فرصة مستوفية للشروط،
-سيتم إرسالها مباشرة هنا.
-
-⚠️ تحذير مهم
-📈 الأسهم المضاربية عالية المخاطر
-💰 قد تتغير الأسعار بسرعة وقد تحدث خسائر كبيرة
-🛑 لا تدخل بأموال لا تتحمل خسارتها
-
-🚨 هذا الرصد لأغراض تعليمية ومعلوماتية فقط،
-ولا يُعد توصية شراء أو بيع.
-قرار التداول وإدارة المخاطر مسؤولية المتداول 🚨
-
-⚡ SAS PRO ⚡
-الدقة أولًا • بدون مطاردة • بدون إشارات وهمية"""
+RADAR_STATUS = "\\n".join(
+    report_header(
+        "حالة الرادار الموحد",
+        subtitle="الرصد مستمر • لا تظهر الفرصة إلا بعد اجتياز شروطها",
+        as_of=riyadh_timestamp(),
+    )
+    + [
+        "🛰️ نتابع الأسهم الأمريكية ونراجع الحركة والسيولة والتأكيد الفني.",
+        "⏳ لا توجد فرصة مؤكدة حاليًا.",
+        "📨 عند ظهور فرصة مستوفية للشروط، سيظهر تقريرها ضمن القناة.",
+        "⚠️ الأسهم المضاربية عالية المخاطر وقد تتغير أسعارها بسرعة.",
+    ]
+    + report_footer(kind="stock")
+)
 
 
 def _compact_radar_report(symbol, quote_data, tech, classification, row):
