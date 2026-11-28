@@ -300,11 +300,11 @@ async def build_private_analysis(symbol: str):
             state = html.escape(str(data.get("state") or "غير واضح"))
             risk = "مرتفع" if (data.get("atr_pct") or 0) >= 5 else "متوسط"
             return (
-                "\\n".join(report_header(
+                "\n".join(report_header(
                     "تحليل أصل رقمي",
                     subtitle="Binance Spot • إطار ساعة",
                     as_of=riyadh_timestamp(),
-                )) + "\\n"
+                )) + "\n"
                 "📡 <b>مصدر البيانات: Binance Spot</b>\n"
                 f"💵 السعر الحالي: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\n"
                 f"🧭 الحالة: <b>{state}</b>   ⭐ SAS Score: <b>{score}/100</b>\n"
@@ -334,11 +334,11 @@ async def build_private_analysis(symbol: str):
             )
         except Exception as exc:
             return (
-                "\\n".join(report_header(
+                "\n".join(report_header(
                     "تعذر تحليل الأصل الرقمي",
                     subtitle="Binance Spot",
                     as_of=riyadh_timestamp(),
-                )) + "\\n"
+                )) + "\n"
                 "⚠️ تعذر الحصول على بيانات Binance Spot الحية.\n"
                 f"الخطأ التقني: <code>{html.escape(type(exc).__name__)}</code>\n"
                 "لم يتم تخمين سعر أو هدف أو وقف."
