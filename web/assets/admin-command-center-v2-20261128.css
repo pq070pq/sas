@@ -1,0 +1,97 @@
+/* SAS PRO Admin Command Center v2 — visual-only layer */
+#adminPage{
+  --adm-bg:#06111b;--adm-panel:#0a1b27;--adm-line:rgba(116,190,205,.16);
+  --adm-cyan:#53e3e1;--adm-muted:#8ca8b4;
+  width:min(1500px,100%);margin:0 auto;padding:22px clamp(12px,2vw,30px) 90px!important;
+  color:#eaf6fa;
+}
+#adminPage .admin-header{
+  position:relative;top:auto;z-index:4;display:flex;align-items:center;justify-content:space-between;
+  gap:18px;padding:18px 22px;margin:0 0 18px;border:1px solid var(--adm-line);
+  border-radius:22px;background:linear-gradient(115deg,rgba(11,34,48,.98),rgba(5,17,27,.98));
+  box-shadow:0 14px 38px rgba(0,0,0,.24);
+}
+#adminPage .admin-brand-mark{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#66eee5,#138e9a);color:#03171b;font-size:25px;font-weight:1000;
+  box-shadow:0 0 28px rgba(83,227,225,.16)}
+#adminPage .admin-brand b{font-size:17px;letter-spacing:.08em}
+#adminPage .admin-brand em{color:var(--adm-cyan);font-style:normal}
+#adminPage .admin-brand span{color:var(--adm-muted);font-size:11px}
+#adminPage .admin-live{border:1px solid rgba(46,215,153,.2);background:rgba(46,215,153,.07);padding:8px 12px;border-radius:30px}
+#adminPage .admin-refresh{min-height:40px;border:1px solid var(--adm-line);border-radius:12px;background:#102b38;color:#dff9fb;padding:8px 13px}
+#adminPage .admin-accordion{
+  display:grid;grid-template-columns:minmax(210px,250px) minmax(0,1fr);gap:8px 16px;
+  align-items:stretch;margin-top:0;direction:rtl;
+}
+#adminPage .admin-accordion-item{display:contents}
+#adminPage .admin-accordion-trigger{
+  grid-column:1;grid-row:auto;align-self:stretch;min-height:68px;padding:11px 13px;
+  border:1px solid var(--adm-line);border-radius:15px;background:linear-gradient(145deg,#0b202d,#071722);
+  box-shadow:0 7px 20px rgba(0,0,0,.16);transition:border-color .18s,background .18s,transform .18s;
+}
+#adminPage .admin-accordion-trigger:hover{border-color:rgba(83,227,225,.4);transform:translateY(-1px)}
+#adminPage .admin-accordion-trigger[aria-expanded=true]{
+  border-color:rgba(83,227,225,.55);background:linear-gradient(110deg,rgba(27,105,111,.34),rgba(8,31,43,.98));
+  box-shadow:inset -3px 0 0 var(--adm-cyan),0 8px 22px rgba(0,0,0,.2)
+}
+#adminPage .admin-accordion-icon{width:40px;height:40px;flex-basis:40px;border-radius:13px;background:rgba(83,227,225,.09);border-color:rgba(83,227,225,.18)}
+#adminPage .admin-accordion-copy b{font-size:13px}
+#adminPage .admin-accordion-copy small{font-size:9px;color:#8aa5b0}
+#adminPage .admin-accordion-chevron{color:var(--adm-cyan)}
+#adminPage .admin-accordion-body{
+  grid-column:2;grid-row:auto;display:grid;grid-template-rows:0fr;min-width:0;min-height:0;
+  opacity:0;overflow:hidden;transition:grid-template-rows .22s ease,opacity .18s ease;
+  border:1px solid transparent;border-radius:17px;
+}
+#adminPage .admin-accordion-body.open{
+  grid-template-rows:1fr;opacity:1;overflow:visible;border-color:var(--adm-line);
+  background:linear-gradient(145deg,rgba(8,25,36,.94),rgba(4,15,24,.98));
+  box-shadow:0 12px 30px rgba(0,0,0,.2)
+}
+#adminPage .admin-accordion-body>*{min-height:0;overflow:hidden}
+#adminPage .admin-accordion-body.open>*{overflow:visible}
+#adminPage .admin-accordion-body>.admin-overview,
+#adminPage .admin-accordion-body>.admin-panel,
+#adminPage .admin-accordion-body>.owner-card{
+  margin:0!important;border:0!important;border-radius:16px!important;background:transparent!important;box-shadow:none!important;
+}
+#adminPage .admin-accordion-body .admin-panel{padding:clamp(14px,2vw,24px)!important}
+#adminPage .admin-welcome{border:1px solid var(--adm-line);border-radius:16px;background:linear-gradient(110deg,#0c2c3a,#0a1b29);padding:22px}
+#adminPage .admin-welcome h1{font-size:clamp(20px,2.2vw,28px);margin:5px 0}
+#adminPage .admin-welcome p{color:var(--adm-muted)}
+#adminPage .admin-security{border:1px solid rgba(83,227,225,.18);border-radius:14px;background:rgba(83,227,225,.06);padding:12px}
+#adminPage .admin-alerts-panel{border:1px solid var(--adm-line);border-radius:16px}
+#adminPage .admin-stats{gap:10px}
+#adminPage .admin-stats>div{border:1px solid var(--adm-line);border-radius:15px;background:linear-gradient(145deg,#102936,#091923);padding:15px}
+#adminPage .admin-stats strong{color:var(--adm-cyan)}
+#adminPage .section-head{gap:12px;align-items:center}
+#adminPage .section-head b{font-size:14px}
+#adminPage .admin-panel input,#adminPage .admin-panel select,#adminPage .admin-panel textarea{
+  border-radius:11px!important;border-color:var(--adm-line)!important;background:#061722!important;color:#eaf6fa!important;
+}
+#adminPage .admin-panel button:not(.admin-accordion-trigger){
+  border-radius:11px;
+}
+#adminPage .staff-add-box,#adminPage .staff-permission-guide,#adminPage .deploy-status,
+#adminPage .media-admin-card,#adminPage .owner-card{
+  border-color:var(--adm-line)!important;border-radius:15px!important;
+}
+#adminPage .admin-accordion-body .admin-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){
+  #adminPage{padding:10px 9px 90px!important}
+  #adminPage .admin-header{position:sticky;top:4px;padding:12px;border-radius:16px;gap:8px;flex-wrap:wrap}
+  #adminPage .admin-brand-mark{width:40px;height:40px}
+  #adminPage .admin-brand span{font-size:9px}
+  #adminPage .admin-header-actions{gap:5px;flex-wrap:wrap}
+  #adminPage .admin-header-actions .admin-refresh{font-size:10px!important;padding:7px 9px!important;min-height:35px}
+  #adminPage .admin-accordion{display:flex;flex-direction:column;gap:7px}
+  #adminPage .admin-accordion-item{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--adm-line);border-radius:15px;background:linear-gradient(145deg,#0b202d,#071722)}
+  #adminPage .admin-accordion-trigger{min-height:58px;border:0;border-radius:0;box-shadow:none;padding:9px 11px}
+  #adminPage .admin-accordion-body{display:grid;grid-template-rows:0fr;grid-column:auto;border:0;border-radius:0}
+  #adminPage .admin-accordion-body.open{grid-template-rows:1fr;border-top:1px solid var(--adm-line);border-radius:0;background:transparent;box-shadow:none}
+  #adminPage .admin-accordion-body .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #adminPage .admin-accordion-body .admin-panel{padding:12px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #adminPage .admin-accordion-body,#adminPage .admin-accordion-trigger{transition:none}
+}
