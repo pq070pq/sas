@@ -75,7 +75,7 @@
   });
   root.querySelector('#sasUnifiedRadarSearch')?.addEventListener('input',render);
   root.querySelector('#sasUnifiedRadarSort')?.addEventListener('change',e=>{root.dataset.sort=e.target.value;render();});
-  root.querySelector('#sasUnifiedRadarScan')?.addEventListener('click',()=>{if(typeof runRadar==='function')runRadar();});
+  root.querySelector('#radarScanBtn')?.addEventListener('click',()=>{if(typeof runRadar==='function')runRadar();});
  }
  function init(){
   const root=document.getElementById(rootId);if(!root)return;
