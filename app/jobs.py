@@ -2014,52 +2014,42 @@ async def weekly_radar_report():
         run_gate_passed = sum(int(x.channel_gate_passed or 0) for x in runs)
         run_sent = sum(int(x.channel_sent or 0) for x in runs)
         run_errors = sum(int(x.errors or 0) for x in runs)
+        completed = len(reached) + len(stopped)
+        success_rate = (len(reached) / completed * 100.0) if completed else None
         lines = report_header(
             "التقرير الأسبوعي للرادار الموحد",
             subtitle=f"الفترة: {start} → {end}",
             as_of=riyadh_timestamp(),
         )
         lines += [
-            "🕛 موعد التقرير: السبت | 12:00 ظهرًا 🇸🇦",
+            "🕛 السبت | 12:00 ظهرًا 🇸🇦",
             "",
-            f"🔄 دورات الفحص المسجلة: <b>{len(runs)}</b>",
-            f"🔎 إجمالي المرشحين في دورات الفحص: <b>{run_candidates}</b>",
-            f"🧪 القائمة المختصرة: <b>{run_shortlist}</b>",
-            f"✅ اجتازت الفلاتر الفنية حسب سجلات الدورات: <b>{run_passed}</b>",
-            f"🛡️ اجتازت بوابة القناة حسب سجلات الدورات: <b>{run_gate_passed}</b>",
-            f"📨 رسائل القناة المرسلة حسب سجلات الدورات: <b>{run_sent}</b>",
-            f"⚠️ أخطاء الفحص المسجلة: <b>{run_errors}</b>",
+            "🔎 <b>نشاط الرادار</b>",
+            f"• دورات الفحص: <b>{len(runs)}</b> | المرشحون: <b>{run_candidates:,}</b>",
+            f"• اجتازت الفلاتر الفنية: <b>{run_passed:,}</b>",
+            f"• اجتازت بوابة القناة: <b>{run_gate_passed}</b> | الرسائل المرسلة: <b>{run_sent}</b>",
+            f"• أخطاء الفحص: <b>{run_errors}</b>",
             "",
-            f"📌 سجلات الأسهم المحفوظة في الرادار: <b>{len(signals)}</b>",
-            f"✅ إشارات اجتازت بوابة القناة: <b>{len(channel_qualified)}</b>",
-            f"🎯 حققت هدفًا فعليًا: <b>{len(reached)}</b>",
-            f"🛑 أوقفت/فشلت: <b>{len(stopped)}</b>",
-            f"⏳ لها سجل متابعة نشط: <b>{len(active)}</b>",
-            f"⌛ انتهت مدة الرصد دون هدف: <b>{len(expired_without_target)}</b>",
-            f"🧾 محفوظة دون سجل نتائج متابعة: <b>{len(untracked)}</b>",
+            "🎯 <b>نتائج الإشارات</b>",
+            f"• الأسهم المحفوظة: <b>{len(signals)}</b> | اجتازت بوابة القناة: <b>{len(channel_qualified)}</b>",
+            f"• حققت الهدف: <b>{len(reached)}</b> 🟢 | وقف/فشل: <b>{len(stopped)}</b> 🔴",
+            f"• متابعة نشطة: <b>{len(active)}</b> | انتهى الرصد دون هدف: <b>{len(expired_without_target)}</b>",
+            f"• دون سجل متابعة: <b>{len(untracked)}</b>",
+            f"📈 <b>نسبة تحقيق الهدف: {f'{success_rate:.1f}%' if success_rate is not None else 'لا توجد حالات مكتملة'}</b>",
             "",
-            "🧪 <b>جودة الرادار حسب Quality Score</b>",
+            "🏆 <b>الأسهم التي حققت أهدافها</b>",
         ]
-        for label in ("85-100", "75-84", "65-74", "under-65"):
-            q = quality_summary[label]
-            rate = f"{q['success_rate']:.1f}%" if q["success_rate"] is not None else "لا توجد حالات مكتملة"
-            lines.append(
-                f"• {label}: حققت هدفًا {q['success']} | فشل/وقف {q['failure']} | نشطة {q['active']} | منتهية بلا هدف {q['expired']} | غير مصنفة/غير متابعة {q['unclassified']} | نسبة الهدف {rate}"
-            )
-        lines.extend(["", "🏆 <b>الأسهم التي حققت أهدافها</b>"])
         if reached:
             lines.extend(
-                f"• {x.symbol} — تحقق الهدف {int(x.achieved_target)}"
-                + (f" — السعر الأخير المرصود {_money(x.current_price)}" if x.current_price else "")
+                f"• <b>{html.escape(str(x.symbol))}</b> — الهدف {int(x.achieved_target)}"
+                + (f" | آخر سعر مرصود {_money(x.current_price)}" if x.current_price is not None else "")
                 for x in reached
             )
         else:
             lines.append("• لا توجد حالات هدف محققة مسجلة.")
         lines += [
             "",
-            "━━━━━━━━━━━━━━━━━━",
-            "ℹ️ إجمالي الأسهم المحفوظة مأخوذ من radar_signals، ونتائج الأهداف من radar_outcomes، وتشخيص الفحص من radar_runs. السجل الذي لا يملك نتيجة متابعة لا يُحسب فشلًا ولا نجاحًا.",
-            "⚠️ نسبة الهدف = الإشارات التي لامست هدفًا ÷ (الإشارات التي لامست هدفًا + حالات الوقف). المنتهية بلا هدف والنشطة وغير المتابعة مستبعدة من المقام.",
+            "ℹ️ نسبة تحقيق الهدف = حالات الهدف ÷ (حالات الهدف + حالات الوقف). الحالات النشطة وغير المتابعة والمنتهية دون هدف مستبعدة.",
         ]
         lines += report_footer(kind="stock")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
