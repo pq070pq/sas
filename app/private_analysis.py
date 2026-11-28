@@ -10,6 +10,7 @@ from .smart_memory import dedupe_records
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze
 from .sec_edgar import sec_company_intelligence
 from .panwatch import gann_analysis
+from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
 
 
 def _safe_http_url(value):
@@ -182,7 +183,7 @@ def _format_news(news, ai=None):
             summary += " (مبني على العنوان فقط)"
         lines.append(f"  📝 <b>{label}:</b> {html.escape(summary[:240])}")
 
-    return "\\n".join(lines) if lines else "• لا توجد أخبار موثقة حديثة من المصادر المتاحة."
+    return "\n".join(lines) if lines else "• لا توجد أخبار موثقة حديثة من المصادر المتاحة."
 
 
 def _format_tipranks(tipranks, ai):
@@ -287,11 +288,11 @@ async def build_private_analysis(symbol: str):
                 ("RSI داعم", confirmation.get("rsi")),
                 ("ADX يدعم الاتجاه", confirmation.get("adx")),
             ]
-            check_text = "\\n".join(
+            check_text = "\n".join(
                 f"{'🟢' if ok else '⚪'} {html.escape(label)}"
                 for label, ok in checks
             )
-            target_text = "\\n".join(
+            target_text = "\n".join(
                 f"🎯 <b>الهدف {i}:</b> {_money(level)}"
                 for i, level in enumerate(targets[:3], 1)
             ) or "⚠️ لا يوجد هدف موثوق من البيانات الحالية."
@@ -299,41 +300,47 @@ async def build_private_analysis(symbol: str):
             state = html.escape(str(data.get("state") or "غير واضح"))
             risk = "مرتفع" if (data.get("atr_pct") or 0) >= 5 else "متوسط"
             return (
-                f"🚀 <b>SAS PRO | التحليل الكامل — {html.escape(pair)}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "📡 <b>مصدر البيانات: Binance Spot</b>\\n"
-                f"💵 السعر الحالي: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\\n"
-                f"🧭 الحالة: <b>{state}</b>   ⭐ SAS Score: <b>{score}/100</b>\\n"
-                f"⚠️ مستوى المخاطرة: <b>{risk}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "🎯 <b>الخطة المشروطة</b>\\n"
-                f"🔵 الدخول المرجعي: <b>{_money(entry)}</b>\\n"
-                f"🛑 الوقف: <b>{_money(stop)}</b>\\n"
-                f"{target_text}\\n"
-                f"⚖️ R:R للهدف الأول: <b>{rr_text}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "📊 <b>المؤشرات</b>\\n"
-                f"EMA20: <b>{_money(data.get('ema20'))}</b>\\n"
-                f"EMA50: <b>{_money(data.get('ema50'))}</b>\\n"
-                f"EMA200: <b>{_money(data.get('ema200'))}</b>\\n"
-                f"RSI 14: <b>{_num(rsi)}</b>\\n"
-                f"ADX 14: <b>{_num(data.get('adx14'))}</b>\\n"
-                f"ATR 14: <b>{_money(data.get('atr14'))}</b> ({_pct(data.get('atr_pct'))})\\n"
-                f"RVOL: <b>{_num(rvol, '×')}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "🧠 <b>لماذا ظهرت هذه الحالة؟</b>\\n"
-                f"{check_text}\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\\n"
-                "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\\n"
-                "⚠️ معلومات تعليمية فقط وليست توصية شراء أو بيع."
+                "\n".join(report_header(
+                    "تحليل أصل رقمي",
+                    subtitle="Binance Spot • إطار ساعة",
+                    as_of=riyadh_timestamp(),
+                )) + "\n"
+                "📡 <b>مصدر البيانات: Binance Spot</b>\n"
+                f"💵 السعر الحالي: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\n"
+                f"🧭 الحالة: <b>{state}</b>   ⭐ SAS Score: <b>{score}/100</b>\n"
+                f"⚠️ مستوى المخاطرة: <b>{risk}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "🎯 <b>الخطة المشروطة</b>\n"
+                f"🔵 الدخول المرجعي: <b>{_money(entry)}</b>\n"
+                f"🛑 الوقف: <b>{_money(stop)}</b>\n"
+                f"{target_text}\n"
+                f"⚖️ R:R للهدف الأول: <b>{rr_text}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "📊 <b>المؤشرات</b>\n"
+                f"EMA20: <b>{_money(data.get('ema20'))}</b>\n"
+                f"EMA50: <b>{_money(data.get('ema50'))}</b>\n"
+                f"EMA200: <b>{_money(data.get('ema200'))}</b>\n"
+                f"RSI 14: <b>{_num(rsi)}</b>\n"
+                f"ADX 14: <b>{_num(data.get('adx14'))}</b>\n"
+                f"ATR 14: <b>{_money(data.get('atr14'))}</b> ({_pct(data.get('atr_pct'))})\n"
+                f"RVOL: <b>{_num(rvol, '×')}</b>\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                "🧠 <b>لماذا ظهرت هذه الحالة؟</b>\n"
+                f"{check_text}\n"
+                "━━━━━━━━━━━━━━━━━━\n"
+                f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\n"
+                "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\n"
+                "\n".join(report_footer(kind="trading"))
             )
         except Exception as exc:
             return (
-                f"🚀 <b>SAS PRO | التحليل الكامل — {html.escape(pair)}</b>\\n"
-                "━━━━━━━━━━━━━━━━━━\\n"
-                "⚠️ تعذر الحصول على بيانات Binance Spot الحية.\\n"
-                f"الخطأ التقني: <code>{html.escape(type(exc).__name__)}</code>\\n"
+                "\n".join(report_header(
+                    "تعذر تحليل الأصل الرقمي",
+                    subtitle="Binance Spot",
+                    as_of=riyadh_timestamp(),
+                )) + "\n"
+                "⚠️ تعذر الحصول على بيانات Binance Spot الحية.\n"
+                f"الخطأ التقني: <code>{html.escape(type(exc).__name__)}</code>\n"
                 "لم يتم تخمين سعر أو هدف أو وقف."
             )
 
@@ -634,7 +641,7 @@ async def build_private_analysis(symbol: str):
         sec_financial_lines.append(f"• هامش صافي الربح: <b>{_pct(sec_fundamentals['net_margin_pct'])}</b>")
     if sec_fundamentals.get("liabilities_to_equity") is not None:
         sec_financial_lines.append(f"• الالتزامات / حقوق المساهمين: <b>{_num(sec_fundamentals['liabilities_to_equity'])}</b>")
-    sec_financial_text = "\\n".join(sec_financial_lines) if sec_financial_lines else "• لا تتوفر بيانات مالية منظمة من SEC لهذا الرمز."
+    sec_financial_text = "\n".join(sec_financial_lines) if sec_financial_lines else "• لا تتوفر بيانات مالية منظمة من SEC لهذا الرمز."
     ai_text = _format_ai(ai)
 
     news_text = _format_news(news, ai)
@@ -653,14 +660,26 @@ async def build_private_analysis(symbol: str):
         gann_lines.extend("• " + x for x in gann_data.get("method_notes", []))
     else:
         gann_lines.append("• بيانات تاريخية غير كافية لحساب الدورات بصورة مسؤولة.")
-    gann_text = "\\n".join(gann_lines)
+    gann_text = "\n".join(gann_lines)
 
     report = (
-        f"🚀 <b>SAS PRO | التحليل الخاص — {html.escape(symbol)}</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        "📌 <b>الحالة الحالية</b>\n"
-        f"💵 السعر: <b>{_money(price)}</b>   📈 التغير: <b>{_pct(change)}</b>\n"
-        f"🧭 السلوك: <b>{html.escape(behavior_display)}</b>\n"
+        "\n".join(
+            report_header(
+                "التحليل التفصيلي للسهم",
+                subtitle="تحليل متعدد المحاور • لا ينشئ إشارة مستقلة",
+                as_of=riyadh_timestamp(),
+            )
+            + stock_identity(
+                symbol,
+                strategy=str(tech.get("momentum_section") or tech.get("radar_type") or "الرادار الموحد"),
+                status=behavior_display,
+                price=price,
+                change=change,
+                source=str(quote_data.get("source") or "") or None,
+                updated_at=str(quote_data.get("datetime") or "") or None,
+            )
+        )
+        + "\n━━━━━━━━━━━━━━━━━━\n"
         f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
         f"⭐ SAS Core: <b>{score_text}</b>   ⚠️ المخاطرة: <b>{risk_text}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
@@ -693,6 +712,6 @@ async def build_private_analysis(symbol: str):
         "━━━━━━━━━━━━━━━━━━\n"
         f"🧠 <b>الخلاصة:</b> {html.escape(_evidence_summary(behavior_display, rvol_n, rsi14, score, stop_n, target1_n))}\n"
         f"{('🧾 <b>سبب الحالة:</b> ' + html.escape(str(sas_reason)) + chr(10)) if sas_reason else ''}"
-        "⚠️ <b>تنبيه:</b> معلومات تعليمية وإخبارية فقط، وليست توصية شراء أو بيع. قرار التداول وإدارة المخاطر مسؤولية المتداول."
     )
+    report += "\n" + "\n".join(report_footer(kind="stock"))
     return report.replace(chr(92) + "r" + chr(92) + "n", chr(10)).replace(chr(92) + "n", chr(10)).replace(chr(92) + "r", chr(13))

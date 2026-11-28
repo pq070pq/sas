@@ -7,6 +7,7 @@ import httpx
 
 from .config import settings
 from .telegram import send_message
+from .reporting import report_asset_header, report_footer, riyadh_timestamp
 from .market_calendar import market_status
 from .ai_radar import _providers, _extract_json
 
@@ -160,11 +161,8 @@ async def publish_holiday_news():
 
     translated = await _translate_batch(candidates)
     by_id = {str(x.get("id")): x for x in translated}
-    lines = [
-        "📰 <b>SAS PRO | موجز أخبار السوق</b>", "",
-        "🌙 <b>السوق الأمريكي في إجازة</b>",
-        "أهم المستجدات المؤثرة في الأسواق خلال الساعات الأخيرة:", "",
-    ]
+    lines = report_asset_header("موجز أخبار السوق أثناء العطلة", as_of=riyadh_timestamp())
+    lines += ["", "🌙 <b>السوق الأمريكي في إجازة</b>", "أهم المستجدات المؤثرة في الأسواق خلال الساعات الأخيرة:", ""]
     added = 0
     for i, item in enumerate(candidates, 1):
         tr = by_id.get(f"N{i}")
@@ -188,12 +186,7 @@ async def publish_holiday_news():
         added += 1
     if not added:
         return {"sent": False, "reason": "no materially relevant stock-market news"}
-    lines += [
-        "━━━━━━━━━━━━━━━━━━",
-        f"🕐 {datetime.now(ZoneInfo('Asia/Riyadh')).strftime('%Y-%m-%d %H:%M')} بتوقيت السعودية",
-        "",
-        "⚡ <b>SAS PRO</b>",
-    ]
+    lines += report_footer(kind="market")
     await send_message(settings.telegram_channel_id, "\n".join(lines))
     if len(_sent_news_keys) > 500:
         _sent_news_keys.clear()

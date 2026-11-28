@@ -9,6 +9,7 @@ from .market import macro_quote
 from .market_calendar import market_status
 from .telegram import send_message
 from .binance_spot import quote as binance_quote
+from .reporting import report_asset_header, report_footer, riyadh_timestamp
 
 RIYADH = ZoneInfo("Asia/Riyadh")
 
@@ -294,13 +295,8 @@ async def publish_market_update(reason: str = "تحديث السوق عبر مص
         except Exception:
             news = []
 
-    lines = [
-        "📰 <b>SAS PRO — تحديث السوق</b>",
-        "",
-        "ℹ️ <b>تحديث السوق عبر مصادر بديلة</b>",
-        "",
-        "📊 <b>مؤشرات السوق</b>",
-    ]
+    lines = report_asset_header("تحديث السوق والأخبار", as_of=riyadh_timestamp())
+    lines += ["", "ℹ️ <b>تحديث عبر مصادر بديلة</b>", "", "📊 <b>مؤشرات السوق</b>"]
     for label, q in rows:
         if not _valid_price(q.get("price")):
             continue
@@ -318,12 +314,7 @@ async def publish_market_update(reason: str = "تحديث السوق عبر مص
     else:
         lines.append("• لا تتوفر أخبار من مصدر الأخبار الاحتياطي حاليًا.")
 
-    lines += [
-        "",
-        f"🕐 {datetime.now(RIYADH).strftime('%Y-%m-%d %H:%M')} بتوقيت السعودية",
-        "",
-        "⚠️ تحديث معلوماتي للسوق، وليس توصية شراء أو بيع.",
-    ]
+    lines += report_footer(kind="market")
     await send_message(settings.telegram_channel_id, "\n".join(lines))
     return {
         "sent": True,
@@ -351,17 +342,13 @@ async def publish_btc_holiday_update():
         change_6h = await _btc_6h_change()
         if change_6h is None and _btc_previous_snapshot_price not in (None, 0):
             change_6h = ((price - _btc_previous_snapshot_price) / _btc_previous_snapshot_price) * 100
-        lines = [
-            "₿ <b>SAS PRO | رصد بيتكوين</b>",
-            "",
+        lines = report_asset_header("رصد بيتكوين", as_of=riyadh_timestamp())
+        lines += [
             f"💵 <b>السعر الحالي:</b> ${_fmt_price(price)}",
             *([f"📈 <b>التغير خلال 6 ساعات:</b> {_fmt_pct(change_6h)}"] if change_6h is not None else []),
             _btc_move_line(price, _btc_previous_snapshot_price),
-            "",
-            f"🕐 {datetime.now(RIYADH).strftime('%Y-%m-%d %H:%M')} بتوقيت السعودية",
-            "",
-            "⚡ <b>SAS PRO</b>",
         ]
+        lines += report_footer(kind="market")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
         _btc_last_sent_at = now
         _btc_previous_snapshot_price = price
@@ -407,10 +394,9 @@ async def publish_holiday_radar():
             period = "قبل الافتتاح"
         else:
             period = "نهاية الأسبوع"
-        lines = [
-            "🌙 <b>SAS PRO HOLIDAY RADAR</b>",
-            "",
-            f"🇺🇸 <b>الوضع : </b>{period}",
+        lines = report_asset_header("رادار العطلات • الأسواق والأصول", as_of=riyadh_timestamp())
+        lines += [
+            f"🇺🇸 <b>وضع السوق:</b> {period}",
             "",
             "📡 <b>الأسعار الحالية / آخر إغلاق</b> ✅",
             "",
@@ -461,13 +447,8 @@ async def publish_holiday_radar():
                 "⚡ <b>حركة قوية:</b> تعني أن تغير بيتكوين خلال 6 ساعات بلغ 3% أو أكثر.",
             ]
 
-        lines += [
-            "",
-            "🔄 <b>التحديث التالي بعد 6 ساعات</b>",
-            f"🕐 {datetime.now(RIYADH).strftime('%H:%M')} بتوقيت السعودية",
-            "",
-            "📡 رصد معلوماتي للأسعار أثناء عطلة السوق ⚠️",
-        ]
+        lines += ["", "🔄 <b>التحديث التالي بعد 6 ساعات</b>"]
+        lines += report_footer(kind="market")
 
         await send_message(settings.telegram_channel_id, "\n".join(lines))
         _last_snapshot_at = now
