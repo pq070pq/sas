@@ -41,6 +41,16 @@ class UnifiedRadarUiWiringTests(unittest.TestCase):
         self.assertIn("sasRadarShowResultsBtn", script)
         self.assertIn("scrollIntoView", script)
 
+    def test_scan_button_dynamic_label_stacks_title_and_subtitle(self):
+        css = (ROOT / "web" / "assets" / "unified-radar-ui.css").read_text(encoding="utf-8")
+        script = (ROOT / "web" / "assets" / "app-ticker-fix-20261015.js").read_text(encoding="utf-8")
+        self.assertIn("#sasRadarCommandCenter #radarScanBtn .radar-scan-copy", css)
+        self.assertIn("flex-direction:column", css)
+        self.assertIn(".radar-scan-copy b", css)
+        self.assertIn(".radar-scan-copy small", css)
+        self.assertIn("<b>مسح الأسهم</b><small>فحص الفرص الآن</small>", script)
+        self.assertNotIn("<b>مسح الأسهم</b><small>ابدأ فحص الفرص الآن</small>", script)
+
     def test_legacy_dashboard_results_are_hidden_not_deleted(self):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="dashboardRadar" class="sas-ur-legacy"', html)
