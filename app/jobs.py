@@ -661,7 +661,7 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
     lines = report_header(
         report_title,
         subtitle="تقرير فرصة سهم • " + radar_kind_label,
-        as_of=str(quote_data.get("datetime") or "") or None,
+        as_of=riyadh_timestamp(),
         session=str(row.get("session") or "") or None,
     )
     lines += stock_identity(
