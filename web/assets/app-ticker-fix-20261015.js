@@ -2964,11 +2964,9 @@ function renderAdminMonthlyReport(d){
  const pct=x=>x===null||x===undefined?'—':Number(x).toFixed(2)+'%';
  const ret=x=>x===null||x===undefined?'—':(Number(x)>0?'+':'')+Number(x).toFixed(2)+'%';
  const top=(d.top_symbols||[]).map(x=>'<span class="report-chip">'+esc(x.symbol)+' <b>'+n(x.count)+'</b></span>').join('')||'<span class="muted">لا توجد نتائج</span>';
- const period=d.period||{};
- const periodStart=period.start?new Date(period.start).toLocaleDateString('ar-SA'):'—';
- const periodEnd=period.end?new Date(period.end).toLocaleDateString('ar-SA'):'—';
+ const reportMonth=d.month||'—';
  document.getElementById('monthlyReport').innerHTML=
-  '<div class="report-toolbar"><div><b>📊 SAS PRO | تقرير الأداء الشهري</b><small>الفترة: '+esc(periodStart)+' — '+esc(periodEnd)+' • بيانات فعلية من قاعدة SAS PRO</small></div>'+
+  '<div class="report-toolbar"><div><b>📊 SAS PRO | تقرير الأداء الشهري</b><small>الشهر: '+esc(reportMonth)+' • بيانات فعلية من قاعدة SAS PRO</small></div>'+
   '<div class="report-month-actions"><input id="reportMonth" type="month" value="'+esc(d.month)+'"><button onclick="loadAdminMonthlyReport()">عرض</button></div></div>'+
   '<div class="report-grid">'+
    '<div><small>فرص الرادار المسجلة</small><strong>'+n(r.signals)+'</strong><em>مرسلة: '+n(r.sent)+'</em></div>'+
