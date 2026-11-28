@@ -35,6 +35,7 @@ logger.propagate = False
 
 from .radar_policy import is_confirmed_opportunity
 from .radar_targets import validate_bullish_plan
+from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
 
 
 
@@ -636,20 +637,28 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
     }
     radar_kind_label = radar_kind_labels.get(radar_kind, move_type)
     is_finviz_speculative = bool(row.get("finviz_speculative") or row.get("radar_type") == "intraday_speculative")
-    report_title = "🚀 <b>SAS PRO | تقرير سهم مضاربي</b>" if is_finviz_speculative else "⚡ <b>SAS PRO | تقرير رادار مؤهل 📡</b>"
-    lines = [
+    report_title = "فرصة رادار موحد"
+    report_status = "فرصة مؤكدة" if classification.get("opportunity_status") == "confirmed" else "مرشح تحت المراقبة"
+    lines = report_header(
         report_title,
-        f"🔹 <b>الرمز:</b> {html.escape(str(symbol))} 🇺🇸",
-        f"🏷️ <b>نوع الرصد:</b> {html.escape(radar_kind_label)}",
-        f"📈 <b>نوع الحركة:</b> {html.escape(move_type)}",
-    ]
+        subtitle="تقرير فرصة سهم • " + radar_kind_label,
+        as_of=str(quote_data.get("datetime") or "") or None,
+        session=str(row.get("session") or "") or None,
+    )
+    lines += stock_identity(
+        symbol,
+        strategy=radar_kind_label,
+        status=report_status,
+        price=price,
+        change=change,
+        source=str(quote_data.get("source") or row.get("live_price_source") or "") or None,
+        updated_at=str(quote_data.get("datetime") or "") or None,
+    )
+    lines.append("📈 <b>نوع الحركة:</b> " + html.escape(move_type))
     if is_finviz_speculative:
         lines.append("🧲 <b>فلتر المضاربة:</b> متوسط حجم &gt; 500K | Float &lt; 20M | RVOL &gt; 2 | ارتفاع ≥ 5%")
         lines.append("ℹ️ <b>مصدر الاكتشاف:</b> Finviz؛ السعر الحي والتأكيد النهائي من SAS PRO")
-    if price is not None:
-        lines.append(f"💵 <b>السعر:</b> ${fmt_number(price, 4)}")
-    if change is not None:
-        lines.append(f"📊 <b>الارتفاع:</b> {fmt_number(change, 2)}%")
+    # Price/change/source are rendered once in the shared stock identity block.
     if float_shares is not None:
         lines.append(f"📦 <b>الأسهم المتاحة (Float):</b> {float_text}")
     if rvol is not None:
@@ -716,7 +725,7 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
             ),
             "📚 <b>مصدر الحدث:</b> Yahoo Finance — تحقق من إفصاح الشركة قبل اتخاذ القرار.",
         ]
-    lines.append("⚠️ لا يُعد توصية شراء أو بيع، ويبقى قرار التداول وإدارة المخاطر مسؤوليتك ⛔")
+    lines += report_footer(kind="stock")
     return "\n".join(lines)
 
 
@@ -1986,10 +1995,13 @@ async def weekly_radar_report():
         run_gate_passed = sum(int(x.channel_gate_passed or 0) for x in runs)
         run_sent = sum(int(x.channel_sent or 0) for x in runs)
         run_errors = sum(int(x.errors or 0) for x in runs)
-        lines = [
-            "📊 <b>SAS PRO | التقرير الأسبوعي</b>",
-            f"📅 الفترة: {start} → {end}",
-            "🕛 السبت | 12:00 ظهرًا 🇸🇦",
+        lines = report_header(
+            "التقرير الأسبوعي للرادار الموحد",
+            subtitle=f"الفترة: {start} → {end}",
+            as_of=riyadh_timestamp(),
+        )
+        lines += [
+            "🕛 موعد التقرير: السبت | 12:00 ظهرًا 🇸🇦",
             "",
             f"🔄 دورات الفحص المسجلة: <b>{len(runs)}</b>",
             f"🔎 إجمالي المرشحين في دورات الفحص: <b>{run_candidates}</b>",
@@ -2029,8 +2041,8 @@ async def weekly_radar_report():
             "━━━━━━━━━━━━━━━━━━",
             "ℹ️ إجمالي الأسهم المحفوظة مأخوذ من radar_signals، ونتائج الأهداف من radar_outcomes، وتشخيص الفحص من radar_runs. السجل الذي لا يملك نتيجة متابعة لا يُحسب فشلًا ولا نجاحًا.",
             "⚠️ نسبة الهدف = الإشارات التي لامست هدفًا ÷ (الإشارات التي لامست هدفًا + حالات الوقف). المنتهية بلا هدف والنشطة وغير المتابعة مستبعدة من المقام.",
-            "لا يعد هذا التقرير توصية شراء أو بيع ويبقى قرار التداول وإدارة المخاطر مسؤولية المتداول ⚠️",
         ]
+        lines += report_footer(kind="stock")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
         db.add(ScheduledReport(report_key=report_key))
         await db.commit()
