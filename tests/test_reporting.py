@@ -37,6 +37,8 @@ class UnifiedReportingTests(unittest.TestCase):
         self.assertIn("شرعية السهم مسؤوليتك", stock)
         self.assertNotIn("شرعية السهم", market)
         self.assertIn("تحديث معلوماتي", market)
+        trading = "\\n".join(report_footer(kind="trading"))
+        self.assertIn("قرار التداول وإدارة المخاطر", trading)
 
     def test_header_has_consistent_brand_and_metadata(self):
         joined = "\n".join(report_header(
