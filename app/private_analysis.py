@@ -330,7 +330,7 @@ async def build_private_analysis(symbol: str):
                 "━━━━━━━━━━━━━━━━━━\n"
                 f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\n"
                 "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\n"
-                "⚠️ معلومات تعليمية فقط وليست توصية شراء أو بيع."
+                "\\n".join(report_footer(kind="trading"))
             )
         except Exception as exc:
             return (
