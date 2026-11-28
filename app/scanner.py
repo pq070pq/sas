@@ -531,17 +531,16 @@ def _classify_momentum_candidate(row):
     change_pct = _f(row.get("change_pct"), 0)
     volume = _f(row.get("volume"), 0)
     market_cap = _f(row.get("market_cap"), 0)
-    # Preserve the established small-stock classification first. The early
-    # staging lane only labels candidates that have not already qualified as
-    # standard small momentum, so boundary and downstream section logic stay
-    # backward-compatible.
+    # Preserve the established momentum classification first. The early
+    # staging lane labels candidates that have not already qualified for
+    # standard momentum, independent of nominal share price.
     if (
         price > 0
         and change_pct > MOMENTUM_SMALL_MIN_GAIN
         and volume > MOMENTUM_SMALL_MIN_VOLUME
     ):
         return "small"
-    # Early staging lane: admit low-priced US names before a 10% daily run,
+    # Early staging lane: admit US names before a 10% daily run,
     # but keep them as candidates only; final confirmation gates remain intact.
     if (
         price > 0
@@ -601,7 +600,7 @@ async def _apply_daily_momentum_filter(candidates):
         early_setup = 1 if section in {"early_mover", "movement", "small"} else 0
         liquid = min(volume, 10_000_000.0) / 10_000_000.0
         in_price_range = 1
-        # Lexicographic priority keeps in-range/moderate/liquid candidates ahead
+        # Lexicographic priority keeps moderate/liquid candidates ahead
         # of runaway gainers; volume breaks ties without dominating the ranking.
         return (in_price_range, moderate_move, early_setup, liquid, -abs(change_pct - 12.0))
 
@@ -982,7 +981,7 @@ async def discover_low_price_stocks(price_min=None, price_max=None):
             _discover_twelvedata(client, price_min, price_max),
             _discover_panwatch(client, price_min, price_max),
             _discover_licensed_market_data(client, price_min, price_max),
-            discover_tradingview_mcp(price_min, price_max),
+            discover_tradingview_mcp(),
             return_exceptions=True,
         )
 
