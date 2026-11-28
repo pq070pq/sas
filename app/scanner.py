@@ -21,7 +21,7 @@ from .tradingview_mcp import discover_tradingview_mcp
 
 # رادار SAS PRO:
 # - السوق: NASDAQ + NYSE + AMEX
-# - السعر: $0.30 - $6.00 (حدود المستخدم المعتمدة)
+# - السعر: جميع مستويات الأسعار الموجبة؛ لا يوجد حد عام للسعر.
 # - لا نعتمد على نسبة الارتفاع وحدها؛ نبحث عن حركة مؤكدة أو تجميع قابل للقياس.
 # - Twelve Data ليس مصدر الرصد الأساسي ولا يُستهلك أثناء دورة الرادار.
 # - استراتيجية SAS: السلوك، التداول، RVOL، الدعم/المقاومة والثبات.
@@ -62,6 +62,18 @@ _candle_cache = SmartMemory(_CANDLE_CACHE_TTL, max_items=96)
 _panwatch_semaphore = asyncio.Semaphore(6)
 _twelvedata_fallback_semaphore = asyncio.Semaphore(1)
 _twelve_data_quota_exhausted = False
+
+
+def _price_matches_bounds(price, price_min=None, price_max=None):
+    """Apply optional price bounds; the unified US stock universe is unbounded by price."""
+    value = _f(price, 0.0)
+    if value <= 0:
+        return False
+    if price_min is not None and value < float(price_min):
+        return False
+    if price_max is not None and value > float(price_max):
+        return False
+    return True
 
 
 def _f(value, default=0.0):
@@ -519,20 +531,19 @@ def _classify_momentum_candidate(row):
     change_pct = _f(row.get("change_pct"), 0)
     volume = _f(row.get("volume"), 0)
     market_cap = _f(row.get("market_cap"), 0)
-    # Preserve the established small-stock classification first. The early
-    # staging lane only labels candidates that have not already qualified as
-    # standard small momentum, so boundary and downstream section logic stay
-    # backward-compatible.
+    # Preserve the established momentum classification first. The early
+    # staging lane labels candidates that have not already qualified for
+    # standard momentum, independent of nominal share price.
     if (
-        MIN_PRICE <= price <= MAX_PRICE
+        price > 0
         and change_pct > MOMENTUM_SMALL_MIN_GAIN
         and volume > MOMENTUM_SMALL_MIN_VOLUME
     ):
         return "small"
-    # Early staging lane: admit low-priced US names before a 10% daily run,
+    # Early staging lane: admit US names before a 10% daily run,
     # but keep them as candidates only; final confirmation gates remain intact.
     if (
-        MIN_PRICE <= price <= MAX_PRICE
+        price > 0
         and change_pct >= 4.0
         and volume >= 250_000.0
     ):
@@ -550,22 +561,15 @@ async def _apply_daily_momentum_filter(candidates):
     if threshold is None:
         return [], {"session_date": now.strftime("%Y-%m-%d"), "status": "outside_main_session"}
 
-    # The SAS PRO radar is intentionally scoped to US equities priced $0.30-$6.
-    # Drop out-of-range rows before requesting historical candles; the broad
-    # gainers feed can also include larger-cap names above this user's target.
+    # The unified SAS PRO radar accepts positive-priced US common equities at every price level.
+    # Exclude invalid quotes and unsupported security types before requesting candles.
     candidates = [
         row for row in candidates
-        if (
-            MIN_PRICE <= _f(
-                row.get("price") or row.get("regularMarketPrice") or row.get("current_price"),
-                0.0,
-            ) <= MAX_PRICE
-            or _is_gap_watch_candidate(row)
-        )
+        if _f(row.get("price") or row.get("regularMarketPrice") or row.get("current_price"), 0.0) > 0
         and not _is_excluded_security(row)
     ]
     if not candidates:
-        return [], {"session_date": now.strftime("%Y-%m-%d"), "status": "no_candidates_in_price_range"}
+        return [], {"session_date": now.strftime("%Y-%m-%d"), "status": "no_valid_priced_equity_candidates"}
 
     semaphore = asyncio.Semaphore(12)
 
@@ -573,12 +577,12 @@ async def _apply_daily_momentum_filter(candidates):
     # unavailable; other candidates continue through the keyless shared OHLCV
     # fallback chain. This repairs the RVOL gate without spending credits on
     # every discovered symbol.
-    # Spend the tightly capped Twelve Data fallback budget on the actual
-    # requested low-priced US equity universe, not larger-cap rows that may
-    # enter the broad gainers feed. This keeps the same maximum call count.
+    # Spend the tightly capped Twelve Data fallback budget on the strongest
+    # eligible US equity candidates across all price levels. Keep the same
+    # maximum call count so broader coverage does not drain the API allowance.
     fallback_candidates = [
         row for row in candidates
-        if MIN_PRICE <= _f(row.get("price"), 0.0) <= MAX_PRICE
+        if _f(row.get("price"), 0.0) > 0
         and _is_allowed_exchange(row)
         and not _is_excluded_security(row)
         and row.get("symbol")
@@ -595,8 +599,8 @@ async def _apply_daily_momentum_filter(candidates):
         moderate_move = 1 if 4.0 <= change_pct <= 25.0 else 0
         early_setup = 1 if section in {"early_mover", "movement", "small"} else 0
         liquid = min(volume, 10_000_000.0) / 10_000_000.0
-        in_price_range = 1 if MIN_PRICE <= price <= MAX_PRICE else 0
-        # Lexicographic priority keeps in-range/moderate/liquid candidates ahead
+        in_price_range = 1
+        # Lexicographic priority keeps moderate/liquid candidates ahead
         # of runaway gainers; volume breaks ties without dominating the ranking.
         return (in_price_range, moderate_move, early_setup, liquid, -abs(change_pct - 12.0))
 
@@ -628,16 +632,14 @@ async def _apply_daily_momentum_filter(candidates):
             change_pct = _f(row.get("change_pct"), 0)
             volume = _f(row.get("volume"), 0)
             market_cap = _f(row.get("market_cap"), 0)
-            if _is_gap_watch_candidate(row):
-                section = "gap_watch"
-            elif (
-                MIN_PRICE <= price <= MAX_PRICE
+            if (
+                price > 0
                 and change_pct >= 4.0
                 and volume >= 250_000.0
             ):
                 section = "early_mover"
             elif (
-                MIN_PRICE <= price <= MAX_PRICE
+                price > 0
                 and change_pct > MOMENTUM_SMALL_MIN_GAIN
                 and volume > MOMENTUM_SMALL_MIN_VOLUME
             ):
@@ -688,7 +690,7 @@ async def _apply_daily_momentum_filter(candidates):
     }
 
 
-async def _discover_licensed_market_data(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def _discover_licensed_market_data(client, price_min=None, price_max=None):
     """Optional adapter for a licensed market-data feed.
 
     The provider must be explicitly configured through LICENSED_MARKET_DATA_URL
@@ -724,7 +726,7 @@ async def _discover_licensed_market_data(client, price_min=MIN_PRICE, price_max=
         symbol = str(row.get("symbol") or row.get("ticker") or "").upper().strip()
         price = _f(row.get("price") if row.get("price") is not None else row.get("last"), 0)
         volume = _f(row.get("volume") if row.get("volume") is not None else row.get("day_volume"), 0)
-        if not symbol or price <= 0 or volume <= 0 or not (price_min <= price <= price_max):
+        if not symbol or price <= 0 or volume <= 0 or not _price_matches_bounds(price, price_min, price_max):
             continue
         exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
         if exchange not in ALLOWED_EXCHANGES:
@@ -741,7 +743,7 @@ async def _discover_licensed_market_data(client, price_min=MIN_PRICE, price_max=
         })
     return out
 
-async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def _discover_us_exchanges(client, price_min=None, price_max=None):
     """Public exchange screener; query exchanges concurrently with bounded timeouts."""
     excluded_words = (
         "WARRANT", "RIGHT", "UNIT", "PREFERRED", "ETF",
@@ -786,7 +788,7 @@ async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRIC
                 continue
             if any(word in name.upper() for word in excluded_words):
                 continue
-            if not (price_min <= price <= price_max):
+            if price <= 0 or not _price_matches_bounds(price, price_min, price_max):
                 continue
             if volume <= 0:
                 continue
@@ -809,7 +811,7 @@ async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRIC
     )
     return [row for group in groups if isinstance(group, list) for row in group]
 
-async def _discover_openterminal(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def _discover_openterminal(client, price_min=None, price_max=None):
     """Secondary live screener source from the bundled OpenTerminal service."""
     base = settings.openterminal_api_url.rstrip("/")
     if not base:
@@ -834,7 +836,7 @@ async def _discover_openterminal(client, price_min=MIN_PRICE, price_max=MAX_PRIC
         exchange = _normalize_exchange(row.get("exchange"))
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("price"), -1)
-        if exchange not in ALLOWED_EXCHANGES or not symbol or not (price_min <= price <= price_max):
+        if exchange not in ALLOWED_EXCHANGES or not symbol or price <= 0 or not _price_matches_bounds(price, price_min, price_max):
             continue
         out.append({
             "symbol": symbol,
@@ -848,7 +850,7 @@ async def _discover_openterminal(client, price_min=MIN_PRICE, price_max=MAX_PRIC
         })
     return out
 
-async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def _discover_twelvedata(client, price_min=None, price_max=None):
     # Optional fallback only. /market_movers may require a higher plan.
     if not (settings.twelve_data_api_key or settings.twelve_data_api_keys):
         return []
@@ -875,7 +877,7 @@ async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE)
             exchange = "US"
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("last"), -1)
-        if symbol and price_min <= price <= price_max:
+        if symbol and price > 0 and _price_matches_bounds(price, price_min, price_max):
             out.append({
                 "symbol": symbol,
                 "name": row.get("name") or symbol,
@@ -910,7 +912,7 @@ def _panwatch_discovery_rows(payload):
     return [row for row in current if isinstance(row, dict)] if isinstance(current, list) else []
 
 
-async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def _discover_panwatch(client, price_min=None, price_max=None):
     base = settings.panwatch_base_url.rstrip("/")
     try:
         r = await client.get(
@@ -939,7 +941,7 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
     for row in rows:
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("price"), -1)
-        if not symbol or not (price_min <= price <= price_max):
+        if not symbol or price <= 0 or not _price_matches_bounds(price, price_min, price_max):
             continue
         exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
         # PanWatch US discovery is explicitly scoped to the US market and its
@@ -951,7 +953,7 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
     return out
 
 
-async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
+async def discover_low_price_stocks(price_min=None, price_max=None):
     global _last_discovery_diagnostics
     """Build a broad, keyless US universe and stage candidates by evidence.
 
@@ -979,7 +981,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             _discover_twelvedata(client, price_min, price_max),
             _discover_panwatch(client, price_min, price_max),
             _discover_licensed_market_data(client, price_min, price_max),
-            discover_tradingview_mcp(price_min, price_max),
+            discover_tradingview_mcp(),
             return_exceptions=True,
         )
 
@@ -1028,7 +1030,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             volume = _f(row.get("volume"), 0)
             if not symbol or _is_excluded_security(row):
                 continue
-            if not (price_min <= price <= price_max) or volume <= 0:
+            if price <= 0 or not _price_matches_bounds(price, price_min, price_max) or volume <= 0:
                 continue
             current = merged.get(symbol)
             # Preserve the Finviz lane tag even when another provider supplies
@@ -2713,14 +2715,14 @@ async def discover_market_movers():
     """Return verified US-equity movers independently of the SAS confirmation gate."""
     source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "finviz")
     async with httpx.AsyncClient(timeout=min(float(settings.panwatch_timeout_seconds), 10.0)) as client:
-        # The movers panel has its own $0.30–$15 universe; do not inherit
-        # the strategy scanner's narrower $0.30–$6 candidate range.
+        # The movers panel uses the same unbounded positive-price US-equity universe
+        # as the unified strategy scanner.
         results = await asyncio.gather(
-            _discover_us_exchanges(client, 0.30, 15.00),
-            _discover_openterminal(client, 0.30, 15.00),
-            _discover_twelvedata(client, 0.30, 15.00),
-            _discover_panwatch(client, 0.30, 15.00),
-            _discover_licensed_market_data(client, 0.30, 15.00),
+            _discover_us_exchanges(client),
+            _discover_openterminal(client),
+            _discover_twelvedata(client),
+            _discover_panwatch(client),
+            _discover_licensed_market_data(client),
             _discover_finviz_speculative(client),
             return_exceptions=True,
         )
@@ -2742,7 +2744,7 @@ async def discover_market_movers():
             price = _f(row.get("price"), 0)
             change = _f(row.get("change_pct"), float("nan"))
             volume = _f(row.get("volume"), 0)
-            if not symbol or _is_excluded_security(row) or not (0.30 <= price <= 15.00):
+            if not symbol or _is_excluded_security(row) or price <= 0:
                 continue
             if not (change == change) or change in (float("inf"), float("-inf")) or change == 0:
                 continue
@@ -2758,10 +2760,10 @@ async def discover_market_movers():
     gainers = sorted((x for x in rows if x["change_pct"] > 0), key=lambda x: x["change_pct"], reverse=True)[:8]
     losers = sorted((x for x in rows if x["change_pct"] < 0), key=lambda x: x["change_pct"])[:8]
     return {"available": bool(rows), "assets": gainers + losers, "gainers": gainers, "losers": losers,
-            "price_min": 0.30, "price_max": 15.00, "market_session": "US",
+            "price_min": None, "price_max": None, "market_session": "US", "price_scope": "all_positive_prices",
             "market_scope": "NASDAQ+NYSE+AMEX+US-scoped feeds",
             "source": "market_data_providers",
-            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة للأسهم الأمريكية ضمن نطاق 0.30–15 دولارًا. تحقق من اتصال مزودي بيانات السوق."}
+            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة للأسهم الأمريكية. تحقق من اتصال مزودي بيانات السوق."}
 
 
 async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callback=None):
@@ -3464,7 +3466,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
             "discovery_source_errors": discovery_source_errors,
             "momentum_source": "Multi-source US movers + OHLCV staging",
         "momentum_rules": {
-            "small": {"price": "0.30-6.00", "change_pct": ">10", "volume": ">500000"},
+            "small": {"price": "any_positive", "change_pct": ">10", "volume": ">500000"},
             "large": {"market_cap": ">1B", "change_pct": ">3"},
             "rvol_formula": "today_volume / average_volume_last_10_sessions",
             "rvol_time_thresholds": MOMENTUM_RVOL_THRESHOLDS,

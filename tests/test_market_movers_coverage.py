@@ -13,6 +13,8 @@ class MarketMoversCoverageTests(unittest.TestCase):
                     {"symbol": "NAS1", "name": "Nasdaq One", "price": 1.2, "change_pct": 8, "volume": 900_000, "exchange": "NASDAQ"},
                     {"symbol": "NYS1", "name": "NYSE One", "price": 2.2, "change_pct": 5, "volume": 800_000, "exchange": "NYSE"},
                     {"symbol": "AMX1", "name": "AMEX One", "price": 3.2, "change_pct": -4, "volume": 700_000, "exchange": "AMEX"},
+                    {"symbol": "HIGH1", "name": "High Priced One", "price": 1250.0, "change_pct": 7, "volume": 300_000, "exchange": "NASDAQ"},
+                    {"symbol": "PENNY1", "name": "Penny One", "price": 0.05, "change_pct": 9, "volume": 400_000, "exchange": "NYSE"},
                 ])),
                 patch("app.scanner._discover_openterminal", new=AsyncMock(return_value=[])),
                 patch("app.scanner._discover_twelvedata", new=AsyncMock(return_value=[
@@ -30,10 +32,11 @@ class MarketMoversCoverageTests(unittest.TestCase):
         result = asyncio.run(run())
         symbols = {row["symbol"] for row in result["assets"]}
         self.assertTrue(result["available"])
-        self.assertEqual(symbols, {"NAS1", "NYS1", "AMX1", "US1", "FIN1"})
+        self.assertEqual(symbols, {"NAS1", "NYS1", "AMX1", "US1", "FIN1", "HIGH1", "PENNY1"})
         self.assertEqual(result["market_session"], "US")
-        self.assertEqual(result["price_min"], 0.30)
-        self.assertEqual(result["price_max"], 15.00)
+        self.assertIsNone(result["price_min"])
+        self.assertIsNone(result["price_max"])
+        self.assertEqual(result["price_scope"], "all_positive_prices")
 
     def test_movers_sources_use_the_full_movers_price_range(self):
         async def run():
@@ -53,7 +56,7 @@ class MarketMoversCoverageTests(unittest.TestCase):
                 await scanner.discover_market_movers()
                 for item in patches[:5]:
                     item.new.assert_awaited_once()
-                    self.assertEqual(item.new.await_args.args[1:], (0.30, 15.00))
+                    self.assertEqual(item.new.await_args.args[1:], ())
 
         asyncio.run(run())
 
