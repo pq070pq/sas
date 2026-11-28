@@ -87,10 +87,10 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
         f"🪙 <b>الأسهم الحرة:</b> {int(float(candidate['float_shares'])):,}",
     ]
     if news_line:
-        lines += ["", "📰 <b>الخبر المرتبط</b>", news_line.lstrip("\\n")]
+        lines += ["", "📰 <b>الخبر المرتبط</b>", news_line.lstrip("\n")]
         lines.append("ℹ️ الخبر مرتبط بالسهم ولا يعني أنه سبب الحركة.")
     lines += report_footer(kind="stock")
-    report = "\\n".join(lines)
+    report = "\n".join(lines)
     return report, result
 
 
@@ -296,7 +296,7 @@ def speculative_expiry_reason(opportunity_session_date: str, current_session_dat
 
 
 def _configured_keys(primary: str, plural: str) -> list[str]:
-    values = str(getattr(settings, plural, "") or "").replace("\\n", ",").replace(";", ",").split(",")
+    values = str(getattr(settings, plural, "") or "").replace("\n", ",").replace(";", ",").split(",")
     keys = [item.strip() for item in values if item.strip()]
     first = str(getattr(settings, primary, "") or "").strip()
     if first:
