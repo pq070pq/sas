@@ -1,0 +1,88 @@
+/* SAS PRO Unified UI Foundation v1
+   Presentation-only layer. Keep legacy behavior and IDs intact during migration. */
+:root{
+  color-scheme:dark;
+  --sas-bg:#050d17;
+  --sas-surface:#0a1725;
+  --sas-surface-raised:#0e2031;
+  --sas-surface-soft:rgba(12,29,45,.78);
+  --sas-border:rgba(124,174,199,.17);
+  --sas-border-active:rgba(69,211,232,.42);
+  --sas-text:#edf5fa;
+  --sas-text-muted:#91a7b7;
+  --sas-accent:#4bd8e8;
+  --sas-accent-strong:#28bdd4;
+  --sas-positive:#28d69a;
+  --sas-negative:#ff6c7e;
+  --sas-warning:#e8bd69;
+  --sas-radius-sm:10px;
+  --sas-radius-md:16px;
+  --sas-radius-lg:22px;
+  --sas-shadow-panel:0 14px 34px rgba(0,0,0,.2);
+  --sas-space-1:4px;
+  --sas-space-2:8px;
+  --sas-space-3:12px;
+  --sas-space-4:16px;
+  --sas-space-5:20px;
+  --sas-space-6:24px;
+  --sas-motion:160ms ease;
+}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--sas-bg);color:var(--sas-text)}
+#terminalPage{--sas-local-gap:clamp(12px,2vw,20px)}
+#terminalPage .terminal-main{display:grid;gap:var(--sas-local-gap)}
+#terminalPage .terminal-tab{min-width:0}
+#terminalPage .terminal-tab>section,
+#terminalPage .terminal-tab>.terminal-panel-head,
+#terminalPage .terminal-tab>.search-terminal,
+#terminalPage .terminal-tab>.short-squeeze-page{margin-block-end:var(--sas-space-4)}
+#terminalPage :where(.sas-insight-panel,.sas-insight-grid,.spec-radar-card,.ssi-history-panel,.ssi-filings-panel,.ssi-data-overview,.radar-lifecycle,.diagnostics){
+  min-width:0;
+}
+#terminalPage :where(.sas-insight-panel,.ssi-history-panel,.ssi-filings-panel){
+  border-radius:var(--sas-radius-md);
+}
+#terminalPage :where(button,input,select,textarea){font:inherit}
+#terminalPage :where(button){
+  transition:transform var(--sas-motion),border-color var(--sas-motion),background-color var(--sas-motion),box-shadow var(--sas-motion);
+  touch-action:manipulation;
+}
+#terminalPage :where(button:not(:disabled)):active{transform:translateY(1px)}
+#terminalPage :where(button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible){
+  outline:2px solid var(--sas-accent);
+  outline-offset:3px;
+}
+#terminalPage :where(input,select,textarea){
+  max-width:100%;
+  border-radius:var(--sas-radius-sm);
+}
+#terminalPage :where(.stock-card,.metric-card,.macro-card,.ssi-source-card){
+  border-radius:var(--sas-radius-md);
+}
+#terminalPage :where(.stock-card,.metric-card,.macro-card){
+  box-shadow:var(--sas-shadow-panel);
+}
+#terminalPage :where(.eyebrow,.sas-profile-eyebrow){
+  letter-spacing:.08em;
+}
+#terminalPage :where(.loading,.empty-state,[role="status"]){
+  line-height:1.75;
+}
+#terminalPage .terminal-panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sas-space-3);
+  flex-wrap:wrap;
+}
+#terminalPage .terminal-panel-head h2{margin-block:4px}
+@media(max-width:640px){
+  #terminalPage .terminal-main{padding-inline:10px!important}
+  #terminalPage .terminal-panel-head{align-items:stretch}
+  #terminalPage .terminal-panel-head>*{min-width:0}
+  #terminalPage :where(.stock-grid,.metric-grid,.macro-grid){min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  #terminalPage *,#terminalPage *::before,#terminalPage *::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
