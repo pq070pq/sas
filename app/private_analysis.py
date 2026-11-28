@@ -183,7 +183,7 @@ def _format_news(news, ai=None):
             summary += " (مبني على العنوان فقط)"
         lines.append(f"  📝 <b>{label}:</b> {html.escape(summary[:240])}")
 
-    return "\\n".join(lines) if lines else "• لا توجد أخبار موثقة حديثة من المصادر المتاحة."
+    return "\n".join(lines) if lines else "• لا توجد أخبار موثقة حديثة من المصادر المتاحة."
 
 
 def _format_tipranks(tipranks, ai):
@@ -330,7 +330,7 @@ async def build_private_analysis(symbol: str):
                 "━━━━━━━━━━━━━━━━━━\n"
                 f"📌 <b>الخلاصة:</b> {html.escape(str(data.get('takeaway') or 'لا توجد خلاصة كافية.'))}\n"
                 "ℹ️ الأهداف والوقف مستويات حسابية من بيانات Binance Spot وليست ضمانًا للسعر المستقبلي.\n"
-                "\\n".join(report_footer(kind="trading"))
+                "\n".join(report_footer(kind="trading"))
             )
         except Exception as exc:
             return (
@@ -641,7 +641,7 @@ async def build_private_analysis(symbol: str):
         sec_financial_lines.append(f"• هامش صافي الربح: <b>{_pct(sec_fundamentals['net_margin_pct'])}</b>")
     if sec_fundamentals.get("liabilities_to_equity") is not None:
         sec_financial_lines.append(f"• الالتزامات / حقوق المساهمين: <b>{_num(sec_fundamentals['liabilities_to_equity'])}</b>")
-    sec_financial_text = "\\n".join(sec_financial_lines) if sec_financial_lines else "• لا تتوفر بيانات مالية منظمة من SEC لهذا الرمز."
+    sec_financial_text = "\n".join(sec_financial_lines) if sec_financial_lines else "• لا تتوفر بيانات مالية منظمة من SEC لهذا الرمز."
     ai_text = _format_ai(ai)
 
     news_text = _format_news(news, ai)
@@ -660,10 +660,10 @@ async def build_private_analysis(symbol: str):
         gann_lines.extend("• " + x for x in gann_data.get("method_notes", []))
     else:
         gann_lines.append("• بيانات تاريخية غير كافية لحساب الدورات بصورة مسؤولة.")
-    gann_text = "\\n".join(gann_lines)
+    gann_text = "\n".join(gann_lines)
 
     report = (
-        "\\n".join(
+        "\n".join(
             report_header(
                 "التحليل التفصيلي للسهم",
                 subtitle="تحليل متعدد المحاور • لا ينشئ إشارة مستقلة",
@@ -679,8 +679,8 @@ async def build_private_analysis(symbol: str):
                 updated_at=str(quote_data.get("datetime") or "") or None,
             )
         )
-        + "\\n━━━━━━━━━━━━━━━━━━\\n"
-        f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\\n"
+        + "\n━━━━━━━━━━━━━━━━━━\n"
+        f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
         f"📊 RVOL: <b>{rvol_text}{rvol_note}</b>   📉 RSI: <b>{rsi_text}</b>\n"
         f"⭐ SAS Core: <b>{score_text}</b>   ⚠️ المخاطرة: <b>{risk_text}</b>\n"
         "━━━━━━━━━━━━━━━━━━\n"
@@ -714,5 +714,5 @@ async def build_private_analysis(symbol: str):
         f"🧠 <b>الخلاصة:</b> {html.escape(_evidence_summary(behavior_display, rvol_n, rsi14, score, stop_n, target1_n))}\n"
         f"{('🧾 <b>سبب الحالة:</b> ' + html.escape(str(sas_reason)) + chr(10)) if sas_reason else ''}"
     )
-    report += "\\n" + "\\n".join(report_footer(kind="stock"))
+    report += "\n" + "\n".join(report_footer(kind="stock"))
     return report.replace(chr(92) + "r" + chr(92) + "n", chr(10)).replace(chr(92) + "n", chr(10)).replace(chr(92) + "r", chr(13))
