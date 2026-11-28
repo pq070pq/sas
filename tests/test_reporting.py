@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from app.reporting import report_footer, report_header, stock_identity
 
@@ -39,6 +40,17 @@ class UnifiedReportingTests(unittest.TestCase):
         self.assertIn("تحديث معلوماتي", market)
         trading = "\n".join(report_footer(kind="trading"))
         self.assertIn("قرار التداول وإدارة المخاطر", trading)
+
+    def test_weekly_report_uses_compact_four_section_layout(self):
+        source = (Path(__file__).resolve().parents[1] / "app" / "jobs.py").read_text(encoding="utf-8")
+        start = source.index("async def weekly_radar_report():")
+        block = source[start:]
+        self.assertIn("🔎 <b>نشاط الرادار</b>", block)
+        self.assertIn("🎯 <b>نتائج الإشارات</b>", block)
+        self.assertIn("🏆 <b>الأسهم التي حققت أهدافها</b>", block)
+        self.assertIn("نسبة تحقيق الهدف", block)
+        self.assertNotIn("جودة الرادار حسب Quality Score", block)
+        self.assertIn("len(reached) + len(stopped)", block)
 
     def test_header_has_consistent_brand_and_metadata(self):
         joined = "\n".join(report_header(
