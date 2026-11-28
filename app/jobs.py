@@ -498,7 +498,7 @@ async def evaluate_radar_outcomes():
                     target_lines += report_footer(kind="stock")
                     await send_message(
                         settings.telegram_channel_id,
-                        "\\n".join(target_lines),
+                        "\n".join(target_lines),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -552,7 +552,7 @@ async def evaluate_radar_outcomes():
                     stop_lines += report_footer(kind="stock")
                     await send_message(
                         settings.telegram_channel_id,
-                        "\\n".join(stop_lines),
+                        "\n".join(stop_lines),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -571,7 +571,7 @@ _radar_no_opportunity_announced = False
 _radar_no_opportunity_last_sent = 0.0
 _radar_seen = set()
 
-RADAR_STATUS = "\\n".join(
+RADAR_STATUS = "\n".join(
     report_header(
         "حالة الرادار الموحد",
         subtitle="الرصد مستمر • لا تظهر الفرصة إلا بعد اجتياز شروطها",
