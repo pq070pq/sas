@@ -6,14 +6,33 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UnifiedRadarUiWiringTests(unittest.TestCase):
+    def test_single_radar_root_is_inside_the_command_center(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('id="sasUnifiedRadarRoot"'), 1)
+        self.assertEqual(html.count('id="sasRadarCommandCenter"'), 1)
+        command_center = html.split('id="sasRadarCommandCenter"', 1)[1].split("</section>", 1)[0]
+        self.assertIn('id="sasUnifiedRadarRoot"', command_center)
+        self.assertIn('id="sasUnifiedRadarList"', command_center)
+
     def test_scan_button_id_matches_the_javascript_binding(self):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         script = (ROOT / "web" / "assets" / "unified-radar-ui.js").read_text(encoding="utf-8")
-
         self.assertEqual(html.count('id="radarScanBtn"'), 1)
-        self.assertIn("root.querySelector('#radarScanBtn')", script)
-        self.assertIn("typeof runRadar==='function')runRadar()", script)
+        self.assertIn("document.getElementById('radarScanBtn')", script)
+        self.assertIn("typeof runRadar==='function')runRadar(false)", script)
         self.assertNotIn("#sasUnifiedRadarScan", script)
+
+    def test_strategy_filters_control_the_integrated_radar(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web" / "assets" / "unified-radar-ui.js").read_text(encoding="utf-8")
+        self.assertIn('data-sas-radar-filter="all"', html)
+        self.assertIn("document.querySelectorAll('[data-sas-radar-filter]')", script)
+        self.assertIn("root.dataset.filter=filter.dataset.sasRadarFilter", script)
+
+    def test_legacy_dashboard_results_are_hidden_not_deleted(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="dashboardRadar" class="sas-ur-legacy"', html)
+        self.assertIn('id="radarGrid" class="stock-grid"', html)
 
 
 if __name__ == "__main__":

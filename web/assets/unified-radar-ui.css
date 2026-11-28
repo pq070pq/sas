@@ -47,3 +47,21 @@
 @media(max-width:640px){#sasUnifiedRadarRoot .sas-ur-heading{flex-direction:column}#sasUnifiedRadarRoot .sas-ur-scan{width:100%}#sasUnifiedRadarRoot .sas-ur-controls{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-grid{grid-template-columns:1fr}#sasUnifiedRadarRoot .sas-ur-levels{grid-template-columns:repeat(4,minmax(0,1fr))}#sasUnifiedRadarRoot .sas-ur-toolbar{align-items:flex-start;flex-direction:column}}
 
 .sas-ur-legacy{display:none!important}
+
+
+/* Integrated single-panel layout: radar visual, status, controls and results */
+#sasRadarCommandCenter{margin:16px 0 22px}
+#sasRadarCommandCenter .sas-rcc-lower{border-top:1px solid rgba(107,177,198,.15);padding-top:17px}
+#sasRadarCommandCenter .sas-rcc-filters{margin:0 0 8px}
+#sasRadarCommandCenter #sasUnifiedRadarRoot{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+#sasRadarCommandCenter #sasUnifiedRadarRoot .sas-ur-controls{margin:10px 0}
+#sasRadarCommandCenter #sasUnifiedRadarRoot .sas-ur-toolbar{margin:8px 0 12px}
+#sasRadarCommandCenter .sas-ur-results-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;color:#d9edf5;font-size:12px}
+#sasRadarCommandCenter .sas-ur-results-head span{color:#8eabba;font-size:10px}
+#sasRadarCommandCenter .sas-ur-lifecycle{color:#8ba9b9;font-size:10px;margin:0 0 10px}
+#sasRadarCommandCenter .sas-ur-filters button{flex:0 0 auto;border:1px solid rgba(96,190,211,.2);border-radius:30px;background:#0b2232;color:#a9c7d5;padding:8px 12px;font-size:11px;cursor:pointer}
+#sasRadarCommandCenter .sas-ur-filters button.is-active{background:#153b47;border-color:#31c7b9;color:#eafffc}
+.sas-radar-tab-redirect{margin:18px 0;padding:22px;border:1px solid rgba(76,190,210,.25);border-radius:18px;background:linear-gradient(145deg,#0a1c2a,#061321);color:#eaf7fc;text-align:center}
+.sas-radar-tab-redirect p{color:#9bb2c1;font-size:13px;line-height:1.8}
+.sas-radar-tab-redirect button{border:1px solid #39c9dd;border-radius:12px;padding:12px 18px;background:#126b8a;color:#f2fdff}
+@media(max-width:640px){#sasRadarCommandCenter .sas-ur-results-head{align-items:flex-start;flex-direction:column}}

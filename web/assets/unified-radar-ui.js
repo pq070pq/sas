@@ -39,7 +39,7 @@
   const list=root.querySelector('#sasUnifiedRadarList');if(!list)return;
   root.querySelector('#sasUnifiedRadarCount').textContent=items.length.toLocaleString('ar-SA')+' سهم';
   root.querySelector('#sasUnifiedRadarTotal').textContent=all.length.toLocaleString('ar-SA');
-  root.querySelectorAll('[data-sas-radar-filter]').forEach(b=>{const on=b.dataset.sasRadarFilter===active;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on));});
+  document.querySelectorAll('[data-sas-radar-filter]').forEach(b=>{const on=b.dataset.sasRadarFilter===active;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on));});
   const s=state(),last=s?.radarLifecycle||{active:[],history:[]};
   root.querySelector('#sasUnifiedRadarLifecycle').textContent='فرص متابعة: '+(last.active||[]).length+' • سجل سابق: '+(last.history||[]).length;
   if(!items.length){list.innerHTML='<div class="sas-ur-empty"><b>'+(all.length?'لا توجد نتائج مطابقة للفلاتر':'لا توجد فرص محفوظة حاليًا')+'</b><p>'+(all.length?'غيّر الاستراتيجية أو كلمة البحث لعرض بقية الأسهم.':'يمكنك تشغيل مسح جديد؛ لن نعرض بيانات سعرية غير متاحة.')+'</p></div>';return;}
@@ -59,7 +59,7 @@
  }
  function bind(){
   const root=document.getElementById(rootId);if(!root||root.dataset.bound)return;root.dataset.bound='1';
-  root.addEventListener('click',e=>{
+  document.addEventListener('click',e=>{
    const filter=e.target.closest('[data-sas-radar-filter]');if(filter){root.dataset.filter=filter.dataset.sasRadarFilter;render();return;}
    const view=e.target.closest('[data-sas-ur-view]');if(view){root.dataset.view=view.dataset.sasUrView;root.querySelectorAll('[data-sas-ur-view]').forEach(b=>b.classList.toggle('is-active',b===view));render();return;}
    const action=e.target.closest('[data-sas-ur-action]');if(!action)return;
@@ -75,7 +75,7 @@
   });
   root.querySelector('#sasUnifiedRadarSearch')?.addEventListener('input',render);
   root.querySelector('#sasUnifiedRadarSort')?.addEventListener('change',e=>{root.dataset.sort=e.target.value;render();});
-  root.querySelector('#radarScanBtn')?.addEventListener('click',()=>{if(typeof runRadar==='function')runRadar();});
+  document.getElementById('radarScanBtn')?.addEventListener('click',()=>{if(typeof runRadar==='function')runRadar(false);});
  }
  function init(){
   const root=document.getElementById(rootId);if(!root)return;
