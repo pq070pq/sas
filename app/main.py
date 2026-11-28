@@ -43,6 +43,7 @@ from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
 from .radar_targets import validate_bullish_plan
+from .reporting import report_header, report_footer, stock_identity
 from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
@@ -548,15 +549,23 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
         "technical_breakout": "اختراق فني",
         "accumulation": "تجميع مبكر",
     }
-    report = [f"🚀 <b>SAS PRO RADAR | {esc(radar_type_labels.get(radar_type, 'تقرير الرادار'))}</b>", ""]
-    report += [
-        f"💎 <b>السهم:</b> {esc(symbol.upper())}",
-        f"💵 <b>السعر:</b> {_money(price) if price is not None else 'غير متاح'}"
-        + (f"  |  {'🟢' if change >= 0 else '🔴'} <b>{change:+.2f}%</b>" if change is not None else ""),
-        f"🌊 <b>RVOL:</b> {rvol:.2f}×" if rvol is not None else "",
-        f"🧭 <b>الحالة:</b> {esc(status)}",
-    ]
-    report = [line for line in report if line != ""]
+    report = report_header(
+        "فرصة رادار موحد",
+        subtitle=radar_type_labels.get(radar_type, "تقرير فرصة سهم"),
+        as_of=str(first(q.get("datetime"), q.get("updated_at")) or "") or None,
+        session=str(first(q.get("session"), tech.get("session")) or "") or None,
+    )
+    report += stock_identity(
+        symbol,
+        strategy=radar_type_labels.get(radar_type, "استراتيجية الرادار"),
+        status=status,
+        price=price,
+        change=change,
+        source=str(first(q.get("source"), tech.get("live_price_source")) or "") or None,
+        updated_at=str(first(q.get("datetime"), q.get("updated_at")) or "") or None,
+    )
+    if rvol is not None:
+        report.append(f"🌊 <b>RVOL:</b> {rvol:.2f}×")
 
     report += ["", "━━━━━━━━━━━━━━━━━━", "", "📰 <b>لماذا يتحرك السهم؟</b>"]
     if catalysts:
@@ -700,13 +709,7 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
             "⛔ شرعية السهم مسؤوليتك — تحقق منها قبل التداول.",
         ]
 
-    report += [
-        "",
-        "━━━━━━━━━━━━━━━━━━",
-        "",
-        "⚠️ هذا التقرير معلوماتي وتعليمي فقط، وليس توصية شراء أو بيع. قرار التداول وإدارة المخاطر مسؤولية المتداول.",
-        "📡 <b>SAS PRO</b>",
-    ]
+    report += report_footer(kind="stock", shariah=bool(shariah))
     return "\n".join(report)
 
 def _money(value):
