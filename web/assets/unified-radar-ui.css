@@ -65,3 +65,36 @@
 .sas-radar-tab-redirect p{color:#9bb2c1;font-size:13px;line-height:1.8}
 .sas-radar-tab-redirect button{border:1px solid #39c9dd;border-radius:12px;padding:12px 18px;background:#126b8a;color:#f2fdff}
 @media(max-width:640px){#sasRadarCommandCenter .sas-ur-results-head{align-items:flex-start;flex-direction:column}}
+
+
+/* Mobile/Telegram WebView hardening: prevent RTL button clipping and duplicate radar cards */
+#tab-dashboard .spec-radar-card{display:none!important}
+#sasRadarCommandCenter .sas-rcc-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:10px}
+#sasRadarCommandCenter .sas-rcc-actions button{
+ display:flex;align-items:center;justify-content:center;
+ box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+ min-height:48px;padding:12px 16px;
+ white-space:normal;overflow-wrap:anywhere;word-break:normal;
+ text-align:center;line-height:1.55;direction:rtl;overflow:visible;
+}
+#sasRadarCommandCenter .sas-rcc-copy{min-width:0;width:100%}
+#sasRadarCommandCenter .sas-rcc-copy h2,
+#sasRadarCommandCenter .sas-rcc-copy p{overflow-wrap:anywhere;word-break:normal}
+#sasRadarCommandCenter .sas-rcc-filters{max-width:100%;overscroll-behavior-inline:contain}
+#sasRadarCommandCenter .sas-rcc-lower,
+#sasRadarCommandCenter #sasUnifiedRadarRoot{min-width:0;max-width:100%}
+#sasRadarCommandCenter #sasUnifiedRadarSearch{direction:rtl;text-align:right}
+@media(max-width:820px){
+ #sasRadarCommandCenter .sas-rcc-main{grid-template-columns:minmax(0,1fr);gap:16px}
+ #sasRadarCommandCenter .sas-rcc-visual-column{order:0}
+ #sasRadarCommandCenter .sas-rcc-copy{text-align:center}
+ #sasRadarCommandCenter .sas-rcc-copy>p{margin-inline:auto}
+ #sasRadarCommandCenter .sas-rcc-actions{grid-template-columns:minmax(0,1fr)}
+ #sasRadarCommandCenter .sas-rcc-actions button{font-size:14px}
+ #sasRadarCommandCenter .sas-rcc-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:380px){
+ #sasRadarCommandCenter .sas-rcc-metrics>div{padding:8px 5px}
+ #sasRadarCommandCenter .sas-rcc-metrics small{font-size:9px}
+ #sasRadarCommandCenter .sas-rcc-metrics b{font-size:14px}
+}
