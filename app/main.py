@@ -43,7 +43,7 @@ from .smart_memory import SmartMemory
 from .binance_spot import is_crypto_symbol, normalize_symbol as normalize_crypto_symbol, quote as binance_quote, analyze as binance_analyze, candles as binance_candles
 from .borrow_radar import fetch_borrow_data
 from .radar_targets import validate_bullish_plan
-from .reporting import report_header, report_footer, stock_identity
+from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
 from .short_squeeze_intelligence import feature_enabled as short_squeeze_feature_enabled, fetch_existing_borrow_snapshot, fetch_fmp_float_snapshot, fetch_sec_submissions_for_symbol
 
 # Short quote cache plus single-flight locks: concurrent users requesting
@@ -552,7 +552,7 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     report = report_header(
         "فرصة رادار موحد",
         subtitle=radar_type_labels.get(radar_type, "تقرير فرصة سهم"),
-        as_of=str(first(q.get("datetime"), q.get("updated_at")) or "") or None,
+        as_of=riyadh_timestamp(),
         session=str(first(q.get("session"), tech.get("session")) or "") or None,
     )
     report += stock_identity(
