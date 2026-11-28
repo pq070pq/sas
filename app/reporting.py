@@ -52,7 +52,7 @@ def report_section(title: str) -> list[str]:
 def report_footer(*, kind: str = "stock", shariah: bool = False) -> list[str]:
     """Consistent legal footer; asset/news briefs do not inherit stock advice."""
     lines = [""]
-    if kind == "stock":
+    if kind in {"stock", "trading"}:
         lines.append(STOCK_DISCLAIMER)
         if shariah:
             lines.append(SHARIAH_DISCLAIMER)
