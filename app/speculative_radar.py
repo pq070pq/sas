@@ -24,7 +24,7 @@ from .config import settings
 from .db import RadarSignal, ScheduledReport, SessionLocal, SpeculativeOpportunity
 from .finviz_intraday_filter import evaluate_intraday_candidate
 from .telegram import send_message
-from .reporting import report_header, report_footer, stock_identity
+from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
     lines = report_header(
         "فرصة رادار موحد",
         subtitle="تقرير مضاربة لحظية • اجتاز شروط الفلتر",
-        as_of=str(candidate.get("datetime") or candidate.get("as_of") or "") or None,
+        as_of=riyadh_timestamp(),
         session="السوق الأمريكي",
     )
     lines += stock_identity(
