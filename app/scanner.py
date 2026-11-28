@@ -2715,14 +2715,14 @@ async def discover_market_movers():
     """Return verified US-equity movers independently of the SAS confirmation gate."""
     source_names = ("nasdaq", "openterminal", "twelvedata", "panwatch", "licensed", "finviz")
     async with httpx.AsyncClient(timeout=min(float(settings.panwatch_timeout_seconds), 10.0)) as client:
-        # The movers panel has its own $0.30–$15 universe; do not inherit
-        # the strategy scanner's narrower $0.30–$6 candidate range.
+        # The movers panel uses the same unbounded positive-price US-equity universe
+        # as the unified strategy scanner.
         results = await asyncio.gather(
-            _discover_us_exchanges(client, 0.30, 15.00),
-            _discover_openterminal(client, 0.30, 15.00),
-            _discover_twelvedata(client, 0.30, 15.00),
-            _discover_panwatch(client, 0.30, 15.00),
-            _discover_licensed_market_data(client, 0.30, 15.00),
+            _discover_us_exchanges(client),
+            _discover_openterminal(client),
+            _discover_twelvedata(client),
+            _discover_panwatch(client),
+            _discover_licensed_market_data(client),
             _discover_finviz_speculative(client),
             return_exceptions=True,
         )
@@ -2744,7 +2744,7 @@ async def discover_market_movers():
             price = _f(row.get("price"), 0)
             change = _f(row.get("change_pct"), float("nan"))
             volume = _f(row.get("volume"), 0)
-            if not symbol or _is_excluded_security(row) or not (0.30 <= price <= 15.00):
+            if not symbol or _is_excluded_security(row) or price <= 0:
                 continue
             if not (change == change) or change in (float("inf"), float("-inf")) or change == 0:
                 continue
@@ -2760,10 +2760,10 @@ async def discover_market_movers():
     gainers = sorted((x for x in rows if x["change_pct"] > 0), key=lambda x: x["change_pct"], reverse=True)[:8]
     losers = sorted((x for x in rows if x["change_pct"] < 0), key=lambda x: x["change_pct"])[:8]
     return {"available": bool(rows), "assets": gainers + losers, "gainers": gainers, "losers": losers,
-            "price_min": 0.30, "price_max": 15.00, "market_session": "US",
+            "price_min": None, "price_max": None, "market_session": "US", "price_scope": "all_positive_prices",
             "market_scope": "NASDAQ+NYSE+AMEX+US-scoped feeds",
             "source": "market_data_providers",
-            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة للأسهم الأمريكية ضمن نطاق 0.30–15 دولارًا. تحقق من اتصال مزودي بيانات السوق."}
+            "message_ar": None if rows else "لم تصل بيانات حركة موثوقة للأسهم الأمريكية. تحقق من اتصال مزودي بيانات السوق."}
 
 
 async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callback=None):
