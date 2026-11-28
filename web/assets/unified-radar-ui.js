@@ -76,6 +76,7 @@
   root.querySelector('#sasUnifiedRadarSearch')?.addEventListener('input',render);
   root.querySelector('#sasUnifiedRadarSort')?.addEventListener('change',e=>{root.dataset.sort=e.target.value;render();});
   document.getElementById('radarScanBtn')?.addEventListener('click',()=>{if(typeof runRadar==='function')runRadar(false);});
+  document.getElementById('sasRadarShowResultsBtn')?.addEventListener('click',()=>{document.getElementById('sasUnifiedRadarRoot')?.scrollIntoView({behavior:'smooth',block:'start'});});
  }
  function init(){
   const root=document.getElementById(rootId);if(!root)return;
