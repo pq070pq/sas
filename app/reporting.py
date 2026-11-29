@@ -91,4 +91,4 @@ def riyadh_timestamp() -> str:
 
 def report_asset_header(title: str, *, as_of: str | None = None) -> list[str]:
     """Branded header for independent macro/crypto/holiday reports."""
-    return report_header(title, subtitle="رصد معلوماتي مستقل عن فرص الأسهم", as_of=as_of)
+    return report_header(title, as_of=as_of)
