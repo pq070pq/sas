@@ -185,7 +185,7 @@ def market_status(now: datetime | None = None) -> dict:
         }
 
     # Daily industry maintenance pause introduced with the 23/5 schedule.
-    if d >= TRADING_23X5_START and (20, 0) <= t < (21, 0) and local.weekday() in (6, 0, 1, 2, 3, 4):
+    if d >= TRADING_23X5_START and (20, 0) <= t < (21, 0) and local.weekday() in (6, 0, 1, 2, 3):
         next_open = _dt_at(local, 21, 0) if local.weekday() in (6, 0, 1, 2, 3) else None
         return {
             "open": False, "radar_active": False, "holiday": False, "session": "maintenance",
@@ -252,17 +252,6 @@ def market_status(now: datetime | None = None) -> dict:
             "reason": "after hours", "date": d.isoformat(), "local_time": local.isoformat(),
             "minutes_to_afterhours_close": _minutes_between(local, after_end),
             "afterhours_close_riyadh": _riyadh_hm(after_end),
-            "trading_23x5_effective": TRADING_23X5_START.isoformat(),
-        }
-
-    if d >= TRADING_23X5_START and local.weekday() in (6, 0, 1, 2, 3) and (20, 0) <= t < (21, 0):
-        night_open = _dt_at(local, 21, 0)
-        return {
-            "open": False, "radar_active": False, "holiday": False, "session": "maintenance",
-            "label_ar": "توقف يومي للصيانة والتسوية ⏸️", "short_ar": "توقف صيانة",
-            "reason": "23/5 daily maintenance pause", "date": d.isoformat(),
-            "local_time": local.isoformat(), "minutes_to_night": _minutes_between(local, night_open),
-            "maintenance_et": "20:00–21:00",
             "trading_23x5_effective": TRADING_23X5_START.isoformat(),
         }
 
