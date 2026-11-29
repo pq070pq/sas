@@ -14,7 +14,7 @@
  count.className='sas-hybrid-live-counts';
  count.innerHTML='<div><small>رموز معروضة</small><b data-count="all">—</b></div><div><small>فرص مؤكدة</small><b data-count="confirmed">—</b></div><div><small>مرشحو المراقبة</small><b data-count="watch">—</b></div>';
  root.querySelector('.sas-rcc-copy')?.appendChild(count);
- const getState=()=>window.terminalState||null;
+ const getState=()=>typeof terminalState!=='undefined'?terminalState:null;
  function update(){
   const s=getState();if(!s)return;
   const map=new Map();
