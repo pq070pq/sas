@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class SasHybridRadarDesignTests(unittest.TestCase):
     def test_hybrid_assets_are_wired_only_into_the_main_page(self):
-        html = (ROOT / "web" / " " ).read_text(encoding="utf-8") if False else (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertIn("sas-hybrid-radar-20261129.css", html)
         self.assertIn("sas-hybrid-radar-20261129.js", html)
 
