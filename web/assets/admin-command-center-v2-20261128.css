@@ -95,3 +95,68 @@
 @media(prefers-reduced-motion:reduce){
   #adminPage .admin-accordion-body,#adminPage .admin-accordion-trigger{transition:none}
 }
+
+
+/* Mobile viewport containment hotfix — prevent admin panels from exceeding phone width. */
+#adminPage,
+#adminPage *{
+  box-sizing:border-box;
+}
+#adminPage{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:clip;
+}
+#adminPage .admin-header,
+#adminPage .admin-accordion,
+#adminPage .admin-accordion-item,
+#adminPage .admin-accordion-trigger,
+#adminPage .admin-accordion-body,
+#adminPage .admin-panel,
+#adminPage .admin-overview,
+#adminPage .owner-card{
+  min-width:0;
+  max-width:100%;
+}
+#adminPage .admin-accordion-body,
+#adminPage .admin-panel,
+#adminPage .admin-overview,
+#adminPage .owner-card{
+  overflow-wrap:anywhere;
+}
+#adminPage img,
+#adminPage input,
+#adminPage select,
+#adminPage textarea,
+#adminPage button{
+  max-width:100%;
+}
+@media(max-width:760px){
+  #adminPage{
+    width:100%;
+    max-width:100vw;
+    padding-inline:9px!important;
+    overflow-x:clip;
+  }
+  #adminPage .admin-accordion-item,
+  #adminPage .admin-accordion-body,
+  #adminPage .admin-panel{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  #adminPage .admin-accordion-body .admin-stats{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #adminPage .admin-panel .section-head{
+    flex-wrap:wrap;
+    min-width:0;
+  }
+  #adminPage .admin-panel input,
+  #adminPage .admin-panel select,
+  #adminPage .admin-panel textarea{
+    min-width:0;
+    width:100%;
+  }
+}
