@@ -3,6 +3,7 @@ import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import json
+import html
 import httpx
 
 from .config import settings
@@ -162,7 +163,14 @@ async def publish_holiday_news():
     translated = await _translate_batch(candidates)
     by_id = {str(x.get("id")): x for x in translated}
     lines = report_asset_header("موجز أخبار السوق أثناء العطلة", as_of=riyadh_timestamp())
-    lines += ["", "🌙 <b>السوق الأمريكي في إجازة</b>", "أهم المستجدات المؤثرة في الأسواق خلال الساعات الأخيرة:", ""]
+    lines += [
+        "",
+        "🌙 <b>السوق الأمريكي مغلق — تغطية العطلة</b>",
+        "<i>أبرز التطورات ذات الصلة بالأسواق الأمريكية</i>",
+        "",
+        "━━━━━━━━━━━━━━━━━━",
+        "",
+    ]
     added = 0
     for i, item in enumerate(candidates, 1):
         tr = by_id.get(f"N{i}")
@@ -178,10 +186,32 @@ async def publish_holiday_news():
         ))
         if not title or not summary or not affected or unclear:
             continue
-        lines += [f"🔹 <b>{title}</b>", summary,
-                  f"🎯 <b>النطاق المتأثر:</b> {affected}",
-                  f"📊 <b>الأثر المحتمل:</b> {impact}",
-                  f"📰 المصدر: {item['source']}", ""]
+
+        safe_title = html.escape(title)
+        safe_summary = html.escape(summary)
+        safe_affected = html.escape(affected)
+        safe_impact = html.escape(impact)
+        safe_source = html.escape(item["source"])
+        safe_url = html.escape(item["url"], quote=True)
+        published = ""
+        if item["datetime"]:
+            published = datetime.fromtimestamp(
+                item["datetime"], timezone.utc
+            ).astimezone(ZoneInfo("Asia/Riyadh")).strftime("%d-%m-%Y %I:%M %p")
+
+        lines += [
+            f"📰 <b>{safe_title}</b>",
+            "",
+            f"📝 <b>ملخص الخبر</b>\n{safe_summary}",
+            "",
+            f"🎯 <b>النطاق المتأثر</b>\n{safe_affected}",
+            f"📊 <b>الأثر المحتمل</b>\n{safe_impact}",
+            "",
+            f"🔗 <a href=\"{safe_url}\">المصدر: {safe_source}</a>",
+        ]
+        if published:
+            lines.append(f"🕒 <i>نُشر: {published} بتوقيت الرياض</i>")
+        lines += ["", "━━━━━━━━━━━━━━━━━━", ""]
         _sent_news_keys.add(item["url"] or item["headline"].lower())
         added += 1
     if not added:
