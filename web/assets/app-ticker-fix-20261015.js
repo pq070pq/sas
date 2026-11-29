@@ -3455,6 +3455,8 @@ function renderCuspWealthMetrics(cusp){
 }
 function pruneUnavailableAnalysis(root){
  if(!root)return;
+ const chartPanels=root.querySelectorAll('.sas-terminal-chart-panel, #sasTerminalChart');
+ chartPanels.forEach((panel,index)=>{if(index>0)panel.remove();});
  const missing=/^(?:غير متاح(?:ة)?|غير واضح|لا توجد قيمة موثقة|لا توجد قيمة موثوقة|—|-|N\/A|NaN|undefined)$/i;
  const selectors=['.sas-terminal-metric','.sas-indicator-card','.sas-terminal-averages > div','.level-grid > div','.mini-analysis-grid > div','.mini-levels > span','.cusp-metrics-grid > div'];
  selectors.forEach(selector=>root.querySelectorAll(selector).forEach(card=>{
