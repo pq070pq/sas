@@ -160,3 +160,51 @@
     width:100%;
   }
 }
+
+
+/* Fix admin form controls: checkboxes must not consume the full row width. */
+#adminPage .admin-panel input:not([type="checkbox"]),
+#adminPage .admin-panel select,
+#adminPage .admin-panel textarea{
+  width:100%;
+  min-width:0;
+}
+#adminPage .admin-panel input[type="checkbox"]{
+  width:48px!important;
+  min-width:48px;
+  max-width:48px!important;
+  height:26px;
+  flex:0 0 48px;
+  padding:0!important;
+}
+#adminPage .toggle-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  width:100%;
+  min-width:0;
+}
+#adminPage .toggle-row>span{
+  display:block;
+  flex:1 1 auto;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#adminPage .toggle-row input[type="checkbox"]{
+  flex:0 0 48px;
+}
+@media(max-width:760px){
+  #adminPage .admin-panel input:not([type="checkbox"]),
+  #adminPage .admin-panel select,
+  #adminPage .admin-panel textarea{
+    width:100%;
+    min-width:0;
+  }
+  #adminPage .admin-panel input[type="checkbox"]{
+    width:48px!important;
+    min-width:48px;
+    max-width:48px!important;
+    flex:0 0 48px;
+  }
+}
