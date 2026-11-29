@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from app.reporting import report_footer, report_header, stock_identity
+from app.reporting import report_asset_header, report_footer, report_header, stock_identity
 
 
 class UnifiedReportingTests(unittest.TestCase):
@@ -51,6 +51,13 @@ class UnifiedReportingTests(unittest.TestCase):
         self.assertIn("نسبة تحقيق الهدف", block)
         self.assertNotIn("جودة الرادار حسب Quality Score", block)
         self.assertIn("len(reached) + len(stopped)", block)
+
+
+    def test_asset_header_omits_independent_stock_radar_subtitle(self):
+        joined = "\\n".join(report_asset_header("رادار العطلات", as_of="2026-11-28 23:09"))
+        self.assertNotIn("رصد معلوماتي مستقل عن فرص الأسهم", joined)
+        self.assertIn("رادار العطلات", joined)
+        self.assertIn("2026-11-28 23:09", joined)
 
     def test_header_has_consistent_brand_and_metadata(self):
         joined = "\n".join(report_header(
