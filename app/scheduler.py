@@ -175,6 +175,11 @@ async def scheduler():
                 await publish_holiday_radar()
                 await publish_btc_holiday_update()
                 await publish_holiday_news()
+            elif status.get("session") in {"maintenance", "session_transition", "overnight"}:
+                logger.info(
+                    "Scheduler mode: no-equity-trading window session=%s; skipping stock radar.",
+                    status.get("session"),
+                )
             else:
                 logger.info("Scheduler mode: stock radar.")
                 await stock_radar_cycle()
