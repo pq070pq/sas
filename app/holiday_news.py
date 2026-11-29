@@ -62,7 +62,7 @@ def _normalise(item):
             stamp = int(stamp or 0)
     except Exception:
         stamp = 0
-    if not headline or not url or not source:
+    if not headline or not source or not url.startswith(("https://", "http://")):
         return None
     return {"headline": headline, "url": url, "source": source, "datetime": stamp}
 
