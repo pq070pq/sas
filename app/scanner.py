@@ -1286,19 +1286,25 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
                 symbol, "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
                 price, change, row.get("volume"), round(rvol, 3), round(dollar_volume, 2), source,
             )
+        gap_watch_only = _is_gap_watch_candidate(row)
         result = dict(row)
         result.update({
-            "momentum_section": "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
+            "momentum_section": "gap_watch" if gap_watch_only else "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
             "momentum_rvol_10d": round(rvol, 2),
-            "momentum_rvol_threshold": 0.80 if accumulation_signal else 1.20,
+            "momentum_rvol_threshold": 0.80 if accumulation_signal or gap_watch_only else 1.20,
             "momentum_candle_source": source,
             "momentum_session_verified": True,
-            "accumulation_signal": accumulation_signal,
-            "movement_signal": movement_signal or early_mover,
-            "breakout_setup": breakout_setup,
-            "early_watch": early_mover and not (accumulation_signal or movement_signal or breakout_setup),
+            "accumulation_signal": accumulation_signal and not gap_watch_only,
+            "movement_signal": (movement_signal or early_mover) and not gap_watch_only,
+            "breakout_setup": breakout_setup and not gap_watch_only,
+            "early_watch": gap_watch_only or early_mover and not (accumulation_signal or movement_signal or breakout_setup),
+            "gap_watch_only": gap_watch_only,
+            "opportunity_status": "watch" if gap_watch_only else None,
+            "gap_watch_reason": "اختراق فوق 6 دولارات بعد إغلاق سابق داخل نطاق الرادار؛ مراقبة فقط دون مطاردة السعر" if gap_watch_only else None,
             "staging_reason": (
-                "تجميع: قرب دعم + قيعان أعلى + انكماش/جفاف بيع"
+                "اختراق خارج النطاق: مراقبة فقط؛ لا تصدر أهدافًا قبل عودة السعر إلى إعداد فني قابل للتداول"
+                if gap_watch_only
+                else "تجميع: قرب دعم + قيعان أعلى + انكماش/جفاف بيع"
                 if accumulation_signal
                 else "حركة: تغير سعري + RVOL غير عادي"
                 if movement_signal
@@ -3120,6 +3126,19 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                 targets, has_confirmed_target, has_trade_plan = _complete_targets_from_classification(
                     targets, classification, live_price
                 )
+                # A breakout that has already escaped the configured price band
+                # is visible to the radar, but is not issued a chase-style entry,
+                # target, or stop plan. Keep it watch-only until a fresh setup forms.
+                if row.get("gap_watch_only"):
+                    targets = {
+                        "status": "watch",
+                        "targets": [],
+                        "exit": None,
+                        "target_basis": "مراقبة اختراق خارج نطاق السعر الأساسي؛ لا توجد خطة تداول معتمدة",
+                        "stop_basis": None,
+                    }
+                    has_confirmed_target = False
+                    has_trade_plan = False
                 if has_confirmed_target:
                     filter_counts["targets_pass"] += 1
                 elif has_trade_plan:
@@ -3221,7 +3240,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     }
 
                 # المرشح المبكر يبقى محفوظًا للمراقبة، ونسبة R:R المنخفضة تظهر كتحذير.
-                confirmation_ready = bool(final_target_ok)
+                confirmation_ready = bool(final_target_ok) and not bool(row.get("gap_watch_only"))
                 classification["confirmation_ready"] = confirmation_ready
                 classification["opportunity_status"] = (
                     "confirmed" if confirmation_ready else "watch"
@@ -3235,7 +3254,9 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                 # هذه بيانات مشتقة من الفلاتر المستخدمة فعليًا، وليست تقييمًا إنشائيًا.
                 momentum_section = str(row.get("momentum_section") or "").lower()
                 momentum_label = (
-                    "تجميع"
+                    "اختراق خارج النطاق — مراقبة فقط"
+                    if row.get("gap_watch_only")
+                    else "تجميع"
                     if momentum_section == "accumulation"
                     else "حركة"
                     if momentum_section == "movement"
