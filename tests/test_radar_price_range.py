@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from unittest.mock import AsyncMock
 from datetime import datetime
 from unittest.mock import patch
 
@@ -45,7 +46,28 @@ class RadarPriceRangeTests(unittest.TestCase):
         }
         self.assertFalse(scanner._is_gap_watch_candidate(row))
 
-    def test_gap_watch_rejects_excessive_price_and_low_volume(self):
+    def test_gap_watch_accepts_large_breakout_without_arbitrary_price_ceiling(self):
+        row = {
+            "price": 14.00,
+            "previous_close": 1.84,
+            "change_pct": 660.9,
+            "volume": 17_100_000,
+            "quote_type": "EQUITY",
+            "exchange": "NASDAQ",
+        }
+        self.assertTrue(scanner._is_gap_watch_candidate(row))
+
+    def test_gap_watch_derives_previous_close_from_observed_percent_change(self):
+        row = {
+            "price": 14.00,
+            "change_pct": 660.9,
+            "volume": 17_100_000,
+            "quote_type": "EQUITY",
+            "exchange": "NASDAQ",
+        }
+        self.assertTrue(scanner._is_gap_watch_candidate(row))
+
+    def test_gap_watch_rejects_low_volume_or_out_of_range_previous_close(self):
         base = {
             "price": 8.34,
             "previous_close": 5.97,
@@ -54,8 +76,37 @@ class RadarPriceRangeTests(unittest.TestCase):
             "quote_type": "EQUITY",
             "exchange": "NASDAQ",
         }
-        self.assertFalse(scanner._is_gap_watch_candidate({**base, "price": 12.01}))
         self.assertFalse(scanner._is_gap_watch_candidate({**base, "volume": 10_000}))
+        self.assertFalse(scanner._is_gap_watch_candidate({**base, "previous_close": 7.20}))
+
+    def test_discovery_keeps_a_verified_breakout_above_six_dollars(self):
+        candles = [
+            {"open": 13.8, "high": 14.2, "low": 13.7, "close": 14.0, "volume": 100_000}
+            for _ in range(29)
+        ]
+        candles.append(
+            {"open": 13.9, "high": 14.5, "low": 13.8, "close": 14.2, "volume": 500_000}
+        )
+        async def run():
+            with (
+                patch("app.scanner._discover_us_exchanges", new=AsyncMock(return_value=[{
+                    "symbol": "JEM", "name": "JEM", "price": 14.2,
+                    "previous_close": 1.84, "change_pct": 671.7,
+                    "volume": 17_100_000, "exchange": "NASDAQ",
+                }])),
+                patch("app.scanner._discover_openterminal", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_twelvedata", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_panwatch", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_licensed_market_data", new=AsyncMock(return_value=[])),
+                patch("app.scanner.discover_tradingview_mcp", new=AsyncMock(return_value=[])),
+                patch("app.scanner._get_analysis_candles", new=AsyncMock(return_value=(candles, "test"))),
+            ):
+                return await scanner.discover_low_price_stocks()
+
+        candidates = asyncio.run(run())
+        jem = next((row for row in candidates if row.get("symbol") == "JEM"), None)
+        self.assertIsNotNone(jem)
+        self.assertEqual(jem["price"], 14.2)
 
     def test_daily_momentum_filter_drops_out_of_range_rows_before_ohlcv(self):
         candidates = [
