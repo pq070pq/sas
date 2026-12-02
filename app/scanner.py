@@ -486,31 +486,53 @@ def _momentum_rvol_10d(candles):
 
 
 def _is_gap_watch_candidate(row):
-    """Keep a stock for watch-only analysis when it gapped above the normal price cap.
+    """Recognize a genuine breakout from the configured $0.30-$6.00 universe.
 
-    The previous close must have been inside the user's $0.30-$6.00 universe;
-    current price is capped at 2x the configured maximum to avoid broad noisy
-    high-priced movers. This never makes a gap a confirmed opportunity.
+    A current price above $6 is watch-only when the prior close was inside the
+    configured universe and the move/volume confirm an exceptional gap. There
+    is deliberately no arbitrary current-price ceiling: a JEM-like move must
+    remain discoverable after it clears $12. This is discovery eligibility,
+    never a confirmed trade or permission to chase an extended price.
     """
     price = _f(
         row.get("price") or row.get("regularMarketPrice") or row.get("current_price"),
         0.0,
     )
+    change_pct = _f(
+        row.get("change_pct")
+        if row.get("change_pct") is not None
+        else row.get("regularMarketChangePercent"),
+        0.0,
+    )
     previous_close = _f(
         row.get("previous_close")
         or row.get("regularMarketPreviousClose")
-        or row.get("regularMarketPreviousCloseRaw"),
+        or row.get("regularMarketPreviousCloseRaw")
+        or row.get("previousClose")
+        or row.get("prevClose"),
         0.0,
     )
-    change_pct = _f(row.get("change_pct") or row.get("regularMarketChangePercent"), 0.0)
+    # Some gainers feeds omit previous close but provide the exact daily
+    # percentage change. Reconstruct it only from that observed quote field.
+    if previous_close <= 0 and price > 0 and change_pct > -100:
+        previous_close = price / (1.0 + change_pct / 100.0)
     volume = _f(row.get("volume") or row.get("regularMarketVolume"), 0.0)
     return bool(
-        MAX_PRICE < price <= MAX_PRICE * 2
+        price > MAX_PRICE
         and MIN_PRICE <= previous_close <= MAX_PRICE
         and change_pct >= MOMENTUM_SMALL_MIN_GAIN
         and volume > MOMENTUM_SMALL_MIN_VOLUME
         and not _is_excluded_security(row)
     )
+
+
+def _is_radar_universe_candidate(row, price_min=MIN_PRICE, price_max=MAX_PRICE):
+    """Accept the normal price band plus verified breakouts originating inside it."""
+    price = _f(
+        row.get("price") or row.get("regularMarketPrice") or row.get("current_price"),
+        0.0,
+    )
+    return price_min <= price <= price_max or _is_gap_watch_candidate(row)
 
 
 def _classify_momentum_candidate(row):
@@ -724,21 +746,21 @@ async def _discover_licensed_market_data(client, price_min=MIN_PRICE, price_max=
         symbol = str(row.get("symbol") or row.get("ticker") or "").upper().strip()
         price = _f(row.get("price") if row.get("price") is not None else row.get("last"), 0)
         volume = _f(row.get("volume") if row.get("volume") is not None else row.get("day_volume"), 0)
-        if not symbol or price <= 0 or volume <= 0 or not (price_min <= price <= price_max):
-            continue
-        exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
-        if exchange not in ALLOWED_EXCHANGES:
-            exchange = "US"
-        out.append({
+        change_pct = _f(row.get("change_pct") if row.get("change_pct") is not None else row.get("percent_change"), 0)
+        candidate = {
             "symbol": symbol,
             "name": row.get("name") or row.get("company_name") or symbol,
-            "price": price,
-            "change_pct": _f(row.get("change_pct") if row.get("change_pct") is not None else row.get("percent_change"), 0),
-            "volume": volume,
-            "market_cap": _f(row.get("market_cap"), 0),
-            "exchange": exchange,
-            "source": "Licensed Market Data",
-        })
+            "price": price, "change_pct": change_pct,
+            "previous_close": _f(row.get("previous_close") or row.get("previousClose")),
+            "volume": volume, "market_cap": _f(row.get("market_cap"), 0),
+            "exchange": _normalize_exchange(row.get("exchange") or row.get("mic_code")),
+        }
+        if not symbol or price <= 0 or volume <= 0 or not _is_radar_universe_candidate(candidate, price_min, price_max):
+            continue
+        exchange = candidate["exchange"]
+        if exchange not in ALLOWED_EXCHANGES:
+            exchange = "US"
+        out.append({**candidate, "exchange": exchange, "source": "Licensed Market Data"})
     return out
 
 async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
@@ -786,20 +808,15 @@ async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRIC
                 continue
             if any(word in name.upper() for word in excluded_words):
                 continue
-            if not (price_min <= price <= price_max):
+            candidate = {
+                "symbol": symbol, "name": name, "price": price,
+                "change_pct": change_pct, "volume": volume,
+                "previous_close": _parse_money(row.get("previous_close") or row.get("previousClose") or row.get("prevClose")),
+                "market_cap": market_cap, "exchange": exchange,
+            }
+            if not _is_radar_universe_candidate(candidate, price_min, price_max) or volume <= 0:
                 continue
-            if volume <= 0:
-                continue
-            out.append({
-                "symbol": symbol,
-                "name": name,
-                "price": price,
-                "change_pct": change_pct,
-                "volume": volume,
-                "market_cap": market_cap,
-                "exchange": exchange,
-                "source": "Public US Exchange Screener",
-            })
+            out.append({**candidate, "source": "Public US Exchange Screener"})
         return out
 
     # One slow exchange must not block the other two for 15 seconds each.
@@ -834,18 +851,17 @@ async def _discover_openterminal(client, price_min=MIN_PRICE, price_max=MAX_PRIC
         exchange = _normalize_exchange(row.get("exchange"))
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("price"), -1)
-        if exchange not in ALLOWED_EXCHANGES or not symbol or not (price_min <= price <= price_max):
-            continue
-        out.append({
-            "symbol": symbol,
-            "name": row.get("name") or symbol,
-            "price": price,
-            "change_pct": _f(row.get("changePercent")),
-            "volume": _f(row.get("volume")),
-            "market_cap": _f(row.get("marketCap")),
+        change_pct = _f(row.get("changePercent") if row.get("changePercent") is not None else row.get("change_pct"))
+        candidate = {
+            "symbol": symbol, "name": row.get("name") or symbol,
+            "price": price, "change_pct": change_pct,
+            "previous_close": _f(row.get("previous_close") or row.get("previousClose") or row.get("prevClose")),
+            "volume": _f(row.get("volume")), "market_cap": _f(row.get("marketCap")),
             "exchange": "NASDAQ",
-            "source": "OpenTerminal / TradingView",
-        })
+        }
+        if exchange not in ALLOWED_EXCHANGES or not symbol or not _is_radar_universe_candidate(candidate, price_min, price_max):
+            continue
+        out.append({**candidate, "source": "OpenTerminal / TradingView"})
     return out
 
 async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
@@ -875,16 +891,14 @@ async def _discover_twelvedata(client, price_min=MIN_PRICE, price_max=MAX_PRICE)
             exchange = "US"
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("last"), -1)
-        if symbol and price_min <= price <= price_max:
-            out.append({
-                "symbol": symbol,
-                "name": row.get("name") or symbol,
-                "price": price,
-                "change_pct": _f(row.get("percent_change")),
-                "volume": _f(row.get("volume")),
-                "exchange": exchange,
-                "source": "Twelve Data Movers",
-            })
+        candidate = {
+            "symbol": symbol, "name": row.get("name") or symbol,
+            "price": price, "change_pct": _f(row.get("percent_change")),
+            "previous_close": _f(row.get("previous_close") or row.get("previousClose")),
+            "volume": _f(row.get("volume")), "exchange": exchange,
+        }
+        if symbol and _is_radar_universe_candidate(candidate, price_min, price_max):
+            out.append({**candidate, "source": "Twelve Data Movers"})
     return out
 
 
@@ -939,7 +953,14 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
     for row in rows:
         symbol = str(row.get("symbol") or "").upper().strip()
         price = _f(row.get("price"), -1)
-        if not symbol or not (price_min <= price <= price_max):
+        change_pct = _f(row.get("change_pct") if row.get("change_pct") is not None else row.get("changePercent"), 0)
+        volume = _f(row.get("volume") or row.get("regularMarketVolume"), 0)
+        candidate = {
+            **row, "symbol": symbol, "price": price,
+            "change_pct": change_pct, "volume": volume,
+            "previous_close": _f(row.get("previous_close") or row.get("regularMarketPreviousClose") or row.get("previousClose")),
+        }
+        if not symbol or not _is_radar_universe_candidate(candidate, price_min, price_max):
             continue
         exchange = _normalize_exchange(row.get("exchange") or row.get("mic_code"))
         # PanWatch US discovery is explicitly scoped to the US market and its
@@ -947,7 +968,7 @@ async def _discover_panwatch(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
         # valid US movers merely because that metadata is absent.
         if exchange not in ALLOWED_EXCHANGES:
             exchange = "US"
-        out.append({**row, "exchange": exchange, "source": "PanWatch"})
+        out.append({**candidate, "exchange": exchange, "source": "PanWatch"})
     return out
 
 
@@ -1028,7 +1049,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
             volume = _f(row.get("volume"), 0)
             if not symbol or _is_excluded_security(row):
                 continue
-            if not (price_min <= price <= price_max) or volume <= 0:
+            if not _is_radar_universe_candidate(row, price_min, price_max) or volume <= 0:
                 continue
             current = merged.get(symbol)
             # Preserve the Finviz lane tag even when another provider supplies
@@ -1265,19 +1286,25 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
                 symbol, "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
                 price, change, row.get("volume"), round(rvol, 3), round(dollar_volume, 2), source,
             )
+        gap_watch_only = _is_gap_watch_candidate(row)
         result = dict(row)
         result.update({
-            "momentum_section": "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
+            "momentum_section": "gap_watch" if gap_watch_only else "accumulation" if accumulation_signal else "movement" if (movement_signal or breakout_setup) else "early_mover",
             "momentum_rvol_10d": round(rvol, 2),
-            "momentum_rvol_threshold": 0.80 if accumulation_signal else 1.20,
+            "momentum_rvol_threshold": 0.80 if accumulation_signal or gap_watch_only else 1.20,
             "momentum_candle_source": source,
             "momentum_session_verified": True,
-            "accumulation_signal": accumulation_signal,
-            "movement_signal": movement_signal or early_mover,
-            "breakout_setup": breakout_setup,
-            "early_watch": early_mover and not (accumulation_signal or movement_signal or breakout_setup),
+            "accumulation_signal": accumulation_signal and not gap_watch_only,
+            "movement_signal": (movement_signal or early_mover) and not gap_watch_only,
+            "breakout_setup": breakout_setup and not gap_watch_only,
+            "early_watch": gap_watch_only or early_mover and not (accumulation_signal or movement_signal or breakout_setup),
+            "gap_watch_only": gap_watch_only,
+            "opportunity_status": "watch" if gap_watch_only else None,
+            "gap_watch_reason": "اختراق فوق 6 دولارات بعد إغلاق سابق داخل نطاق الرادار؛ مراقبة فقط دون مطاردة السعر" if gap_watch_only else None,
             "staging_reason": (
-                "تجميع: قرب دعم + قيعان أعلى + انكماش/جفاف بيع"
+                "اختراق خارج النطاق: مراقبة فقط؛ لا تصدر أهدافًا قبل عودة السعر إلى إعداد فني قابل للتداول"
+                if gap_watch_only
+                else "تجميع: قرب دعم + قيعان أعلى + انكماش/جفاف بيع"
                 if accumulation_signal
                 else "حركة: تغير سعري + RVOL غير عادي"
                 if movement_signal
@@ -3099,6 +3126,19 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                 targets, has_confirmed_target, has_trade_plan = _complete_targets_from_classification(
                     targets, classification, live_price
                 )
+                # A breakout that has already escaped the configured price band
+                # is visible to the radar, but is not issued a chase-style entry,
+                # target, or stop plan. Keep it watch-only until a fresh setup forms.
+                if row.get("gap_watch_only"):
+                    targets = {
+                        "status": "watch",
+                        "targets": [],
+                        "exit": None,
+                        "target_basis": "مراقبة اختراق خارج نطاق السعر الأساسي؛ لا توجد خطة تداول معتمدة",
+                        "stop_basis": None,
+                    }
+                    has_confirmed_target = False
+                    has_trade_plan = False
                 if has_confirmed_target:
                     filter_counts["targets_pass"] += 1
                 elif has_trade_plan:
@@ -3200,7 +3240,7 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                     }
 
                 # المرشح المبكر يبقى محفوظًا للمراقبة، ونسبة R:R المنخفضة تظهر كتحذير.
-                confirmation_ready = bool(final_target_ok)
+                confirmation_ready = bool(final_target_ok) and not bool(row.get("gap_watch_only"))
                 classification["confirmation_ready"] = confirmation_ready
                 classification["opportunity_status"] = (
                     "confirmed" if confirmation_ready else "watch"
@@ -3214,7 +3254,9 @@ async def scan_us_low_price_stocks(force_refresh: bool = False, progress_callbac
                 # هذه بيانات مشتقة من الفلاتر المستخدمة فعليًا، وليست تقييمًا إنشائيًا.
                 momentum_section = str(row.get("momentum_section") or "").lower()
                 momentum_label = (
-                    "تجميع"
+                    "اختراق خارج النطاق — مراقبة فقط"
+                    if row.get("gap_watch_only")
+                    else "تجميع"
                     if momentum_section == "accumulation"
                     else "حركة"
                     if momentum_section == "movement"
