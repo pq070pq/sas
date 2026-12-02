@@ -113,7 +113,7 @@ class RadarPriceRangeTests(unittest.TestCase):
 
     def test_daily_momentum_filter_drops_out_of_range_rows_before_ohlcv(self):
         candidates = [
-            {"symbol": "ABOVE", "price": 6.01, "change_pct": 30, "volume": 5_000_000},
+            {"symbol": "ABOVE", "price": 6.01, "previous_close": 6.10, "change_pct": 30, "volume": 5_000_000},
             {"symbol": "BELOW", "price": 0.29, "change_pct": 30, "volume": 5_000_000},
         ]
         with patch(
