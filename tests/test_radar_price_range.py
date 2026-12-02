@@ -107,6 +107,9 @@ class RadarPriceRangeTests(unittest.TestCase):
         jem = next((row for row in candidates if row.get("symbol") == "JEM"), None)
         self.assertIsNotNone(jem)
         self.assertEqual(jem["price"], 14.2)
+        self.assertTrue(jem["gap_watch_only"])
+        self.assertEqual(jem["momentum_section"], "gap_watch")
+        self.assertEqual(jem["opportunity_status"], "watch")
 
     def test_daily_momentum_filter_drops_out_of_range_rows_before_ohlcv(self):
         candidates = [
