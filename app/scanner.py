@@ -1175,6 +1175,7 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
         "accepted_accumulation": 0,
         "accepted_movement": 0,
         "accepted_breakout_setup": 0,
+        "candidate_errors": 0,
     }
 
     async def stage(row):
@@ -1320,8 +1321,18 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
         return result
 
     async with httpx.AsyncClient(timeout=min(settings.panwatch_timeout_seconds, 20)) as client:
-        staged_rows = await asyncio.gather(*(stage(row) for row in candidates), return_exceptions=False)
-    accepted = [x for x in staged_rows if x]
+        staged_rows = await asyncio.gather(*(stage(row) for row in candidates), return_exceptions=True)
+    accepted = []
+    for candidate, result in zip(candidates, staged_rows):
+        if isinstance(result, Exception):
+            stage_stats["candidate_errors"] += 1
+            logger.error(
+                "RADAR_STAGE_CANDIDATE_FAILED symbol=%s error=%s",
+                str(candidate.get("symbol") or "").upper(),
+                type(result).__name__,
+            )
+        elif result:
+            accepted.append(result)
     logger.info(
         "RADAR_MOMENTUM_STAGE candidates=%d accepted=%d staging_limit=%d stage_stats=%s",
         len(candidates), len(accepted), min(settings.radar_staging_limit, 300), stage_stats,
