@@ -1211,6 +1211,10 @@ async def discover_low_price_stocks(price_min=MIN_PRICE, price_max=MAX_PRICE):
         price = _f(row.get("price"), closes[-1])
         if price <= 0:
             price = closes[-1]
+        # Use live discovery volume for the early-mover gate. Previously,
+        # volume was referenced without being defined, raising NameError and
+        # aborting the scan when a staged symbol reached this point.
+        volume = _f(row.get("volume"), 0.0)
 
         avg20 = sum(volumes[-21:-1]) / max(1, len(volumes[-21:-1]))
         rvol = volumes[-1] / avg20 if avg20 else 0.0
