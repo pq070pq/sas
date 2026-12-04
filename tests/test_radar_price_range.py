@@ -111,6 +111,36 @@ class RadarPriceRangeTests(unittest.TestCase):
         self.assertEqual(jem["momentum_section"], "gap_watch")
         self.assertEqual(jem["opportunity_status"], "watch")
 
+    def test_discovery_early_mover_uses_live_volume_without_aborting_scan(self):
+        candles = [
+            {"open": 1.00, "high": 1.03, "low": 0.99, "close": 1.01, "volume": 100_000}
+            for _ in range(29)
+        ]
+        candles.append(
+            {"open": 1.01, "high": 1.08, "low": 1.00, "close": 1.07, "volume": 105_000}
+        )
+
+        async def run():
+            with (
+                patch("app.scanner._discover_us_exchanges", new=AsyncMock(return_value=[{
+                    "symbol": "EARLY", "name": "Early Mover", "price": 1.07,
+                    "change_pct": 6.0, "volume": 300_000, "exchange": "NASDAQ",
+                }])),
+                patch("app.scanner._discover_openterminal", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_twelvedata", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_panwatch", new=AsyncMock(return_value=[])),
+                patch("app.scanner._discover_licensed_market_data", new=AsyncMock(return_value=[])),
+                patch("app.scanner.discover_tradingview_mcp", new=AsyncMock(return_value=[])),
+                patch("app.scanner._get_analysis_candles", new=AsyncMock(return_value=(candles, "test"))),
+            ):
+                return await scanner.discover_low_price_stocks()
+
+        candidates = asyncio.run(run())
+        early = next((row for row in candidates if row.get("symbol") == "EARLY"), None)
+        self.assertIsNotNone(early)
+        self.assertEqual(early["momentum_section"], "early_mover")
+        self.assertTrue(early["movement_signal"])
+
     def test_daily_momentum_filter_drops_out_of_range_rows_before_ohlcv(self):
         candidates = [
             {"symbol": "ABOVE", "price": 6.01, "previous_close": 6.10, "change_pct": 30, "volume": 5_000_000},
