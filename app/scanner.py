@@ -1719,6 +1719,26 @@ def _power_trend_age(closes):
         age += 1
     return age
 
+def _ordered_conditional_targets(price, atr, next_resistance):
+    """Return bullish conditional targets in strict ascending order.
+
+    A distant observed resistance may sit above the fixed 2.5-ATR projection.
+    In that case the projection is not a valid second target and is omitted,
+    rather than displayed below target 1.
+    """
+    price = _f(price, 0.0)
+    atr = _f(atr, 0.0)
+    resistance = _f(next_resistance, 0.0)
+    target1 = resistance if resistance > price else (price + 1.5 * atr if atr > 0 else None)
+    projected_target2 = price + 2.5 * atr if atr > 0 else None
+    target2 = projected_target2 if (
+        projected_target2 is not None
+        and target1 is not None
+        and projected_target2 > target1
+    ) else None
+    return target1, target2
+
+
 def _complete_targets_from_classification(targets, classification, live_price):
     """Build a risk plan from observed levels or a clearly labelled ATR projection."""
     targets = dict(targets) if isinstance(targets, dict) else {}
@@ -2543,8 +2563,10 @@ async def classify_sas(
     elif atr14 > 0:
         stop_level = price - (1.5 * atr14)
     breakout_trigger = breakout_level if breakout_level and breakout_level > price else None
-    target1 = next_resistance if next_resistance and next_resistance > price else (price + 1.5 * atr14 if atr14 > 0 else None)
-    target2 = (price + 2.5 * atr14) if atr14 > 0 else None
+    target1, target2 = _ordered_conditional_targets(price, atr14, next_resistance)
+    # Never expose a stop at/above entry or targets at/below entry.
+    if stop_level is not None and stop_level >= price:
+        stop_level = None
     conditional_plan = {
         "status": ("انتظار اختراق وإغلاق فوق المستوى" if breakout_trigger else ("مراقبة قرب الدعم" if support is not None else "لا توجد نقطة دخول موثوقة")) if critical_data_ok else "متوقف — البيانات غير مكتملة",
         "trigger_level": round(breakout_trigger, 4) if critical_data_ok and breakout_trigger else None,
