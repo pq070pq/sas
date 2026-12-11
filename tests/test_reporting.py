@@ -67,7 +67,7 @@ class UnifiedReportingTests(unittest.TestCase):
         block = source[start:end]
         self.assertIn("رصد حركة زخم الأسهم", block)
         self.assertIn("قراءة الزخم", block)
-                self.assertIn("لا يعد توصية شراء أو بيع", block)
+        self.assertIn("لا يعد توصية شراء أو بيع", block)
         self.assertIn("مخاطر التداول مسؤولية المتداول", block)
         self.assertIn("السعر الحالي:", block)
         self.assertIn("ضغط الشراء:", block)
