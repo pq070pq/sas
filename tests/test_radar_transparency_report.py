@@ -4,36 +4,31 @@ from app.main import build_report
 
 
 class RadarTransparencyReportTests(unittest.TestCase):
-    def test_report_explains_passed_failed_conditions_and_publication_reason(self):
+    def test_report_matches_compact_momentum_only_format(self):
         report = build_report(
-            "ABCD",
-            {"price": 2.5, "change_pct": 4.2, "source": "test"},
+            "JEM",
+            {"price": 4.25, "change_pct": 6.4, "source": "hidden provider"},
             {
-                "radar_checks": {
-                    "momentum": True,
-                    "sas_core": False,
-                    "liquidity": True,
-                    "rvol": False,
-                    "target": False,
-                    "live_levels": True,
-                    "no_distribution": True,
-                    "no_bearish_hs": True,
-                    "no_chase": False,
-                    "advanced_confirmation": False,
-                    "momentum_rvol": 0.8,
-                    "momentum_rvol_threshold": 1.2,
-                },
-                "channel_gate": {"passed": False, "reason": "تأكيد الحجم غير كافٍ"},
-                "radar_candidate_status": "مرشح تحت المراقبة — لم يجتز بوابة التأكيد",
+                "intraday": {"rvol": 2.3, "buy_pressure": 68, "volume_acceleration": 1.8},
+                "radar_checks": {"liquidity": True, "advanced_confirmation": False},
             },
-            {"score": 54, "pass": False, "opportunity_status": "watch"},
+            {"radar_type": "technical_breakout"},
         )
-        self.assertIn("فحص الشروط", report)
-        self.assertIn("تحقق:", report)
-        self.assertIn("لم يتحقق:", report)
-        self.assertIn("سبب الإرسال للمراقبة", report)
-        self.assertIn("تأكيد الحجم غير كافٍ", report)
-        self.assertIn("RVOL", report)
+        self.assertIn("SAS PRO | رصد حركة زخم الأسهم", report)
+        self.assertIn("السهم: <b>JEM</b>", report)
+        self.assertIn("السعر الحالي: $4.25", report)
+        self.assertIn("التغير: +6.40%", report)
+        self.assertIn("الحجم النسبي: 2.30×", report)
+        self.assertIn("ضغط الشراء: 68%", report)
+        self.assertIn("تسارع التداول: 1.80×", report)
+        self.assertIn("نوع الحركة: اختراق", report)
+        self.assertIn("السيولة: داعمة", report)
+        self.assertIn("التأكيد الفني: غير مكتمل", report)
+        self.assertIn("لا يعد توصية شراء أو بيع", report)
+        self.assertNotIn("hidden provider", report)
+        self.assertNotIn("هدف", report)
+        self.assertNotIn("وقف", report)
+
 
 
 if __name__ == "__main__":
