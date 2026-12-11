@@ -42,6 +42,21 @@ class RadarTradePlanTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("مشروط", targets["target_warning"])
         self.assertEqual(targets["stop_basis"], "atr_volatility")
 
+    def test_conditional_targets_never_reverse_when_resistance_exceeds_atr_projection(self):
+        target1, target2 = scanner._ordered_conditional_targets(
+            price=1.00, atr=0.10, next_resistance=1.50,
+        )
+        self.assertEqual(target1, 1.50)
+        self.assertIsNone(target2)
+
+    def test_conditional_targets_keep_atr_projection_above_first_resistance(self):
+        target1, target2 = scanner._ordered_conditional_targets(
+            price=1.00, atr=0.30, next_resistance=1.20,
+        )
+        self.assertEqual(target1, 1.20)
+        self.assertEqual(target2, 1.75)
+        self.assertGreater(target2, target1)
+
     def test_invalid_price_or_missing_atr_and_stop_remains_watch(self):
         targets, observed, ready = _complete_targets_from_classification(
             {"status": "watch", "targets": [], "exit": 0},
