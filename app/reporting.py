@@ -28,6 +28,28 @@ def _number(value):
         return None
 
 
+def _format_market_timestamp(value) -> str:
+    """Render provider epoch timestamps as readable Riyadh-local time."""
+    if value in (None, ""):
+        return ""
+    raw = str(value).strip()
+    try:
+        numeric = float(raw)
+        if math.isfinite(numeric):
+            # Provider timestamps may be seconds or milliseconds.
+            epoch = numeric / 1000.0 if abs(numeric) >= 1_000_000_000_000 else numeric
+            return datetime.fromtimestamp(epoch, RIYADH).strftime("%Y-%m-%d %H:%M") + " بتوقيت الرياض"
+    except (TypeError, ValueError, OverflowError, OSError):
+        pass
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            return parsed.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M") + " بتوقيت الرياض"
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return raw
+
+
 def report_header(title: str, *, subtitle: str | None = None,
                   as_of: str | None = None, session: str | None = None) -> list[str]:
     """Consistent brand/title/meta block for every SAS PRO Telegram report."""
@@ -80,8 +102,9 @@ def stock_identity(symbol: str, *, strategy: str | None = None,
         lines.append(f"📊 <b>التغير:</b> {delta:+.2f}%")
     if source:
         lines.append(f"🔎 <b>مصدر السعر:</b> {_text(source)}")
-    if updated_at:
-        lines.append(f"🕒 <b>وقت تحديث السعر:</b> {_text(updated_at)}")
+    formatted_updated_at = _format_market_timestamp(updated_at)
+    if formatted_updated_at:
+        lines.append(f"🕒 <b>وقت تحديث السعر:</b> {_text(formatted_updated_at)}")
     return lines
 
 

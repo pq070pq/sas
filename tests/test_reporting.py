@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from app.reporting import report_asset_header, report_footer, report_header, stock_identity
+from app.reporting import _format_market_timestamp, report_asset_header, report_footer, report_header, stock_identity
 
 
 class UnifiedReportingTests(unittest.TestCase):
@@ -30,6 +30,13 @@ class UnifiedReportingTests(unittest.TestCase):
         self.assertIn("+2.25%", joined)
         self.assertIn("Provider A", joined)
         self.assertIn("2026-11-28 10:30", joined)
+
+    def test_provider_epoch_timestamp_is_rendered_as_riyadh_time(self):
+        joined = "\\n".join(stock_identity(
+            "AMBP", price=4.56, updated_at=1797000046,
+        ))
+        self.assertIn("2026-12-11 17:40 بتوقيت الرياض", joined)
+        self.assertNotIn("1797000046", joined)
 
     def test_footer_keeps_stock_and_informational_disclaimers_separate(self):
         stock = "\n".join(report_footer(kind="stock", shariah=True))
