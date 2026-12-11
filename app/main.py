@@ -607,10 +607,37 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     report += ["", "━━━━━━━━━━━━━━━━━━", "", "🌊 <b>قراءة الزخم</b>"]
     report.append(f"🧭 <b>نوع الحركة:</b> {esc(momentum_label)}")
     report.append("🟢 <b>السيولة:</b> داعمة" if liquidity_ok else "🟠 <b>السيولة:</b> تحتاج متابعة")
+    checks_short = [
+        ("momentum", "الزخم"),
+        ("liquidity", "السيولة"),
+        ("rvol", "الحجم النسبي"),
+        ("no_chase", "عدم مطاردة السعر"),
+        ("advanced_confirmation", "التأكيد الفني"),
+        ("no_distribution", "غياب ضغط التصريف"),
+        ("no_bearish_hs", "غياب النموذج السلبي"),
+    ]
+    passed = [label for key, label in checks_short if checks.get(key) is True]
+    failed = [label for key, label in checks_short if checks.get(key) is False]
+    if passed or failed:
+        report.append("🧾 <b>فحص الشروط</b>")
+    if passed:
+        report.append("🟢 تحقق: " + "، ".join(passed[:5]))
+    if failed:
+        report.append("🟠 لم يتحقق: " + "، ".join(failed[:5]))
     if checks.get("advanced_confirmation") is True:
         report.append("✅ التأكيد الفني اللحظي متحقق وفق الفلاتر.")
     elif checks.get("advanced_confirmation") is False:
         report.append("👀 التأكيد الفني لم يكتمل بعد.")
+    momentum_rvol = num(checks.get("momentum_rvol"))
+    rvol_threshold = num(checks.get("momentum_rvol_threshold"))
+    if momentum_rvol is not None:
+        threshold_text = f" (المطلوب {rvol_threshold:.2f}×)" if rvol_threshold is not None else ""
+        report.append(f"📊 RVOL: {momentum_rvol:.2f}×{threshold_text}")
+    gate = tech.get("channel_gate") or {}
+    if gate and not gate.get("passed"):
+        report.append("👀 سبب الإرسال للمراقبة: " + esc(gate.get("reason") or "لم تكتمل شروط الزخم"))
+    if tech.get("radar_candidate_status"):
+        report.append("📍 حالة المرشح: " + esc(tech.get("radar_candidate_status")))
     if checks.get("no_chase") is False:
         report.append("⚠️ الحركة ممتدة؛ تجنب مطاردة الارتفاع.")
     if score is not None:
