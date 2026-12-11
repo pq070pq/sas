@@ -442,7 +442,7 @@ def _safe_external_http_url(value):
 
 
 def build_report(symbol: str, q: dict, tech: dict, classification: dict | None = None, outcome=None) -> str:
-    """Build a concise SAS PRO alert with a verified, source-linked catalyst when available."""
+    """Build an informational momentum-monitoring report; never publish targets or stops."""
     q = q or {}
     tech = tech or {}
     classification = classification or {}
@@ -456,7 +456,7 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     corporate_actions = tech.get("corporate_actions") or {}
 
     def esc(value):
-        return html.escape(str(value or "").replace("\\\\n", "\n").strip())
+        return html.escape(str(value or "").replace("\\\\n", "\\n").strip())
 
     def num(value):
         try:
@@ -478,41 +478,15 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     rvol = num(first(intraday.get("rvol"), intraday.get("intraday_rvol"),
                      checks.get("momentum_rvol"), classification.get("rvol"),
                      tech.get("volume_ratio")))
-    # A prior daily close (tech.price) is not a tradable entry. Use the
-    # immutable recorded live entry for outcomes, otherwise the live quote.
-    entry = num(first(
-        getattr(outcome, "entry_price", None) if outcome is not None else None,
-        tech.get("entry"), tech.get("entry_price"), price,
-    ))
-    stop = num(first(getattr(outcome, "current_stop", None) if outcome is not None else None,
-                     tech.get("exit"), tech.get("stop"), tech.get("stop_loss")))
-    raw_targets = tech.get("targets") if isinstance(tech.get("targets"), (list, tuple)) else []
-    achieved = int(getattr(outcome, "achieved_target", 0) or 0) if outcome is not None else 0
-    plan = validate_bullish_plan(
-        entry, raw_targets,
-        stop if outcome is None or achieved <= 0 else None,
-    )
-    targets = plan["targets"] if plan["valid"] else []
-    target_ok = checks.get("target")
-    if target_ok is False:
-        targets = []
-    rr = None
-    if entry is not None and stop is not None and targets:
-        risk, reward = entry - stop, targets[0] - entry
-        if risk > 0 and reward > 0:
-            rr = reward / risk
-
-    state = first(tech.get("radar_candidate_status"), tech.get("channel_gate", {}).get("reason"))
-    confirmed = bool(checks.get("advanced_confirmation")) and bool(checks.get("target", False))
+    momentum_ok = checks.get("momentum") is True
+    liquidity_ok = checks.get("liquidity") is True
     if price is None:
-        status = "السعر الحي غير متاح — لا تعتمد الرصد كإشارة دخول"
-    elif confirmed:
-        status = "تأكيد فني مكتمل — راقب السعر والسيولة"
+        status = "السعر الحي غير متاح — لا يمكن تأكيد حركة السهم"
+    elif momentum_ok or (change is not None and change > 0 and (rvol or 0) >= 1):
+        status = "زخم مرصود — المتابعة لحركة السعر والحجم"
     else:
-        status = "مراقبة — التأكيد غير مكتمل"
+        status = "مراقبة الحركة — الزخم لم يكتمل"
 
-    # Pick only a recent, dated, source-linked headline. A headline is a possible
-    # catalyst, not proof that it caused the price move.
     now = datetime.now(timezone.utc)
     catalysts = []
     for item in news_items if isinstance(news_items, list) else []:
@@ -538,41 +512,46 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
             catalysts.append((published, headline, source, url))
     catalysts.sort(key=lambda row: row[0], reverse=True)
 
-    radar_type = str(
-        tech.get("radar_type")
-        or classification.get("radar_type")
-        or "intraday_speculative"
-    ).strip().lower()
+    radar_type = str(tech.get("radar_type") or classification.get("radar_type") or "intraday_speculative").strip().lower()
     radar_type_labels = {
-        "intraday_speculative": "مضاربي لحظي",
-        "analyst_target": "أهداف المحللين",
-        "technical_breakout": "اختراق فني",
+        "intraday_speculative": "زخم لحظي",
+        "analyst_target": "حركة سعرية",
+        "technical_breakout": "اختراق وزخم",
         "accumulation": "تجميع مبكر",
     }
     report = report_header(
-        "فرصة رادار موحد",
-        subtitle=radar_type_labels.get(radar_type, "تقرير فرصة سهم"),
+        "رصد حركة زخم الأسهم",
+        subtitle=radar_type_labels.get(radar_type, "متابعة زخم"),
         as_of=riyadh_timestamp(),
         session=str(first(q.get("session"), tech.get("session")) or "") or None,
     )
     report += stock_identity(
         symbol,
-        strategy=radar_type_labels.get(radar_type, "استراتيجية الرادار"),
+        strategy=radar_type_labels.get(radar_type, "متابعة الزخم"),
         status=status,
         price=price,
         change=change,
-        source=str(first(q.get("source"), tech.get("live_price_source")) or "") or None,
+        source=None,
         updated_at=str(first(q.get("datetime"), q.get("updated_at")) or "") or None,
     )
     if rvol is not None:
-        report.append(f"🌊 <b>RVOL:</b> {rvol:.2f}×")
+        report.append(f"🌊 <b>الحجم النسبي:</b> {rvol:.2f}×")
+    buy_pressure = num(intraday.get("buy_pressure"))
+    volume_acceleration = num(intraday.get("volume_acceleration"))
+    if buy_pressure is not None:
+        report.append(f"🟢 <b>ضغط الشراء:</b> {buy_pressure:.0f}%")
+    if volume_acceleration is not None:
+        report.append(f"⚡ <b>تسارع حجم التداول:</b> {volume_acceleration:.2f}×")
+    cvd_direction = str(intraday.get("cvd_direction") or "").strip()
+    if cvd_direction:
+        report.append(f"📉 <b>اتجاه تدفق التداول:</b> {esc(cvd_direction)}")
 
-    report += ["", "━━━━━━━━━━━━━━━━━━", "", "📰 <b>لماذا يتحرك السهم؟</b>"]
+    report += ["", "━━━━━━━━━━━━━━━━━━", "", "📰 <b>محفزات الحركة</b>"]
     if catalysts:
         published, headline, source, url = catalysts[0]
         report.append(f"🔎 <a href=\"{esc(url)}\">{esc(headline)}</a>")
-        report.append(f"📚 المصدر: {esc(source)} | {published.strftime('%Y-%m-%d %H:%M UTC')}")
-        report.append("📌 محفز محتمل وفق الخبر المنشور؛ لا يمكن الجزم بأنه سبب الحركة وحده.")
+        report.append(f"🗞 {esc(source)} | {published.strftime('%Y-%m-%d %H:%M UTC')}")
+        report.append("📌 خبر حديث قد يتزامن مع الحركة؛ لا يعني بالضرورة أنه سببها.")
     else:
         event = None
         if isinstance(events, list):
@@ -585,13 +564,10 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
                     break
         if event:
             report.append(f"🔎 {esc(event)}")
-            report.append("📌 حدث وارد في بيانات الرادار؛ تحقق من المصدر والتوقيت قبل ربطه بحركة السعر.")
+            report.append("📌 حدث وارد في بيانات الرادار؛ تحقق من توقيته قبل ربطه بالحركة.")
         else:
-            report.append("⚪ لا يوجد خبر حديث موثق في بيانات الرادار يفسّر الحركة.")
-            report.append("لن ننسب الارتفاع إلى أرباح أو خبر من دون مصدر وتاريخ قابلين للتحقق.")
+            report.append("⚪ لا يوجد محفز إخباري حديث موثق ضمن بيانات الرصد.")
 
-    # Show reverse-split classification only when source data actually confirms an event.
-    # Missing data is not a reason to print an uncertainty warning in every radar report.
     split_events = []
     if isinstance(events, list):
         for item in events:
@@ -602,114 +578,49 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
                     split_events.append((text_value.strip(), event_date))
             elif isinstance(item, str) and any(term in item.lower() for term in ("reverse split", "reverse stock split", "تقسيم عكسي", "تجزئة عكسية", "دمج الأسهم")):
                 split_events.append((item.strip(), None))
-
     split_detected = bool(
         split_analysis.get("detected") is True
         or split_analysis.get("is_reverse_split") is True
         or corporate_actions.get("reverse_split") is True
         or split_events
     )
-    # If the data provider has no verified split event, omit this entire section.
     if split_detected:
         split_date = first(split_analysis.get("date"), split_analysis.get("last_reverse_split_date"),
                            corporate_actions.get("reverse_split_date"),
                            split_events[0][1] if split_events else None)
         split_ratio = first(split_analysis.get("ratio"), corporate_actions.get("reverse_split_ratio"))
         split_verified = split_analysis.get("verified") is True or corporate_actions.get("verified") is True
-        report += ["", "━━━━━━━━━━━━━━━━━━", "", "⚠️ <b>نوع السهم ومخاطر التقسيم العكسي</b>"]
-        report.append("🏷️ <b>التصنيف:</b> سهم مرتبط بتقسيم عكسي — قد يكون ضمن أسهم عائدة من تقسيم")
+        report += ["", "━━━━━━━━━━━━━━━━━━", "", "⚠️ <b>تنبيه متعلق بهيكل السهم</b>"]
+        report.append("🏷️ سهم مرتبط بحدث تقسيم عكسي؛ قد يؤثر الحدث في السعر والسيولة.")
         if split_date:
             report.append(f"📅 <b>تاريخ الحدث:</b> {esc(split_date)}")
         if split_ratio:
             report.append(f"🔀 <b>نسبة التقسيم المعلنة:</b> {esc(split_ratio)}")
-        report.append("🔴 <b>مستوى المخاطر: مرتفع</b> — التقسيم العكسي لا يرفع القيمة الاقتصادية للشركة بحد ذاته.")
-        report.append("• قد يستمر الهبوط بعد التقسيم، مع تذبذب وسيولة أضعف وفروقات سعرية أكبر.")
-        report.append("• افحص التخفيف بإصدار أسهم جديدة، والتمويل، والضمانات، ومتطلبات الإدراج قبل تقييم الارتداد.")
+        report.append("🔴 التقسيم العكسي لا يرفع القيمة الاقتصادية للشركة بحد ذاته، وقد يصاحبه تذبذب مرتفع.")
         if split_verified:
-            report.append("✅ حدث التقسيم معلّم بأنه متحقق في بيانات المصدر.")
+            report.append("✅ الحدث متحقق في البيانات المتاحة.")
         else:
-            report.append("🟠 تاريخ/تفاصيل التقسيم تحتاج تحققًا من إفصاح الشركة أو البورصة.")
-        if split_analysis.get("cycle_target_hit_after_split") is True:
-            report.append("⛔ دورة الارتداد: هدف الدورة بعد آخر تقسيم عكسي تحقق سابقًا؛ لا تُعرض كدورة جديدة.")
-        elif split_analysis.get("cycle_target_hit_after_split") is False:
-            report.append("🔎 دورة الارتداد: لا توجد إشارة مسجلة إلى تحقق الهدف بعد التقسيم؛ هذا لا يضمن تكرار الدورة.")
-        else:
-            report.append("🔎 دورة الارتداد: لم يتم التحقق من استهلاك الهدف بعد التقسيم؛ لا تفترض أنها دورة جديدة.")
+            report.append("🟠 تفاصيل الحدث تحتاج تحققًا من إفصاح الشركة أو البورصة.")
 
-    report += ["", "━━━━━━━━━━━━━━━━━━", "", "🎯 <b>خطة الرصد</b>"]
-    report.append(f"🔵 السعر المرجعي: {_money(entry if entry is not None else price)}"
-                  if entry is not None or price is not None else "🔵 السعر المرجعي: غير متاح")
-    report.append(f"🛑 الوقف الفني: {_money(stop)}" if stop is not None else "🛑 الوقف الفني: غير متوفر")
-    if targets:
-        report.append("🎯 <b>الأهداف الفنية:</b> " + " | ".join(_money(x) for x in targets[:3]))
-    else:
-        report.append("🎯 <b>الأهداف الفنية:</b> غير مؤكدة — لا يوجد هدف فني معتمد")
-
-    # Analyst consensus is separate from technical levels. Show only explicit
-    # source-backed fields supplied by the caller; never infer or fabricate them.
-    analyst_target = num(first(
-        tech.get("analyst_target_price"),
-        tech.get("mean_analyst_target"),
-        tech.get("price_target_mean"),
-    ))
-    analyst_count = num(first(tech.get("analyst_count"), tech.get("number_of_analysts")))
-    analyst_asof = first(tech.get("analyst_target_asof"), tech.get("analyst_updated_at"))
-    analyst_source = first(tech.get("analyst_target_source"), tech.get("analyst_source"))
-    if analyst_target is not None and analyst_target > 0:
-        upside = ((analyst_target / price) - 1) * 100 if price else None
-        report.append("🧑‍💼 <b>هدف المحللين (منفصل عن الهدف الفني):</b> " + _money(analyst_target))
-        if upside is not None:
-            report.append(f"📈 الارتفاع النظري إلى متوسط الهدف: {upside:+.1f}%")
-        if analyst_count is not None:
-            report.append(f"👥 عدد المحللين: {int(analyst_count)}")
-        if analyst_asof:
-            report.append("🕒 تاريخ بيانات الهدف: " + esc(analyst_asof))
-        if analyst_source:
-            report.append("📚 مصدر هدف المحللين: " + esc(analyst_source))
-        report.append("⚠️ هدف المحللين تقدير بعيد/متوسط المدى، وليس إشارة دخول لحظية.")
-    if rr is not None:
-        report.append(f"⚖️ العائد/المخاطرة إلى الهدف الأول: {rr:.2f} : 1")
-    report.append("⚠️ لا تطارد السعر؛ انتظر اكتمال التأكيد الفني والسيولة.")
-
-    report += ["", "━━━━━━━━━━━━━━━━━━", "", "📊 <b>تقييم الرادار</b>"]
+    momentum_label = first(checks.get("momentum_label"), tech.get("momentum_section"),
+                           classification.get("momentum_label"), "حركة وزخم")
+    report += ["", "━━━━━━━━━━━━━━━━━━", "", "🌊 <b>قراءة الزخم</b>"]
+    report.append(f"🧭 <b>نوع الحركة:</b> {esc(momentum_label)}")
+    report.append("🟢 <b>السيولة:</b> داعمة" if liquidity_ok else "🟠 <b>السيولة:</b> تحتاج متابعة")
+    if checks.get("advanced_confirmation") is True:
+        report.append("✅ التأكيد الفني اللحظي متحقق وفق الفلاتر.")
+    elif checks.get("advanced_confirmation") is False:
+        report.append("👀 التأكيد الفني لم يكتمل بعد.")
+    if checks.get("no_chase") is False:
+        report.append("⚠️ الحركة ممتدة؛ تجنب مطاردة الارتفاع.")
     if score is not None:
         label = first(quality.get("label"), classification.get("label"), "مراقبة")
-        report.append(f"⭐ جودة الفرصة: {score:.0f}/100 — {esc(label)}")
-    checks_short = [
-        ("momentum", "الزخم"),
-        ("liquidity", "السيولة"),
-        ("rvol", "الحجم النسبي"),
-        ("target", "الهدف الفني"),
-        ("no_chase", "عدم مطاردة السعر"),
-        ("advanced_confirmation", "التأكيد الفني"),
-    ]
-    passed = [label for key, label in checks_short if checks.get(key) is True]
-    failed = [label for key, label in checks_short if checks.get(key) is False]
-    if passed or failed:
-        report.append("🧾 <b>فحص الشروط</b>")
-    if passed:
-        report.append("🟢 تحقق: " + "، ".join(passed[:4]))
-    if failed:
-        report.append("🔴 لم يتحقق: " + "، ".join(failed[:3]))
-    momentum_rvol = num(checks.get("momentum_rvol"))
-    rvol_threshold = num(checks.get("momentum_rvol_threshold"))
-    if momentum_rvol is not None:
-        threshold_text = f" (المطلوب {rvol_threshold:.2f}×)" if rvol_threshold is not None else ""
-        report.append(f"📊 RVOL: {momentum_rvol:.2f}×{threshold_text}")
-    gate = tech.get("channel_gate") or {}
-    if gate and not gate.get("passed"):
-        report.append("👀 سبب الإرسال للمراقبة: " + esc(gate.get("reason") or "لم تكتمل شروط التأكيد"))
-    if tech.get("radar_candidate_status"):
-        report.append("📍 حالة المرشح: " + esc(tech.get("radar_candidate_status")))
-
+        report.append(f"⭐ <b>تقييم الرصد:</b> {score:.0f}/100 — {esc(label)}")
+    report.append("📌 تتم متابعة تغير السعر والحجم وقوة الزخم فقط، دون أهداف سعرية أو وقف أو توصيات دخول وخروج.")
     if shariah:
-        report += [
-            "",
-            f"🕌 <b>الشرعية:</b> {esc(shariah.get('status_ar') or 'غير واضح / يحتاج تحقق')}",
-        ]
-
+        report += ["", f"🕌 <b>الشرعية:</b> {esc(shariah.get('status_ar') or 'غير واضح / يحتاج تحقق')}"]
     report += report_footer(kind="stock", shariah=bool(shariah))
-    return "\n".join(report)
+    return "\\n".join(report)
 
 def _money(value):
     if value is None:

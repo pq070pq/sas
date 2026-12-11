@@ -48,17 +48,29 @@ class UnifiedReportingTests(unittest.TestCase):
         trading = "\n".join(report_footer(kind="trading"))
         self.assertIn("قرار التداول وإدارة المخاطر", trading)
 
-    def test_weekly_report_uses_compact_four_section_layout(self):
+    def test_weekly_report_is_momentum_only(self):
         source = (Path(__file__).resolve().parents[1] / "app" / "jobs.py").read_text(encoding="utf-8")
         start = source.index("async def weekly_radar_report():")
-        block = source[start:]
-        self.assertIn("🔎 <b>نشاط الرادار</b>", block)
-        self.assertIn("🎯 <b>نتائج الإشارات</b>", block)
-        self.assertIn("🏆 <b>الأسهم التي حققت أهدافها</b>", block)
-        self.assertIn("نسبة تحقيق الهدف", block)
-        self.assertNotIn("جودة الرادار حسب Quality Score", block)
-        self.assertIn("len(reached) + len(stopped)", block)
+        end = source.index("# Compatibility export:", start)
+        block = source[start:end]
+        self.assertIn("موجز زخم الأسهم الأسبوعي", block)
+        self.assertIn("أبرز تحركات الزخم المسجلة", block)
+        self.assertIn("الحركة {row['change']:+.2f}%", block)
+        self.assertNotIn("الهدف المحقق", block)
+        self.assertNotIn("وقف/فشل", block)
 
+
+    def test_radar_report_is_momentum_only_and_hides_price_targets(self):
+        source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        start = source.index("def build_report(")
+        end = source.index("\\ndef _money(", start)
+        block = source[start:end]
+        self.assertIn("رصد حركة زخم الأسهم", block)
+        self.assertIn("قراءة الزخم", block)
+        self.assertIn("دون أهداف سعرية أو وقف", block)
+        self.assertNotIn("الأهداف الفنية", block)
+        self.assertNotIn("الوقف الفني", block)
+        self.assertNotIn("هدف المحللين", block)
 
     def test_asset_header_omits_independent_stock_radar_subtitle(self):
         joined = "\\n".join(report_asset_header("رادار العطلات", as_of="2026-11-28 23:09"))
