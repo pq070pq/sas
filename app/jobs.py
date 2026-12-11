@@ -1933,50 +1933,36 @@ async def stock_radar_cycle():
 
 
 async def weekly_radar_report():
-    """Saturday report reconciled from persisted radar signals, outcomes and scan runs."""
+    """Publish a weekly momentum-only summary from persisted radar scans."""
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return
     now = datetime.now(ZoneInfo("Asia/Riyadh"))
     if now.weekday() != 5 or now.hour < 12:
         return
-    # Versioned key permits one corrected replacement after the legacy report.
-    report_key = f"weekly-radar-v2:{now.strftime('%Y-%m-%d')}"
+    report_key = f"weekly-momentum-v1:{now.strftime('%Y-%m-%d')}"
     async with SessionLocal() as db:
         exists = (await db.execute(
             select(ScheduledReport).where(ScheduledReport.report_key == report_key)
         )).scalars().first()
         if exists:
             return
-
         end = now.date().isoformat()
         start = (now.date() - timedelta(days=6)).isoformat()
-
-        # RadarSignal is the source of truth for opportunities saved by the radar.
-        # Do not derive the weekly total from RadarOutcome: outcome rows may be
-        # missing while an opportunity is still validly persisted.
         signals = (await db.execute(
             select(RadarSignal)
             .where(RadarSignal.session_date >= start, RadarSignal.session_date <= end)
             .order_by(RadarSignal.session_date.asc(), RadarSignal.created_at.asc())
         )).scalars().all()
-        signal_ids = [x.id for x in signals]
-        outcomes = (await db.execute(
-            select(RadarOutcome)
-            .where(RadarOutcome.radar_signal_id.in_(signal_ids))
-            .order_by(RadarOutcome.session_date.asc())
-        )).scalars().all() if signal_ids else []
-        outcome_by_signal = {x.radar_signal_id: x for x in outcomes}
-
-        # Include run diagnostics so a zero-signal week can be distinguished
-        # from a radar that did not execute or whose discovery sources failed.
         runs = (await db.execute(
             select(RadarRun)
             .where(RadarRun.session_date >= start, RadarRun.session_date <= end)
             .order_by(RadarRun.started_at.asc())
         )).scalars().all()
-
-        signal_payloads = {}
-        channel_qualified = []
+        run_candidates = sum(int(x.candidates or 0) for x in runs)
+        run_passed = sum(int(x.passed or 0) for x in runs)
+        run_sent = sum(int(x.channel_sent or 0) for x in runs)
+        run_errors = sum(int(x.errors or 0) for x in runs)
+        momentum_rows = []
         for signal in signals:
             try:
                 payload = json.loads(signal.payload or "{}")
@@ -1984,73 +1970,57 @@ async def weekly_radar_report():
                 payload = {}
             if not isinstance(payload, dict):
                 payload = {}
-            signal_payloads[signal.id] = payload
-            gate = payload.get("channel_gate") or {}
-            if isinstance(gate, dict) and gate.get("passed") is True:
-                channel_qualified.append(signal)
-
-        reached = [x for x in outcomes if int(x.achieved_target or 0) > 0]
-        stopped = [x for x in outcomes if x.status == "failed"]
-        active = [x for x in outcomes if x.status in ("active", "target1", "target2", "target3", "target4")]
-        expired_without_target = [x for x in outcomes if x.status == "expired" and not int(x.achieved_target or 0)]
-        untracked = [x for x in signals if x.id not in outcome_by_signal]
-
-        quality_records = []
-        for signal in signals:
-            payload = signal_payloads[signal.id]
-            outcome = outcome_by_signal.get(signal.id)
-            quality_value = payload.get("quality_score")
-            if isinstance(quality_value, dict):
-                quality_value = quality_value.get("score")
-            quality_records.append({
-                "quality_score": quality_value,
-                "status": outcome.status if outcome is not None else "untracked",
-                "achieved_target": outcome.achieved_target if outcome is not None else 0,
-            })
-        quality_summary = summarize_quality_outcomes(quality_records)
-
-        run_candidates = sum(int(x.candidates or 0) for x in runs)
-        run_shortlist = sum(int(x.shortlist or 0) for x in runs)
-        run_passed = sum(int(x.passed or 0) for x in runs)
-        run_gate_passed = sum(int(x.channel_gate_passed or 0) for x in runs)
-        run_sent = sum(int(x.channel_sent or 0) for x in runs)
-        run_errors = sum(int(x.errors or 0) for x in runs)
-        completed = len(reached) + len(stopped)
-        success_rate = (len(reached) / completed * 100.0) if completed else None
+            checks = payload.get("radar_checks") or {}
+            classification = payload.get("classification") or {}
+            try:
+                change = float(payload.get("live_change_pct", payload.get("change_pct", 0)) or 0)
+            except (TypeError, ValueError):
+                change = 0.0
+            try:
+                price = float(payload.get("live_price", payload.get("price", 0)) or 0)
+            except (TypeError, ValueError):
+                price = 0.0
+            try:
+                rvol = float(checks.get("momentum_rvol") or classification.get("rvol") or 0)
+            except (TypeError, ValueError):
+                rvol = 0.0
+            momentum_rows.append({"symbol": str(signal.symbol or "").upper(),
+                                  "change": change, "price": price, "rvol": rvol})
+        momentum_rows.sort(key=lambda x: (x["change"], x["rvol"]), reverse=True)
+        unique_symbols = len({x["symbol"] for x in momentum_rows if x["symbol"]})
         lines = report_header(
-            "التقرير الأسبوعي للرادار الموحد",
-            subtitle=f"الفترة: {start} → {end}",
+            "موجز زخم الأسهم الأسبوعي",
+            subtitle=f"الفترة: {start} إلى {end}",
             as_of=riyadh_timestamp(),
         )
         lines += [
-            "🕛 السبت | 12:00 ظهرًا 🇸🇦",
-            "",
             "🔎 <b>نشاط الرادار</b>",
             f"• دورات الفحص: <b>{len(runs)}</b> | المرشحون: <b>{run_candidates:,}</b>",
-            f"• اجتازت الفلاتر الفنية: <b>{run_passed:,}</b>",
-            f"• اجتازت بوابة القناة: <b>{run_gate_passed}</b> | الرسائل المرسلة: <b>{run_sent}</b>",
+            f"• الأسهم المرصودة: <b>{len(signals)}</b> | الرموز المختلفة: <b>{unique_symbols}</b>",
+            f"• اجتازت الفلاتر: <b>{run_passed:,}</b> | الرسائل المرسلة: <b>{run_sent}</b>",
             f"• أخطاء الفحص: <b>{run_errors}</b>",
             "",
-            "🎯 <b>نتائج الإشارات</b>",
-            f"• الأسهم المحفوظة: <b>{len(signals)}</b> | اجتازت بوابة القناة: <b>{len(channel_qualified)}</b>",
-            f"• حققت الهدف: <b>{len(reached)}</b> 🟢 | وقف/فشل: <b>{len(stopped)}</b> 🔴",
-            f"• متابعة نشطة: <b>{len(active)}</b> | انتهى الرصد دون هدف: <b>{len(expired_without_target)}</b>",
-            f"• دون سجل متابعة: <b>{len(untracked)}</b>",
-            f"📈 <b>نسبة تحقيق الهدف: {f'{success_rate:.1f}%' if success_rate is not None else 'لا توجد حالات مكتملة'}</b>",
-            "",
-            "🏆 <b>الأسهم التي حققت أهدافها</b>",
+            "🌊 <b>أبرز تحركات الزخم المسجلة</b>",
         ]
-        if reached:
-            lines.extend(
-                f"• <b>{html.escape(str(x.symbol))}</b> — الهدف {int(x.achieved_target)}"
-                + (f" | آخر سعر مرصود {_money(x.current_price)}" if x.current_price is not None else "")
-                for x in reached
-            )
+        if momentum_rows:
+            seen = set()
+            shown = 0
+            for row in momentum_rows:
+                symbol = row["symbol"]
+                if not symbol or symbol in seen:
+                    continue
+                seen.add(symbol)
+                price_text = f" | السعر ${row['price']:.4f}".rstrip("0").rstrip(".") if row["price"] > 0 else ""
+                rvol_text = f" | حجم نسبي {row['rvol']:.2f}×" if row["rvol"] > 0 else ""
+                lines.append(f"• <b>{html.escape(symbol)}</b> | الحركة {row['change']:+.2f}%{price_text}{rvol_text}")
+                shown += 1
+                if shown >= 8:
+                    break
         else:
-            lines.append("• لا توجد حالات هدف محققة مسجلة.")
+            lines.append("• لا توجد أسهم زخم مسجلة خلال هذه الفترة.")
         lines += [
             "",
-            "ℹ️ نسبة تحقيق الهدف = حالات الهدف ÷ (حالات الهدف + حالات الوقف). الحالات النشطة وغير المتابعة والمنتهية دون هدف مستبعدة.",
+            "📌 هذا التقرير يرصد حركة السعر والحجم والزخم فقط؛ لا يتضمن أهدافًا أو أوقافًا أو توصيات تداول.",
         ]
         lines += report_footer(kind="stock")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
