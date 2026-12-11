@@ -485,13 +485,14 @@ async def evaluate_radar_outcomes():
                         status="تم تحقق هدف فعلي",
                         price=price,
                         change=payload.get("change_pct"),
-                        source=str(q.get("source") or "") or None,
-                        updated_at=str(q.get("datetime") or "") or None,
+                        source=None,
+                        updated_at=q.get("datetime") or q.get("updated_at"),
                     )
                     target_lines += [
+                        f"📍 <b>سعر دخول الرصد:</b> {_money(existing.entry_price)}",
                         f"🎯 <b>الهدف المحقق:</b> {_money(target)}",
                         f"📈 <b>العائد من دخول الرصد:</b> {((price / existing.entry_price) - 1.0) * 100.0:+.2f}%" if existing.entry_price and existing.entry_price > 0 else "📈 العائد: غير محسوب",
-                        f"🛡 <b>الوقف المحدّث:</b> {_money(existing.current_stop)}" if existing.current_stop is not None else "🛡 الوقف المحدّث: غير متوفر",
+                        f"🛡 <b>وقف حماية رأس المال:</b> {_money(existing.current_stop)}" if existing.current_stop is not None else "🛡 وقف حماية رأس المال: غير متوفر",
                         f"🎯 <b>الهدف التالي:</b> {_money(next_target)}" if next_target is not None else "🏆 اكتملت جميع الأهداف المسجلة.",
                         "📌 حالة الرصد: مستمر إذا استمر الزخم" if next_target is not None else "📌 حالة الرصد: اكتملت الأهداف المسجلة",
                     ]
