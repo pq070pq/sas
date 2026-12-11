@@ -63,7 +63,7 @@ class UnifiedReportingTests(unittest.TestCase):
     def test_radar_report_is_momentum_only_and_hides_price_targets(self):
         source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
         start = source.index("def build_report(")
-        end = source.index("\\ndef _money(", start)
+        end = source.index("\ndef _money(", start)
         block = source[start:end]
         self.assertIn("رصد حركة زخم الأسهم", block)
         self.assertIn("قراءة الزخم", block)

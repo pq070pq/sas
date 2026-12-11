@@ -2023,7 +2023,7 @@ async def weekly_radar_report():
             "📌 هذا التقرير يرصد حركة السعر والحجم والزخم فقط؛ لا يتضمن أهدافًا أو أوقافًا أو توصيات تداول.",
         ]
         lines += report_footer(kind="stock")
-        await send_message(settings.telegram_channel_id, "\\n".join(lines))
+        await send_message(settings.telegram_channel_id, "\n".join(lines))
         db.add(ScheduledReport(report_key=report_key))
         await db.commit()
 

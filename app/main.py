@@ -456,7 +456,7 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     corporate_actions = tech.get("corporate_actions") or {}
 
     def esc(value):
-        return html.escape(str(value or "").replace("\\\\n", "\\n").strip())
+        return html.escape(str(value or "").strip())
 
     def num(value):
         try:
@@ -620,7 +620,7 @@ def build_report(symbol: str, q: dict, tech: dict, classification: dict | None =
     if shariah:
         report += ["", f"🕌 <b>الشرعية:</b> {esc(shariah.get('status_ar') or 'غير واضح / يحتاج تحقق')}"]
     report += report_footer(kind="stock", shariah=bool(shariah))
-    return "\\n".join(report)
+    return "\n".join(report)
 
 def _money(value):
     if value is None:
