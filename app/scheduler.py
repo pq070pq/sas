@@ -105,7 +105,8 @@ async def scheduler():
     # while the scheduler owns the orchestration boundary.
     from .jobs import (
         expiry_cycle,
-
+        evaluate_radar_outcomes,
+        daily_radar_summary,
         weekly_radar_report,
         stock_radar_cycle,
     )
@@ -140,7 +141,11 @@ async def scheduler():
 
             await expiry_cycle()
             logger.info("Scheduler: expiry cycle completed.")
-
+            for job in (evaluate_radar_outcomes, daily_radar_summary):
+                try:
+                    await job()
+                except Exception:
+                    logger.exception("Scheduler: %s failed; continuing normally.", job.__name__)
 
             try:
                 learning_profile = await learn_radar_profile()

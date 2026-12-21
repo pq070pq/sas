@@ -35,7 +35,10 @@ logger.propagate = False
 
 from .radar_policy import is_confirmed_opportunity
 from .radar_targets import validate_bullish_plan
-from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
+from .reporting import (
+    report_header, report_footer, riyadh_timestamp, opportunity_report,
+    target_hit_report, stop_hit_report, radar_status_report, daily_summary_report,
+)
 
 
 
@@ -240,6 +243,10 @@ async def evaluate_radar_outcomes():
 
     Historical signals are never re-evaluated against today's price.
     """
+    # Outside the regular session quotes are often the last close or thin prints;
+    # judging targets/stops with them would publish late or false results.
+    if market_status().get("session") != "regular":
+        return
     today_session = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
     async with SessionLocal() as db:
         # Track today's newly published signals plus previously-created outcomes
@@ -261,7 +268,8 @@ async def evaluate_radar_outcomes():
 
         for signal in signals:
             payload = json.loads(signal.payload or "{}")
-            tech = payload.get("targets") or {}
+            # Judge the plan subscribers actually saw, not levels from a later rescan.
+            tech = payload.get("published_plan") or payload.get("targets") or {}
             targets = []
             for value in (tech.get("targets") or [])[:5]:
                 try:
@@ -362,6 +370,7 @@ async def evaluate_radar_outcomes():
                         "Radar outcome expired as stale; no stop result emitted: symbol=%s session_date=%s",
                         signal.symbol, signal.session_date,
                     )
+                    await _refresh_published_report(signal, payload, existing, "expired")
                 continue
 
             if existing.entry_price is None and entry is not None:
@@ -414,6 +423,9 @@ async def evaluate_radar_outcomes():
                         signal.symbol, quote_source or "unknown",
                     )
                     continue
+                if q.get("stale") or not is_fresh_quote_timestamp(q.get("datetime"), max_age_seconds=900):
+                    logger.info("Radar target evaluation skipped stale quote: symbol=%s", signal.symbol)
+                    continue
                 price = q.get("price")
                 if price is None:
                     continue
@@ -441,65 +453,16 @@ async def evaluate_radar_outcomes():
                     newly_reached.append((idx, target))
 
                 if newly_reached:
-                    from .main import build_report
-                    updated_report = build_report(
-                        signal.symbol,
-                        {"price": price, "change_pct": payload.get("change_pct"), "source": q.get("source")},
-                        tech,
-                        payload.get("classification") or {},
-                        existing,
-                    )
-                    try:
-                        await edit_message(settings.telegram_channel_id, int(signal.telegram_message_id), updated_report)
-                    except Exception:
-                        logger.exception("Radar parent message edit failed: %s", signal.symbol)
-
                     # Send exactly one notification for the highest newly crossed target.
                     idx, target = newly_reached[0]
-                    profit_text = ""
-                    if existing.entry_price and existing.entry_price > 0:
-                        profit = ((price / existing.entry_price) - 1.0) * 100.0
-                        profit_text = f"\n📈 العائد من دخول الرصد: <b>{profit:+.2f}%</b>"
-                    stop_text = (
-                        f"\n🛡 الوقف الجديد: <b>{_money(existing.current_stop)}</b>"
-                        if existing.current_stop is not None else ""
-                    )
-                    final = idx == len(ordered_targets)
-                    title = "📢 <b>تنبيه أهداف ✅</b>\n\n🏆 تحقق آخر هدف" if final else f"📢 <b>تنبيه أهداف ✅</b>\n\n🎯 تحقق الهدف {idx}"
-                    next_target = ordered_targets[idx] if idx < len(ordered_targets) else None
-                    next_text = (
-                        f"\n🎯 الهدف التالي: <b>{_money(next_target)}</b>"
-                        if next_target is not None else "\n🏆 اكتملت جميع الأهداف المسجلة."
-                    )
-                    quote_source = str(q.get("source") or "").strip()
-                    source_text = ""  # Provider names are internal diagnostics, not user-facing report content.
-                    checked_at = utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-                    target_lines = report_header(
-                        "تحديث نتيجة فرصة الرادار",
-                        subtitle=f"{signal.symbol} • {'تحقق آخر هدف' if final else f'تحقق الهدف {idx}'}",
-                        as_of=riyadh_timestamp(),
-                    )
-                    target_lines += stock_identity(
-                        signal.symbol,
-                        strategy=str(payload.get("momentum_section") or payload.get("radar_type") or "الرادار الموحد"),
-                        status="تم تحقق هدف فعلي",
-                        price=price,
-                        change=payload.get("change_pct"),
-                        source=None,
-                        updated_at=q.get("datetime") or q.get("updated_at"),
-                    )
-                    target_lines += [
-                        f"📍 <b>سعر دخول الرصد:</b> {_money(existing.entry_price)}",
-                        f"🎯 <b>الهدف المحقق:</b> {_money(target)}",
-                        f"📈 <b>العائد من دخول الرصد:</b> {((price / existing.entry_price) - 1.0) * 100.0:+.2f}%" if existing.entry_price and existing.entry_price > 0 else "📈 العائد: غير محسوب",
-                        f"🛡 <b>وقف حماية رأس المال:</b> {_money(existing.current_stop)}" if existing.current_stop is not None else "🛡 وقف حماية رأس المال: غير متوفر",
-                        f"🎯 <b>الهدف التالي:</b> {_money(next_target)}" if next_target is not None else "🏆 اكتملت جميع الأهداف المسجلة.",
-                        "📌 حالة الرصد: مستمر إذا استمر الزخم" if next_target is not None else "📌 حالة الرصد: اكتملت الأهداف المسجلة",
-                    ]
-                    target_lines += report_footer(kind="stock")
+                    await _refresh_published_report(signal, payload, existing, "target")
                     await send_message(
                         settings.telegram_channel_id,
-                        "\n".join(target_lines),
+                        target_hit_report(
+                            signal.symbol, entry=existing.entry_price, index=idx, target=target,
+                            price=price,
+                            next_target=ordered_targets[idx] if idx < len(ordered_targets) else None,
+                        ),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -518,42 +481,13 @@ async def evaluate_radar_outcomes():
                     signal_payload["strategy_status"] = "cancelled"
                     signal_payload["strategy_cancel_reason"] = "لم يتحقق الهدف وتم تفعيل الوقف"
                     signal.payload = json.dumps(signal_payload, ensure_ascii=False)
-                    from .main import build_report
-                    updated_report = build_report(
-                        signal.symbol,
-                        {"price": price, "change_pct": payload.get("change_pct")},
-                        tech,
-                        payload.get("classification") or {},
-                        existing,
-                    )
-                    try:
-                        await edit_message(settings.telegram_channel_id, int(signal.telegram_message_id), updated_report)
-                    except Exception:
-                        logger.exception("Radar parent message stop edit failed: %s", signal.symbol)
-
-                    stop_lines = report_header(
-                        "إغلاق فرصة الرادار",
-                        subtitle=f"{signal.symbol} • تم تفعيل الوقف",
-                        as_of=riyadh_timestamp(),
-                    )
-                    stop_lines += stock_identity(
-                        signal.symbol,
-                        strategy=str(payload.get("momentum_section") or payload.get("radar_type") or "الرادار الموحد"),
-                        status="انتهت الفرصة عند الوقف",
-                        price=price,
-                        source=str(q.get("source") or "") or None,
-                        updated_at=str(q.get("datetime") or "") or None,
-                    )
-                    stop_lines += [
-                        f"🛡 <b>الوقف المفعّل:</b> {_money(existing.current_stop)}",
-                        f"🎯 <b>الأهداف المحققة:</b> {existing.achieved_target}",
-                        "🚫 <b>حالة الاستراتيجية:</b> ملغية",
-                        "📌 تم إنهاء المتابعة بعد رصد تفعيل الوقف فعليًا.",
-                    ]
-                    stop_lines += report_footer(kind="stock")
+                    await _refresh_published_report(signal, payload, existing, "stopped")
                     await send_message(
                         settings.telegram_channel_id,
-                        "\n".join(stop_lines),
+                        stop_hit_report(
+                            signal.symbol, entry=existing.entry_price,
+                            stop=existing.current_stop, price=price,
+                        ),
                         reply_to_message_id=int(signal.telegram_message_id),
                     )
 
@@ -572,23 +506,29 @@ _radar_no_opportunity_announced = False
 _radar_no_opportunity_last_sent = 0.0
 _radar_seen = set()
 
-RADAR_STATUS = "\n".join(
-    report_header(
-        "حالة الرادار الموحد",
-        subtitle="الرصد مستمر • لا تظهر الفرصة إلا بعد اجتياز شروطها",
-        as_of=riyadh_timestamp(),
-    )
-    + [
-        "🛰️ نتابع الأسهم الأمريكية ونراجع الحركة والسيولة والتأكيد الفني.",
-        "⏳ لا توجد فرصة مؤكدة حاليًا.",
-        "📨 عند ظهور فرصة مستوفية للشروط، سيظهر تقريرها ضمن القناة.",
-        "⚠️ الأسهم المضاربية عالية المخاطر وقد تتغير أسعارها بسرعة.",
-    ]
-    + report_footer(kind="stock")
-)
+async def _refresh_published_report(signal, payload, outcome, state):
+    """Mark the original channel post with its real state so it never looks live."""
+    plan = payload.get("published_plan") or payload.get("targets") or {}
+    levels = [x for x in (outcome.target1, outcome.target2, outcome.target3,
+                          outcome.target4, outcome.target5) if x is not None]
+    try:
+        # The row may predate publication (watch stage), so prefer the send time.
+        published_at = plan.get("published_at")
+        published_at = datetime.fromisoformat(published_at) if published_at else signal.created_at
+        text = _compact_radar_report(
+            signal.symbol, {"price": outcome.entry_price}, payload,
+            payload.get("classification") or {},
+            {**payload, "live_price": outcome.entry_price,
+             "published_plan": {**plan, "targets": levels, "exit": outcome.exit_level}},
+            state=state, achieved=int(outcome.achieved_target or 0), as_of=published_at,
+        )
+        await edit_message(settings.telegram_channel_id, int(signal.telegram_message_id), text)
+    except Exception:
+        logger.exception("Radar parent message edit failed: %s state=%s", signal.symbol, state)
 
 
-def _compact_radar_report(symbol, quote_data, tech, classification, row):
+def _compact_radar_report(symbol, quote_data, tech, classification, row, *,
+                          state=None, achieved=0, as_of=None):
     """Build a concise stock alert using only fields supplied by data providers."""
     quote_data = quote_data if isinstance(quote_data, dict) else {}
     tech = tech if isinstance(tech, dict) else {}
@@ -656,35 +596,9 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
         "intraday_speculative": "سهم مضاربي 🚀",
     }
     radar_kind_label = radar_kind_labels.get(radar_kind, move_type)
-    is_finviz_speculative = bool(row.get("finviz_speculative") or row.get("radar_type") == "intraday_speculative")
-    report_title = "فرصة رادار موحد"
-    report_status = "فرصة مؤكدة" if classification.get("opportunity_status") == "confirmed" else "مرشح تحت المراقبة"
-    lines = report_header(
-        report_title,
-        subtitle="تقرير فرصة سهم • " + radar_kind_label,
-        as_of=riyadh_timestamp(),
-        session=str(row.get("session") or "") or None,
-    )
-    lines += stock_identity(
-        symbol,
-        strategy=radar_kind_label,
-        status=report_status,
-        price=price,
-        change=change,
-        source=str(quote_data.get("source") or row.get("live_price_source") or "") or None,
-        updated_at=str(quote_data.get("datetime") or "") or None,
-    )
-    lines.append("📈 <b>نوع الحركة:</b> " + html.escape(move_type))
-    if is_finviz_speculative:
-        lines.append("🧲 <b>فلتر المضاربة:</b> متوسط حجم &gt; 500K | Float &lt; 20M | RVOL &gt; 2 | ارتفاع ≥ 5%")
-        lines.append("ℹ️ <b>مصدر الاكتشاف:</b> Finviz؛ السعر الحي والتأكيد النهائي من SAS PRO")
-    # Price/change/source are rendered once in the shared stock identity block.
+    lines = []
     if float_shares is not None:
         lines.append(f"📦 <b>الأسهم المتاحة (Float):</b> {float_text}")
-    if rvol is not None:
-        lines.append(f"📉 <b>الحجم النسبي (RVOL):</b> {fmt_number(rvol, 2)} مرة")
-    if volume is not None:
-        lines.append(f"📊 <b>الحجم الكلي:</b> {fmt_number(volume)} سهم")
     if ctb_text is not None:
         lines.append(f"💰 <b>تكلفة الاقتراض (CTB):</b> {ctb_text}")
     if filing_text:
@@ -745,8 +659,24 @@ def _compact_radar_report(symbol, quote_data, tech, classification, row):
             ),
             "📚 <b>مصدر الحدث:</b> Yahoo Finance — تحقق من إفصاح الشركة قبل اتخاذ القرار.",
         ]
-    lines += report_footer(kind="stock")
-    return "\n".join(lines)
+    plan = row.get("published_plan") or row.get("targets") or tech
+    plan = plan if isinstance(plan, dict) else {}
+    entry = row.get("live_price") or price
+    if state is None:
+        state = "confirmed" if classification.get("opportunity_status") == "confirmed" else "watch"
+    dollar_volume = tech.get("dollar_volume")
+    if dollar_volume is None:
+        try:
+            dollar_volume = float(price) * float(volume)
+        except (TypeError, ValueError):
+            dollar_volume = None
+    return opportunity_report(
+        symbol, entry=entry, targets=plan.get("targets") or [], stop=plan.get("exit"),
+        target_basis=plan.get("target_basis_ar"), stop_basis=plan.get("stop_basis_ar"),
+        dollar_volume=dollar_volume, volume=volume, rvol=rvol, signal=radar_kind_label,
+        extra=lines, current_price=price if state == "update" else None,
+        achieved=achieved, state=state, as_of=as_of,
+    )
 
 
 def _radar_criteria_explanation(row, quote_data, gate_passed, gate_reason):
@@ -1149,6 +1079,17 @@ async def stock_radar_cycle():
                 )).scalars().all()
                 existing_map = {str(x.symbol).upper(): x for x in existing_rows}
 
+            # A finished opportunity must never be posted again as if it were new.
+            published_ids = [x.id for x in existing_map.values() if x.telegram_message_id]
+            finished_ids = set()
+            if published_ids:
+                finished_ids = set((await db.execute(
+                    select(RadarOutcome.radar_signal_id).where(
+                        RadarOutcome.radar_signal_id.in_(published_ids),
+                        RadarOutcome.status != "active",
+                    )
+                )).scalars().all())
+
             # حد القناة يومي، أما التطبيق فليس قائمة تاريخية ثابتة:
             # يعرض دائمًا فرص الرادار الحالية، وبحد أقصى 15 فرصة.
             # إذا فقد السهم شروط الرادار يُوسم غير نشط ويخرج من التطبيق،
@@ -1264,7 +1205,7 @@ async def stock_radar_cycle():
                         previous = {}
                     # Preserve the original publication-time entry across duplicate
                     # refreshes; never replace it with a later quote.
-                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime", "published_plan"):
                         if previous.get(immutable_key) is not None:
                             row[immutable_key] = previous[immutable_key]
                     previous_volume = float(previous.get("volume") or 0)
@@ -1273,7 +1214,7 @@ async def stock_radar_cycle():
                     current_change = float(row.get("change_pct") or 0)
                     volume_jump = previous_volume > 0 and current_volume >= previous_volume * 2.0
                     price_jump = abs(current_change - previous_change) >= 5.0
-                    if not (volume_jump or price_jump):
+                    if existing.id in finished_ids or not (volume_jump or price_jump):
                         # حتى عند منع تكرار رسالة القناة، حدّث حالة السهم المحفوظ حسب شروطه الحالية.
                         q = live_quotes.get(symbol) or {"symbol": symbol, "price": None, "source": "unavailable"}
                         classification = row.get("classification") or {}
@@ -1351,7 +1292,7 @@ async def stock_radar_cycle():
                         prior_payload = json.loads(existing.payload or "{}")
                     except Exception:
                         prior_payload = {}
-                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime"):
+                    for immutable_key in ("live_price", "live_price_source", "live_price_datetime", "published_plan"):
                         if prior_payload.get(immutable_key) is not None:
                             row[immutable_key] = prior_payload[immutable_key]
                 else:
@@ -1650,7 +1591,17 @@ async def stock_radar_cycle():
                 # Persist verified corporate-action context with the signal so the
                 # outcome monitor can invalidate pre-split levels safely.
                 row["corporate_actions"] = tech.get("corporate_actions") or {}
-                report = _compact_radar_report(symbol, q, tech, classification, row)
+                republished = bool(existing and existing.telegram_message_id)
+                if not row.get("published_plan"):
+                    row["published_plan"] = {
+                        key: (row.get("targets") or {}).get(key)
+                        for key in ("targets", "exit", "target_basis_ar", "stop_basis_ar")
+                    }
+                    row["published_plan"]["published_at"] = utcnow().isoformat()
+                report = _compact_radar_report(
+                    symbol, q, tech, classification, row,
+                    state="update" if republished else None,
+                )
 
                 try:
                     # احفظ نتيجة الرادار أولاً حتى تبقى بيانات السهم ظاهرة في
@@ -1737,7 +1688,10 @@ async def stock_radar_cycle():
                         )
                     )).scalars().first()
                     if already_notified is None:
-                        await send_message(settings.telegram_channel_id, RADAR_STATUS)
+                        await send_message(
+                            settings.telegram_channel_id,
+                            radar_status_report(confirmation_stats["gate_rejected"]),
+                        )
                         status_db.add(ScheduledReport(report_key=no_opportunity_key))
                         await status_db.commit()
                         _radar_no_opportunity_announced = True
@@ -1930,6 +1884,41 @@ async def stock_radar_cycle():
             logger.exception("Radar admin cycle-failure alert failed")
         return
 
+
+
+async def daily_radar_summary():
+    """Publish one summary per trading day, after the regular session closes."""
+    if not settings.telegram_channel_id or not settings.telegram_bot_token:
+        return
+    status = market_status()
+    if status.get("holiday") or status.get("session") != "afterhours":
+        return
+    session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    report_key = f"daily-summary-v1:{session_date}"
+    async with SessionLocal() as db:
+        if (await db.execute(
+            select(ScheduledReport).where(ScheduledReport.report_key == report_key)
+        )).scalars().first():
+            return
+        pairs = (await db.execute(
+            select(RadarSignal, RadarOutcome)
+            .outerjoin(RadarOutcome, RadarOutcome.radar_signal_id == RadarSignal.id)
+            .where(
+                RadarSignal.session_date == session_date,
+                RadarSignal.telegram_message_id.is_not(None),
+            )
+        )).all()
+        if pairs:
+            rows = [{
+                "symbol": signal.symbol,
+                "entry": outcome.entry_price if outcome else None,
+                "price": outcome.current_price if outcome else None,
+                "achieved": outcome.achieved_target if outcome else 0,
+                "status": outcome.status if outcome else None,
+            } for signal, outcome in pairs]
+            await send_message(settings.telegram_channel_id, daily_summary_report(rows, session_date))
+        db.add(ScheduledReport(report_key=report_key))
+        await db.commit()
 
 
 async def weekly_radar_report():

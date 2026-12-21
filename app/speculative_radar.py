@@ -24,7 +24,7 @@ from .config import settings
 from .db import RadarSignal, ScheduledReport, SessionLocal, SpeculativeOpportunity
 from .finviz_intraday_filter import evaluate_intraday_candidate
 from .telegram import send_message
-from .reporting import report_header, report_footer, stock_identity, riyadh_timestamp
+from .reporting import report_footer, price_text, amount_text, report_clock
 
 logger = logging.getLogger(__name__)
 
@@ -66,25 +66,19 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
             "\n🔗 <a href=\"" + html.escape(str(related_news["url"]), quote=True) + "\">المصدر</a>"
         )
 
-    lines = report_header(
-        "فرصة رادار موحد",
-        subtitle="تقرير مضاربة لحظية • اجتاز شروط الفلتر",
-        as_of=riyadh_timestamp(),
-        session="السوق الأمريكي",
-    )
-    lines += stock_identity(
-        symbol,
-        strategy="مضاربة لحظية",
-        status="اجتاز شروط الفلتر",
-        price=candidate.get("price"),
-        change=result.get("change_from_open_pct"),
-        source=str(candidate.get("source") or "") or None,
-        updated_at=str(candidate.get("datetime") or candidate.get("as_of") or "") or None,
-    )
-    lines += [
-        f"📈 <b>الارتفاع من افتتاح الجلسة:</b> +{result['change_from_open_pct']:.2f}%",
-        f"📊 <b>حجم التداول:</b> {int(float(candidate['volume'])):,} سهم",
-        f"🪙 <b>الأسهم الحرة:</b> {int(float(candidate['float_shares'])):,}",
+    lines = [
+        "🚀 <b>فرصة مضاربية | SAS PRO</b>",
+        "",
+        f"🏷 <b>السهم:</b> <code>{html.escape(symbol)}</code>",
+        f"💵 <b>السعر:</b> {price_text(candidate.get('price'))}",
+        f"🕒 <b>الوقت:</b> {report_clock()}",
+        "",
+        "📊 <b>التأكيد</b>",
+        f"📈 <b>الارتفاع من الافتتاح:</b> {result['change_from_open_pct']:.2f}%",
+        f"📦 <b>حجم التداول:</b> {amount_text(candidate['volume'])} سهم",
+        f"🪙 <b>الأسهم الحرة:</b> {amount_text(candidate['float_shares'])} سهم",
+        "",
+        "🎯 <b>الهدف والوقف:</b> غير محسوبين لهذا الرادار",
     ]
     if news_line:
         lines += ["", "📰 <b>الخبر المرتبط</b>", news_line.lstrip("\n")]

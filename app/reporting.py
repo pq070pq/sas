@@ -53,7 +53,7 @@ def _format_market_timestamp(value) -> str:
 def report_header(title: str, *, subtitle: str | None = None,
                   as_of: str | None = None, session: str | None = None) -> list[str]:
     """Consistent brand/title/meta block for every SAS PRO Telegram report."""
-    lines = [f"📡 <b>SAS PRO | {_text(title)}</b>"]
+    lines = [f"📡 <b>{_text(title)} | SAS PRO</b>"]
     if subtitle:
         lines.append(_text(subtitle))
     meta = []
@@ -63,7 +63,7 @@ def report_header(title: str, *, subtitle: str | None = None,
         meta.append("التحديث: " + _text(as_of))
     if meta:
         lines.append("🕒 " + " • ".join(meta))
-    lines.append("━━━━━━━━━━━━━━━━━━")
+    lines.append("")
     return lines
 
 
@@ -80,7 +80,6 @@ def report_footer(*, kind: str = "stock", shariah: bool = False) -> list[str]:
             lines.append(SHARIAH_DISCLAIMER)
     else:
         lines.append(INFO_DISCLAIMER)
-    lines.append("⚡ <b>SAS PRO</b>")
     return lines
 
 
@@ -115,3 +114,163 @@ def riyadh_timestamp() -> str:
 def report_asset_header(title: str, *, as_of: str | None = None) -> list[str]:
     """Branded header for independent macro/crypto/holiday reports."""
     return report_header(title, as_of=as_of)
+
+
+# --- Approved Telegram report templates (2026-12-21) -----------------------
+
+_ORDINALS = ("الأول", "الثاني", "الثالث", "الرابع", "الخامس")
+_KEYCAPS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣")
+
+
+def report_clock(value: datetime | None = None) -> str:
+    """Riyadh date and 12-hour time, computed when called (never at import)."""
+    moment = value or datetime.now(RIYADH)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo("UTC"))
+    moment = moment.astimezone(RIYADH)
+    hour = moment.hour % 12 or 12
+    return f"{moment:%Y-%m-%d} • {hour}:{moment:%M} {'ص' if moment.hour < 12 else 'م'}"
+
+
+def price_text(value) -> str:
+    number = _number(value)
+    if number is None or number <= 0:
+        return "غير متوفر"
+    return f"{number:,.2f}$" if number >= 1 else f"{number:.4f}$"
+
+
+def return_text(level, entry) -> str:
+    """Describe a move from entry in words, so signs never flip in RTL text."""
+    level, entry = _number(level), _number(entry)
+    if level is None or entry is None or entry <= 0:
+        return "العائد غير محسوب"
+    change = (level / entry - 1) * 100
+    if abs(change) < 0.05:
+        return "بدون تغير"
+    return f"{'ربح' if change > 0 else 'خسارة'} {abs(change):.1f}%"
+
+
+def amount_text(value) -> str | None:
+    number = _number(value)
+    if number is None or number <= 0:
+        return None
+    for size, name in ((1e9, "مليار"), (1e6, "مليون"), (1e3, "ألف")):
+        if number >= size:
+            return f"{number / size:.1f} {name}"
+    return f"{number:.0f}"
+
+
+def _ordinal(index: int) -> str:
+    return _ORDINALS[index - 1] if 1 <= index <= len(_ORDINALS) else str(index)
+
+
+def opportunity_report(symbol, *, entry, targets=(), stop=None, target_basis=None,
+                       stop_basis=None, dollar_volume=None, volume=None, rvol=None,
+                       signal=None, extra=(), current_price=None, achieved=0,
+                       state="confirmed", as_of=None) -> str:
+    """Opportunity message; also re-rendered in place when its state changes."""
+    title = {
+        "confirmed": "🚨 <b>فرصة مؤكدة | SAS PRO</b>",
+        "watch": "👀 <b>سهم تحت المراقبة | SAS PRO</b>",
+        "update": "🔄 <b>تحديث فرصة | SAS PRO</b>",
+        "target": f"✅ <b>تحقق الهدف {_ordinal(achieved)} | SAS PRO</b>",
+        "stopped": "🛑 <b>فرصة مغلقة عند الوقف | SAS PRO</b>",
+        "expired": "⌛ <b>فرصة منتهية الصلاحية | SAS PRO</b>",
+    }[state]
+    lines = [title, "", f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
+             f"💵 <b>الدخول:</b> {price_text(entry)}"]
+    if current_price is not None:
+        lines.append(f"💲 <b>السعر الآن:</b> {price_text(current_price)}")
+    lines += [f"🕒 <b>الوقت:</b> {report_clock(as_of)}", ""]
+    levels = [level for level in (_number(x) for x in targets or ()) if level and level > 0][:5]
+    if levels:
+        lines.append("🎯 <b>الهدف</b>" if len(levels) == 1 else "🎯 <b>الأهداف</b>")
+        for index, level in enumerate(levels, 1):
+            mark = "✅" if index <= achieved else _KEYCAPS[index - 1]
+            lines.append(f"{mark} <b>{price_text(level)}</b> | {return_text(level, entry)}")
+        if target_basis:
+            lines.append(f"📍 {_text(target_basis)}")
+    else:
+        lines.append("🎯 <b>الهدف:</b> غير متوفر")
+    lines.append("")
+    if _number(stop):
+        lines.append(f"🛑 <b>الوقف:</b> {price_text(stop)} | {return_text(stop, entry)}")
+        if stop_basis:
+            lines.append(f"📍 {_text(stop_basis)}")
+    else:
+        lines.append("🛑 <b>الوقف:</b> غير متوفر")
+    confirmation = []
+    if amount_text(dollar_volume):
+        confirmation.append(f"💧 <b>السيولة:</b> {amount_text(dollar_volume)}$")
+    if amount_text(volume):
+        confirmation.append(f"📦 <b>حجم التداول:</b> {amount_text(volume)} سهم")
+    if _number(rvol) and _number(rvol) > 0:
+        confirmation.append(f"🔥 <b>الحجم النسبي:</b> {_number(rvol):.1f} ضعف المعتاد")
+    if signal:
+        confirmation.append(f"📈 <b>الإشارة:</b> {_text(signal)}")
+    if confirmation:
+        lines += ["", "📊 <b>التأكيد</b>"] + confirmation
+    if extra:
+        lines += [""] + list(extra)
+    return "\n".join(lines + report_footer(kind="stock"))
+
+
+def target_hit_report(symbol, *, entry, index, target, price, next_target=None) -> str:
+    lines = [f"✅ <b>تحقق الهدف {_ordinal(index)} | SAS PRO</b>", "",
+             f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
+             f"💵 <b>الدخول:</b> {price_text(entry)}",
+             f"🎯 <b>الهدف:</b> {price_text(target)}",
+             f"💲 <b>السعر المرصود:</b> {price_text(price)}",
+             f"💰 <b>من الدخول إلى الهدف:</b> {return_text(target, entry)}",
+             f"🕒 <b>الوقت:</b> {report_clock()}", "",
+             f"⏳ <b>الهدف القادم:</b> {price_text(next_target)}" if next_target is not None
+             else "🏆 اكتملت أهداف الفرصة"]
+    return "\n".join(lines + report_footer(kind="stock"))
+
+
+def stop_hit_report(symbol, *, entry, stop, price) -> str:
+    lines = ["🛑 <b>إغلاق الفرصة | SAS PRO</b>", "",
+             f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
+             f"💵 <b>الدخول:</b> {price_text(entry)}",
+             f"🛑 <b>الوقف:</b> {price_text(stop)}",
+             f"🔻 <b>السعر المرصود:</b> {price_text(price)}",
+             f"📉 <b>النتيجة:</b> {return_text(price, entry)}",
+             f"🕒 <b>الوقت:</b> {report_clock()}"]
+    return "\n".join(lines + report_footer(kind="stock"))
+
+
+def radar_status_report(watching: int = 0) -> str:
+    """Built on every send: a module-level constant froze its date at startup."""
+    lines = ["📡 <b>الرادار يعمل | SAS PRO</b>", "", "⏳ لا توجد فرصة مؤكدة الآن"]
+    if watching > 0:
+        lines.append(f"👀 <b>تحت المراقبة:</b> {int(watching)} سهم")
+    lines += [f"🕒 <b>آخر تحديث:</b> {report_clock()}", "",
+              "🔔 ننشر الفرصة فور اكتمال شروطها"]
+    return "\n".join(lines + report_footer(kind="stock"))
+
+
+def daily_summary_report(rows, session_date) -> str:
+    """Summarise recorded outcomes: symbol, entry, price, achieved, status."""
+    reached = [r for r in rows if int(r.get("achieved") or 0) > 0]
+    stopped = [r for r in rows if r not in reached and r.get("status") == "failed"]
+    active = [r for r in rows if r not in reached and r.get("status") == "active"]
+    other = len(rows) - len(reached) - len(stopped) - len(active)
+    lines = ["📊 <b>ملخص اليوم | SAS PRO</b>", f"🗓 {_text(session_date)}", "",
+             f"📌 <b>الفرص:</b> {len(rows)}",
+             f"✅ <b>حققت هدفًا:</b> {len(reached)}",
+             f"🛑 <b>ضربت الوقف:</b> {len(stopped)}",
+             f"⏳ <b>مفتوحة:</b> {len(active)}"]
+    if other:
+        lines.append(f"➖ <b>بلا نتيجة متابعة:</b> {other}")
+    ranked = sorted((r for r in rows if _number(r.get("entry")) and _number(r.get("price"))),
+                    key=lambda r: _number(r["price"]) / _number(r["entry"]), reverse=True)
+    if ranked:
+        lines += ["", "<b>حسب آخر سعر مرصود</b>"]
+        picks = [("🏆", "الأعلى", ranked[0])]
+        if len(ranked) > 1:
+            picks.append(("🔻", "الأدنى", ranked[-1]))
+        for icon, label, r in picks:
+            lines.append(f"{icon} <b>{label}:</b> <code>{_text(r['symbol'])}</code> | "
+                         f"{return_text(r['price'], r['entry'])}")
+    lines += ["", "⚠️ الأداء السابق لا يضمن النتائج القادمة"]
+    return "\n".join(lines + report_footer(kind="stock")[1:])
