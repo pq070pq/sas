@@ -17,6 +17,7 @@ Endpoint: `POST <your-panwatch-origin>/mcp` with `Authorization: Bearer pwmcp_<t
 - `get_market_overview`: Major CN/HK/US indices plus hot sectors and hot stocks (auto-falls back to latest local scan snapshot if upstream discovery is unavailable).
 - `get_stock_quote`: Latest quote snapshot (price, change %, volume).
 - `get_technical_analysis`: Trend, MACD, RSI, support, and resistance summary.
+- `get_kline`: Daily OHLCV bars with data `source` and per-bar `completed` flag. Default returns only the latest completed bar; use it when the user asks for a close price, trading date, or data source.
 - `get_stock_fundamentals`: Valuation and fundamental metrics snapshot.
 - `get_capital_flow`: CN main/super/large/medium/small order capital flow (CNY).
 - `get_stock_news`: Aggregated recent stock news with source, timestamp, and bounded excerpt.
@@ -26,8 +27,8 @@ Endpoint: `POST <your-panwatch-origin>/mcp` with `Authorization: Bearer pwmcp_<t
 
 ### Saved AI Research & Monitoring
 - `get_stock_suggestions`: Latest AI suggestions and recent analysis excerpt for one symbol.
-- `list_analysis_reports`: Discover saved reports (`tradingagents`, `daily_report`, `premarket_outlook`, etc.) with metadata and excerpts.
-- `get_analysis_report`: Read bounded full text of a saved report (credential patterns automatically redacted).
+- `list_analysis_reports`: Discover saved reports (`tradingagents`, `daily_report`, `premarket_outlook`, etc.) with metadata and excerpts. Filter by symbol, market, agent, or one exact `analysis_date`; `symbol="*"` lists whole-instance reports (pre-market outlook, daily review) and flags degraded ones.
+- `get_analysis_report`: Read bounded full text of a saved report (credential patterns automatically redacted) by `report_id` or `symbol`. `agent_name` alone returns that agent's latest whole-instance report; add `analysis_date` or `symbol` to narrow it.
 - `list_price_alerts`: List configured price alert rules with filters.
 - `list_alert_hits`: List price alert trigger history (today's hits by default, or per `rule_id`) with delivery counts.
 - `get_monitoring_health`: Price-alert scanner heartbeat, per-rule check status, daily quota usage, and delivery counts.

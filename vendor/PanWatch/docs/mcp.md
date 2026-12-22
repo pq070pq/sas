@@ -85,6 +85,7 @@ Clients supporting MCP Prompts (`prompts/list`, `prompts/get`) immediately get f
 | | `get_market_overview` | Major CN/HK/US indices plus hot sectors and hot stocks (auto-falls back to local scan snapshots). |
 | | `get_stock_quote` | Latest quote snapshot (price, change %, volume). |
 | | `get_technical_analysis` | Trend, MACD, RSI, support, and resistance summary. |
+| | `get_kline` | Daily OHLCV bars with data `source` and a `completed` flag per bar (`limit` 1–250, default 1 = latest completed bar; `include_unfinished` adds today's live bar). |
 | | `get_stock_fundamentals` | Valuation and fundamental metrics snapshot. |
 | | `get_capital_flow` | CN individual stock capital flow in CNY (main/super/large/medium/small orders). |
 | | `get_stock_news` | Aggregated stock news (`limit` 1–20, `since_hours` 1–720). |
@@ -92,8 +93,8 @@ Clients supporting MCP Prompts (`prompts/list`, `prompts/get`) immediately get f
 | | `get_northbound_flow` | Market-wide northbound snapshot in 100M CNY. |
 | | `list_opportunities` | PanWatch entry candidates and active strategy signals filterable by market and minimum score. |
 | **Research & Monitoring** | `get_stock_suggestions` | Recent AI suggestions and analysis excerpt for one stock. |
-| | `list_analysis_reports` | Discover saved reports (`tradingagents`, `daily_report`, `premarket_outlook`) with excerpts. |
-| | `get_analysis_report` | Read bounded full text of a saved report (`report_id` or `symbol`), with automatic secret redaction. |
+| | `list_analysis_reports` | Discover saved reports (`tradingagents`, `daily_report`, `premarket_outlook`) with excerpts. Filter by symbol, market, agent, or one `analysis_date`; `symbol: "*"` lists whole-instance reports only. |
+| | `get_analysis_report` | Read bounded full text of a saved report (`report_id` or `symbol`), with automatic secret redaction. `agent_name` alone returns that agent's latest whole-instance report; add `analysis_date` or `symbol` to narrow it. |
 | | `list_price_alerts` | List configured price alert rules with filters. |
 | | `list_alert_hits` | Query price alert trigger history (today's hits or per `rule_id`) with delivery counts. |
 | | `get_monitoring_health` | Alert scanner heartbeat, per-rule status, daily quota usage, and delivery counts. |
