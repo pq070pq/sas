@@ -494,11 +494,11 @@ function renderDashboard(d){
   const preET=document.getElementById('sasSchedulePreET');
   const regularET=document.getElementById('sasScheduleRegularET');
   const afterET=document.getElementById('sasScheduleAfterET');
-  const nightStartRiyadh=riyadhFromET(20,0);
-  const nightEndRiyadh=riyadhFromET(4,0);
+  const nightStartRiyadh=riyadhFromET(21,0);
+  const nightEndRiyadh=riyadhFromET(3,55);
   if(scheduleNight) scheduleNight.textContent=nightStartRiyadh+' – '+nightEndRiyadh;
   const et12=(hour,minute)=>{const suffix=hour<12?'ص':'م';const h12=hour%12||12;return String(h12)+':'+String(minute).padStart(2,'0')+' '+suffix;};
-  if(scheduleNightET) scheduleNightET.textContent=et12(20,0)+' – '+et12(4,0)+' بتوقيت نيويورك ('+nyZoneName+')';
+  if(scheduleNightET) scheduleNightET.textContent=et12(21,0)+' – '+et12(3,55)+' بتوقيت نيويورك ('+nyZoneName+')';
   if(preET)preET.textContent=et12(4,0)+' – '+et12(9,30)+' بتوقيت نيويورك ('+nyZoneName+')';
   if(regularET)regularET.textContent=et12(9,30)+' – '+et12(16,0)+' بتوقيت نيويورك ('+nyZoneName+')';
   if(afterET)afterET.textContent=et12(16,0)+' – '+et12(20,0)+' بتوقيت نيويورك ('+nyZoneName+')';
@@ -506,7 +506,9 @@ function renderDashboard(d){
   premarket:'🟡 السوق في فترة ما قبل الافتتاح — التداول الممتد قبل الجلسة الرسمية.',
   regular:'🟢 الجلسة الرسمية مفتوحة الآن — التداول جارٍ.',
   afterhours:'🟠 انتهت الجلسة الرسمية — التداول الممتد بعد الإغلاق.',
-  night:'☾ التداول الليلي جارٍ عبر منصات/وسطاء داعمين؛ التوفر والأسعار يختلفان حسب السهم ومزود البيانات.',
+  night:'🟣 جلسة التداول العالمية 23/5 نشطة؛ توافر التنفيذ والسعر يعتمد على أهلية السهم والوسيط ومزود البيانات.',
+  maintenance:'⏸️ توقف يومي من 8:00 إلى 9:00 مساءً بتوقيت نيويورك لأعمال الصيانة والتسوية؛ لا تُعامل هذه الفترة كجلسة تداول.',
+  session_transition:'⏳ انتقال بين الجلسة الليلية وما قبل الافتتاح؛ تبدأ فترة ما قبل السوق عند 4:00 صباحًا بتوقيت نيويورك.',
   night_pending:'☾ التداول الليلي لم يبدأ بعد.',
   overnight:'🟣 مراقبة SAS PRO مستمرة على مدار الساعة؛ فحص الأسهم يتبع الجلسات المتاحة وموثوقية بيانات السوق.',
   weekend:'🟣 مراقبة النظام مستمرة في عطلة نهاية الأسبوع؛ لا توجد جلسة أسهم أمريكية عادية، وتُعرض البيانات المتاحة فقط.',
@@ -521,7 +523,9 @@ function renderDashboard(d){
     : session==='afterhours'
      ? '🟠 After-Hours — التداول الممتد حتى '+afterClose+' بتوقيت الرياض.'
      : session==='night'
-      ? '☾ فترة التداول الليلي — الرصد يعمل، لكن التداول الفعلي وتحديث السعر يعتمدان على الوسيط ومزود البيانات.'
+      ? '🟣 جلسة 23/5 الليلية — الرصد يعمل للأسهم المؤهلة، والتنفيذ يعتمد على الوسيط ومزود البيانات.'
+      : session==='maintenance'||session==='session_transition'
+       ? '⏸️ توقف/انتقال بين الجلسات — تم تعليق فحص فرص التداول حتى بداية الجلسة التالية.'
       : preopen
        ? '🟣 مراقبة SAS PRO مستمرة؛ يبدأ فحص الأسهم في فترة ما قبل الافتتاح الساعة '+nextPremarket+' بتوقيت الرياض.'
        : enabled
