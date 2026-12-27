@@ -3118,8 +3118,38 @@ async function loadSubscriptionConfig(){
  const d=await api('/api/admin/subscription-config');
  document.getElementById('paidPlansVisible').checked=!!d.paid_plans_visible;
  const open=document.getElementById('globalAccessOpen');if(open)open.checked=!!d.global_access_open;
+ renderAccessMode(!!d.global_access_open);
  document.getElementById('trialDays').value=d.trial_days||3;
  document.getElementById('plansEditorPanel').hidden=!d.paid_plans_visible;
+}
+function renderAccessMode(isFree){
+ const title=document.getElementById('accessModeTitle'),hint=document.getElementById('accessModeHint'),btn=document.getElementById('accessModeToggle');
+ if(!title||!btn)return;
+ btn.dataset.free=isFree?'1':'0';
+ btn.disabled=false;
+ if(isFree){
+  title.textContent='🟢 الوضع الحالي: مجاني للجميع';
+  if(hint)hint.textContent='كل مستخدم يدخل SAS PRO دون دفع. اضغط الزر لتفعيل الاشتراك المدفوع.';
+  btn.textContent='💳 تحويل إلى مدفوع';
+ }else{
+  title.textContent='💳 الوضع الحالي: مدفوع بالاشتراك';
+  if(hint)hint.textContent='الدخول للمشتركين والتجربة فقط، ويتحقق الخادم من كل طلب. اضغط الزر للفتح مجانًا.';
+  btn.textContent='🌐 تحويل إلى مجاني';
+ }
+}
+async function toggleAccessMode(){
+ const btn=document.getElementById('accessModeToggle');if(!btn)return;
+ const toPaid=btn.dataset.free==='1';
+ const msg=toPaid?'سيتم تفعيل الاشتراك المدفوع: من ليس لديه اشتراك أو تجربة فعالة سيفقد الوصول. هل تريد المتابعة؟':'سيتم فتح SAS PRO مجانًا لكل المستخدمين دون دفع. هل تريد المتابعة؟';
+ if(!confirm(msg))return;
+ btn.disabled=true;
+ try{
+  const d=await api('/api/admin/access-mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:toPaid?'paid':'free'})});
+  renderAccessMode(!!d.global_access_open);
+  const open=document.getElementById('globalAccessOpen');if(open)open.checked=!!d.global_access_open;
+  await loadSubscriptionAlerts();
+  alert(d.global_access_open?'🌐 SAS PRO الآن مجاني للجميع.':'💳 تم تفعيل الاشتراك المدفوع. لإخراج غير المشتركين من القناة اضغط «إصلاح الاختلافات».');
+ }catch(e){btn.disabled=false;alert(e.message||'تعذر تغيير الوضع.');}
 }
 async function loadSubscriptionAlerts(){
  const panel=document.getElementById('subscriptionExpiryAlerts');if(!panel)return;
@@ -3188,6 +3218,7 @@ async function saveSubscriptionConfig(){
   const globalOpen=!!document.getElementById('globalAccessOpen')?.checked;
   const d=await api('/api/admin/subscription-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paid_plans_visible:paid,global_access_open:globalOpen,trial_days:days})});
   document.getElementById('plansEditorPanel').hidden=!d.paid_plans_visible;
+  renderAccessMode(!!d.global_access_open);
   await loadSubscriptionAlerts();
   alert(d.global_access_open?'🌐 تم فتح SAS PRO للجميع دون اشتراك.':'تم إغلاق وضع الوصول المفتوح والعودة للتحقق من الاشتراكات.');
  for(const el of document.querySelectorAll('.plan-vis')){await api('/api/admin/plan-visibility/'+el.dataset.plan,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visible:el.checked})});}

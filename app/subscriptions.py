@@ -60,7 +60,9 @@ async def ensure_subscription_settings():
             "yearly_sar": settings.yearly_sar, "yearly_days": 365, "yearly_stars": settings.pro_yearly_stars,
             "trial_days": settings.trial_days, "invite_hours": settings.invite_hours,
             "paid_plans_visible": 1,
-            "global_access_open": 0,
+            # الوضع الافتراضي: SAS PRO مفتوح مجانًا للجميع.
+            # يتحول إلى مدفوع بزر واحد من لوحة الإدارة.
+            "global_access_open": 1,
             "plan_monthly_visible": 1,
             "plan_3month_visible": 0,
             "plan_6month_visible": 0,
@@ -78,6 +80,14 @@ async def ensure_subscription_settings():
             if str(current_trial_days).strip() == "30":
                 await setting_set(db, "trial_days", 3)
             await setting_set(db, migration_key, "1")
+
+        # ترقية لمرة واحدة: فتح SAS PRO مجانًا للجميع حسب طلب المالك.
+        # بعد تنفيذها لا نعيد ضبط اختيار الإدارة؛ زر الوضع في لوحة الإدارة
+        # هو المرجع الوحيد للتحويل بين المجاني والمدفوع.
+        free_mode_migration_key = "free_mode_default_20261227_migrated"
+        if await db.get(Setting, free_mode_migration_key) is None:
+            await setting_set(db, "global_access_open", "1")
+            await setting_set(db, free_mode_migration_key, "1")
 
         # One-time migration for the requested 100 SAR monthly plan.
         # Preserve any administrator-customized price once migration has run.

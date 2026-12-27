@@ -2038,6 +2038,28 @@ async def admin_update_subscription_config(request: Request, user=Depends(telegr
     await audit(int(user["id"]), "subscription_visibility_updated", None, {"paid_plans_visible": paid_visible, "global_access_open": global_open, "trial_days": trial_days})
     return {"ok": True, **await get_subscription_config()}
 
+@app.post("/api/admin/access-mode")
+async def admin_set_access_mode(request: Request, user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
+    """زر واحد للتحويل بين الوضع المجاني والوضع المدفوع.
+
+    mode = "free": SAS PRO مفتوح للجميع دون دفع أو تجربة.
+    mode = "paid": يعود التحقق من الاشتراك من جهة الخادم (require_pro).
+    لا يغيّر هذا المسار الأسعار أو مدة التجربة أو الاشتراكات الحالية.
+    """
+    await require_admin_permission(user, "settings")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    mode = str((body or {}).get("mode") or "").strip().lower()
+    if mode not in {"free", "paid"}:
+        raise HTTPException(400, "الوضع يجب أن يكون free أو paid")
+    global_open = mode == "free"
+    await setting_set(db, "global_access_open", "1" if global_open else "0")
+    await db.commit()
+    await audit(int(user["id"]), "access_mode_updated", None, {"mode": mode})
+    return {"ok": True, "mode": mode, **await get_subscription_config()}
+
 @app.get("/api/admin/plans")
 async def admin_plans(user=Depends(telegram_user)):
     await require_admin_permission(user, "settings")
@@ -4834,7 +4856,8 @@ async def process_telegram_update(data: dict):
 
     message = data.get("message", {})
     if message.get("successful_payment"):
-        return await successful_payment(request)
+        # يصل هذا التحديث من Telegram نفسه عبر getUpdates أو Webhook محمي بسر.
+        return await handle_successful_payment(message)
 
     sender = message.get("from") or {}
     chat_id = (message.get("chat") or {}).get("id") or sender.get("id")
@@ -5123,31 +5146,31 @@ async def process_telegram_update(data: dict):
 @app.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
     expected = settings.telegram_webhook_secret
-    if expected and request.headers.get("X-Telegram-Bot-Api-Secret-Token") != expected:
+    # بدون سر مضبوط لا يمكن التأكد أن الطلب قادم من Telegram، وكان ذلك يسمح
+    # لأي شخص بإرسال "دفع ناجح" مزيف وتفعيل اشتراك مدفوع مجانًا.
+    # التطبيق يستقبل التحديثات عبر getUpdates، لذلك يبقى هذا المسار مغلقًا
+    # ما لم يُضبط TELEGRAM_WEBHOOK_SECRET.
+    received = request.headers.get("X-Telegram-Bot-Api-Secret-Token") or ""
+    if not expected or not hmac.compare_digest(received, expected):
         raise HTTPException(403, "Invalid Telegram webhook secret")
     data = await request.json()
     return await process_telegram_update(data)
 
 
-@app.post("/api/telegram/precheckout")
-async def precheckout(request: Request):
-    data = await request.json()
-    q = data.get("pre_checkout_query", {})
-    await bot_api("answerPreCheckoutQuery", {
-        "pre_checkout_query_id": q.get("id"),
-        "ok": True,
-    })
-    return {"ok": True}
+async def handle_successful_payment(message: dict):
+    """Apply a Telegram Stars payment received from Telegram itself.
 
-
-@app.post("/api/telegram/success")
-async def successful_payment(request: Request, db: AsyncSession = Depends(get_session)):
-    data = await request.json()
-    message = data.get("message") or {}
-    try:
-        result = await apply_successful_payment(message, db)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
+    There is intentionally no public HTTP endpoint for this. The previous
+    ``/api/telegram/success`` route accepted any JSON body without
+    authentication, so anyone could post a fake ``successful_payment`` and get
+    a paid subscription for free.
+    """
+    async with SessionLocal() as db:
+        try:
+            result = await apply_successful_payment(message, db)
+        except ValueError as exc:
+            logger.warning("Rejected Telegram payment update: %s", exc)
+            return {"ok": True, "rejected": True}
     if result.get("duplicate") or result.get("ignored"):
         return result
     telegram_id = result["telegram_id"]
