@@ -26,6 +26,14 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # Match the production image (python:3.12-slim) and ci.yml. The runner's
+      # system python3 on ubuntu-22.04 is 3.10, which lacks asyncio.timeout and
+      # failed the pre-deploy tests, blocking every deployment since early December.
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate Python before deployment
         shell: bash
         run: |
