@@ -559,6 +559,7 @@
     <section class="admin-panel" id="adminSubscriptionPanel">
       <div class="section-head"><b>⚙️ إعدادات الاشتراك</b><span>التحكم في ظهور الباقات والتجربة المجانية</span></div>
       <div class="subscription-controls" id="subscriptionConfigControls">
+        <div class="toggle-row access-mode-row" id="accessModeRow"><span><b id="accessModeTitle">وضع الوصول: جاري التحميل...</b><small id="accessModeHint">زر واحد يحوّل SAS PRO بين مجاني للجميع ومدفوع بالاشتراك.</small></span><button type="button" class="save-btn" id="accessModeToggle" onclick="toggleAccessMode()" disabled>...</button></div>
         <label class="toggle-row"><span><b>🌐 فتح SAS PRO للجميع بدون اشتراك</b><small>عند التفعيل يحصل كل مستخدم على وصول كامل للموقع، دون دفع أو تجربة. لا تُحذف الاشتراكات الحالية.</small></span><input id="globalAccessOpen" type="checkbox"></label>
         <label class="toggle-row"><span><b>إظهار الاشتراكات المدفوعة</b><small>عند الإخفاء يظهر للمستخدم خيار التجربة المجانية فقط.</small></span><input id="paidPlansVisible" type="checkbox"></label>
         <label class="trial-days-row"><span>مدة التجربة المجانية</span><input id="trialDays" type="number" min="1" max="365" value="3"><small>يوم — قابلة للتعديل والتمديد من الإدارة.</small></label>
@@ -665,7 +666,7 @@
   },12000);
 })();
 </script>
-<script src="/assets/app-ticker-fix-20261015.js?v=20261121-tradingview-analysis-restructure-1" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
+<script src="/assets/app-ticker-fix-20261015.js?v=20261227-access-mode-1" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
 
 <script>
 /* Lightweight navigation/search helpers. All market data remains served by the existing SAS PRO APIs. */
