@@ -231,8 +231,156 @@ _FRED_INDEX_MAP = {
     "SPX": "SP500",
     "IXIC": "NASDAQCOM",
     "DJI": "DJIA",
+    "VIX": "VIXCLS",
 }
 _FRED_CACHE = {}
+
+_US_INDICES = {"SPX", "IXIC", "DJI", "VIX"}
+_XAUS_INDEX_MAP = {"SPX": "sp500", "IXIC": "nasdaq"}
+_XAUS_CACHE = {}
+_AR_WEEKDAYS = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+_AR_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+
+def _index_quote_date(value):
+    """New York trading date of a provider timestamp, or None when it is unknown."""
+    from datetime import date, datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    if value in (None, ""):
+        return None
+    market_tz = ZoneInfo("America/New_York")
+    text = str(value).strip()
+    try:
+        number = float(text)
+    except ValueError:
+        number = None
+    try:
+        if number is not None:
+            if number <= 0:
+                return None
+            if number > 1e11:
+                number /= 1000
+            return datetime.fromtimestamp(number, timezone.utc).astimezone(market_tz).date()
+        if len(text) == 10:
+            return date.fromisoformat(text)
+        stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return (stamp.astimezone(market_tz) if stamp.tzinfo else stamp).date()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _last_completed_session(now=None):
+    """Date of the latest US session that has already closed."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from .market_calendar import early_close_time, us_market_holidays
+
+    market_tz = ZoneInfo("America/New_York")
+    now = (now or datetime.now(market_tz)).astimezone(market_tz)
+    day = now.date()
+    if (now.hour, now.minute) < tuple(early_close_time(day)):
+        day -= timedelta(days=1)
+    while day.weekday() >= 5 or day in us_market_holidays(day.year):
+        day -= timedelta(days=1)
+    return day
+
+
+def _index_is_current(item, now=None) -> bool:
+    observed = _index_quote_date((item or {}).get("datetime"))
+    return observed is not None and observed >= _last_completed_session(now)
+
+
+def _index_date_note(item, now=None):
+    """Arabic line that says which session an index value belongs to."""
+    observed = _index_quote_date((item or {}).get("datetime"))
+    if observed is None:
+        return None
+    completed = _last_completed_session(now)
+    if observed > completed and observed.weekday() >= 5:
+        observed = completed  # A weekend timestamp still carries the last session's value.
+    if observed > completed:
+        return "جلسة اليوم • قد يتأخر السعر"
+    note = f"إغلاق {_AR_WEEKDAYS[observed.weekday()]} {observed.day} {_AR_MONTHS[observed.month - 1]}"
+    return note if observed == completed else note + " • لم يصل إغلاق أحدث"
+
+
+async def _xaus_json(path: str, params: dict, ttl: float):
+    """Keyless XAUS API (commercial use allowed); cached to stay far below its limits."""
+    key = (path, tuple(sorted(params.items())))
+    now = asyncio.get_running_loop().time()
+    cached = _XAUS_CACHE.get(key)
+    if cached and now - cached[0] < ttl:
+        return cached[1]
+    payload = None
+    try:
+        async with httpx.AsyncClient(timeout=6, follow_redirects=True) as client:
+            r = await client.get(f"https://xaus.com/api/v1/{path}", params=params, headers={"User-Agent": "SAS-PRO/2.1"})
+            r.raise_for_status()
+            payload = r.json()
+    except Exception as exc:
+        logger.info("XAUS_FAILED path=%s error=%s", path, type(exc).__name__)
+    if not isinstance(payload, dict):
+        # Keep a failure for a minute only, so a busy page does not repeat it on every request.
+        _XAUS_CACHE[key] = (now - ttl + 60, None)
+        return None
+    _XAUS_CACHE[key] = (now, payload)
+    return payload
+
+
+async def _xaus_index_quote(symbol: str):
+    """Daily S&P 500 / Nasdaq Composite bars with their dates; change is against the prior bar."""
+    mapped = _XAUS_INDEX_MAP.get(symbol)
+    if not mapped:
+        return None
+    payload = await _xaus_json("chart", {"symbol": mapped, "range": "1mo", "interval": "1d"}, ttl=300)
+    bars = {}
+    for point in (payload or {}).get("points") or []:
+        day = _index_quote_date(point.get("t")) if isinstance(point, dict) else None
+        if day and _valid_price(point.get("c")):
+            bars[day] = float(point["c"])
+    if not bars:
+        return None
+    days = sorted(bars)
+    price = bars[days[-1]]
+    previous = bars[days[-2]] if len(days) > 1 else None
+    return {
+        "symbol": symbol,
+        "price": price,
+        "change_pct": ((price - previous) / previous) * 100 if previous else None,
+        "previous_close": previous,
+        "source": "XAUS",
+        "stale": days[-1] <= _last_completed_session(),
+        "is_extended_hours": False,
+        "datetime": days[-1].isoformat(),
+    }
+
+
+async def _xaus_gold_change(price, as_of):
+    """Gold's change against the last finished trading day, or None when that close is not final."""
+    from datetime import datetime, timedelta, timezone
+
+    try:
+        day = datetime.fromisoformat(str(as_of).replace("Z", "+00:00")).astimezone(timezone.utc).date()
+    except ValueError:
+        return None
+    # Spot is closed at the weekend: the price shown is still Friday's.
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    payload = await _xaus_json("history", {"days": 30, "compact": 1}, ttl=1800)
+    if not payload:
+        return None
+    updated = str(payload.get("updated_at") or "")[:10]
+    earlier = [
+        (str(p.get("d"))[:10], p.get("c")) for p in payload.get("points") or []
+        if isinstance(p, dict) and str(p.get("d"))[:10] < day.isoformat() and _valid_price(p.get("c"))
+    ]
+    if not earlier:
+        return None
+    close_day, close = max(earlier)
+    if updated <= close_day:
+        return None
+    return (float(price) - float(close)) / float(close) * 100
 
 
 async def _fred_index_quote(symbol: str):
@@ -242,6 +390,8 @@ async def _fred_index_quote(symbol: str):
     daily closes for S&P 500, Nasdaq Composite and Dow Jones Industrial
     Average, so a weekend/holiday message can still show the last real close.
     """
+    from datetime import date as date_cls, timedelta
+
     series = _FRED_INDEX_MAP.get(symbol)
     if not series:
         return None
@@ -256,7 +406,7 @@ async def _fred_index_quote(symbol: str):
         async with httpx.AsyncClient(timeout=8, follow_redirects=True) as client:
             r = await client.get(
                 "https://fred.stlouisfed.org/graph/fredgraph.csv",
-                params={"id": series},
+                params={"id": series, "cosd": (date_cls.today() - timedelta(days=30)).isoformat()},
                 headers={"User-Agent": "SAS-PRO/2.1"},
             )
             r.raise_for_status()
@@ -267,7 +417,8 @@ async def _fred_index_quote(symbol: str):
             try:
                 value = float(row.get(series, ""))
                 if value > 0:
-                    values.append((row.get("DATE"), value))
+                    # FRED renamed this column; without it the close had no date.
+                    values.append((row.get("observation_date") or row.get("DATE"), value))
             except (TypeError, ValueError):
                 continue
 
@@ -524,7 +675,9 @@ async def _public_macro_quote(symbol: str):
                     return {
                         "symbol": symbol,
                         "price": float(price),
-                        "change_pct": None,
+                        "change_pct": await _xaus_gold_change(
+                            price, d.get("price_as_of") or state.get("as_of") or d.get("updated_at")
+                        ),
                         "source": source,
                         "is_extended_hours": False,
                         "datetime": d.get("updated_at") or state.get("as_of"),
@@ -627,40 +780,33 @@ async def macro_quote(symbol: str):
         if result:
             return result
 
-    # VIX had been timing out because several slow providers ran sequentially.
-    # Try its keyless index quote first, then bounded paid-provider fallbacks.
-    if symbol == "VIX":
-        result = await attempt("Stooq", lambda: _stooq_quote(symbol), timeout=8.0)
-        if result:
-            return result
-        result = await attempt("FMP", lambda: _fmp_quote(symbol), timeout=5.0)
-        if result:
-            return result
-        result = await attempt("Finnhub", lambda: _finnhub_quote(symbol), timeout=5.0)
-        if result:
-            return result
-
-    # Configured providers first for the three US benchmarks, but each attempt
-    # is bounded so a long API-key rotation cannot starve the last-close fallback.
-    if symbol in {"SPX", "IXIC", "DJI"}:
-        result = await attempt("FMPIndex", lambda: _fmp_index_quote(symbol), timeout=5.0)
-        if result:
-            return result
-        result = await attempt("FMP", lambda: _fmp_quote(symbol), timeout=5.0)
-        if result:
-            return result
-        result = await attempt("Finnhub", lambda: _finnhub_quote(symbol), timeout=5.0)
-        if result:
-            return result
-        # A real, verified daily close is preferable to a blank card or a fake live quote.
-        result = await attempt("FRED", lambda: _fred_index_quote(symbol), timeout=5.0)
-        if result:
-            result["stale"] = True
-            result["source"] = str(result.get("source") or "FRED Last Close") + " — آخر إغلاق موثق"
-            return result
-        result = await attempt("Stooq", lambda: _stooq_quote(symbol), timeout=8.0)
-        if result:
-            return result
+    # Configured providers first for the US indices, each bounded so a long API-key
+    # rotation cannot starve the fallbacks. A value older than the last finished
+    # session is kept only if no other source has a newer close.
+    if symbol in _US_INDICES:
+        found = []
+        primary = [("FMPIndex", _fmp_index_quote)] if symbol != "VIX" else []
+        for name, source in primary + [("FMP", _fmp_quote), ("Finnhub", _finnhub_quote)]:
+            result = await attempt(name, lambda source=source: source(symbol), timeout=5.0)
+            if result and _index_is_current(result):
+                return result
+            if result:
+                found.append(result)
+        closes = await asyncio.gather(
+            attempt("XAUS", lambda: _xaus_index_quote(symbol), timeout=7.0),
+            attempt("FRED", lambda: _fred_index_quote(symbol), timeout=7.0),
+        )
+        for result in closes:
+            if result:
+                result.setdefault("stale", True)
+                found.append(result)
+        if not any(_index_is_current(item) for item in found):
+            result = await attempt("Stooq", lambda: _stooq_quote(symbol), timeout=8.0)
+            if result:
+                found.append(result)
+        if found:
+            # max() keeps the first of equals, so provider order still decides ties.
+            return max(found, key=lambda item: str(_index_quote_date(item.get("datetime")) or ""))
 
     # General fallback path for any other macro symbols.
     result = await attempt("FMP", lambda: _fmp_quote(symbol), timeout=5.0)
@@ -1033,6 +1179,7 @@ _TICKER_SYMBOLS = [
     ("SPX", "S&P 500"),
     ("IXIC", "NASDAQ"),
     ("DJI", "DOW JONES"),
+    ("VIX", "VIX"),
 ]
 
 
@@ -1040,7 +1187,7 @@ async def _refresh_ticker_cache():
     async def one(symbol, label):
         # Seed index cards quickly from a real last-close source while slower
         # live providers are queried. This prevents blank cards during cold start.
-        if symbol in {"SPX", "IXIC", "DJI"} and not _valid_price((_TICKER_CACHE.get(symbol) or {}).get("price")):
+        if symbol in _US_INDICES and not _valid_price((_TICKER_CACHE.get(symbol) or {}).get("price")):
             try:
                 seed = await asyncio.wait_for(_fred_index_quote(symbol), timeout=9.0)
                 if seed and _valid_price(seed.get("price")):
@@ -1056,6 +1203,12 @@ async def _refresh_ticker_cache():
             item["label"] = label
             if _valid_price(item.get("price")):
                 item["price"] = float(item["price"])
+                known = _TICKER_CACHE.get(symbol)
+                if symbol in _US_INDICES and known:
+                    # A source that lags must not replace a newer close already shown.
+                    new_day, known_day = (_index_quote_date(x.get("datetime")) for x in (item, known))
+                    if known_day and (new_day is None or new_day < known_day):
+                        return dict(known)
                 _TICKER_CACHE[symbol] = dict(item)
                 return item
             cached = _TICKER_CACHE.get(symbol)
@@ -1099,6 +1252,8 @@ async def ticker():
             if item and _valid_price(item.get("price")):
                 row = dict(item)
                 row["label"] = label
+                if symbol in _US_INDICES:
+                    row["as_of_note"] = _index_date_note(row)
                 rows.append(row)
             else:
                 rows.append({
@@ -1126,7 +1281,7 @@ async def ticker():
 
     missing_indices = [
         (symbol, label) for symbol, label in _TICKER_SYMBOLS
-        if symbol in {"SPX", "IXIC", "DJI"}
+        if symbol in _US_INDICES
         and not _valid_price((_TICKER_CACHE.get(symbol) or {}).get("price"))
     ]
     # Run both no-key providers concurrently. The previous sequential 3-second
