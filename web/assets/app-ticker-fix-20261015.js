@@ -3192,6 +3192,7 @@ startSASMediaAutoRefresh();
    return holidayCache[year]=new Set([observed(at(1,1)),nth(1,1,3),nth(2,1,3),shift(easter,-2),lastMonday(5),observed(at(6,19)),observed(at(7,4)),nth(9,1,1),nth(11,4,4),observed(at(12,25))].map(x=>x.toISOString().slice(0,10)));
  }
  const isHoliday=(y,m,d)=>marketHolidays(Number(y)).has(new Date(Date.UTC(Number(y),Number(m)-1,Number(d))).toISOString().slice(0,10));
+ window.sasIsMarketHoliday=isHoliday;
  function nextOpening(now,hour,minute){
    const p=fmtParts(now);const base=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day));
    for(let n=0;n<12;n++){const d=new Date(base+n*86400000);const dow=d.getUTCDay();if(dow===0||dow===6||isHoliday(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()))continue;const target=zonedTimeToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),hour,minute);if(target>now.getTime())return target;}
