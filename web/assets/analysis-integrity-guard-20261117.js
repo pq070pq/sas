@@ -23,6 +23,8 @@
         'لم يؤكد محرك SAS PRO اكتمال بيانات التقييم الفني.')).slice(0, 240);
   }
 
+  window.sasQualityFailure = qualityFailure;
+
   if (typeof originalQualityRenderer === 'function') {
     window.renderSasQualityPanel = function (classification, tech, quote, entry, stop, target1, rr) {
       const error = qualityFailure(classification, tech);

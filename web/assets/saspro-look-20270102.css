@@ -223,3 +223,27 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard #sasMarketNewsTrack .sas-news-card-bottom{margin-top:auto!important;font-size:12px!important}
 #tab-dashboard .sas-market-strip{margin:0 0 22px!important}
 #tab-dashboard>.sas-market-strip[data-market-state][class]{border:0!important;box-shadow:none!important;animation:none!important}
+
+/* Price ladder: resistance above, live price in the middle, support below */
+#symbolResult :is(.sas-levels,.sas-ask){margin:0 0 12px;padding:16px;border-radius:16px;background:var(--lk-panel)}
+#symbolResult :is(.sas-levels,.sas-ask) h3{margin:0 0 12px;font-size:18px;font-weight:800;color:var(--lk-text)}
+#symbolResult :is(.sas-levels,.sas-ask) p{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--lk-soft)}
+#symbolResult .sas-levels ol{display:grid;gap:3px;margin:0;padding:0;list-style:none}
+#symbolResult .sas-levels li{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;background:var(--lk-raise);color:var(--lk-text);font-size:14px}
+#symbolResult .sas-levels li b{font-size:17px;text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
+#symbolResult .sas-levels li small{font-size:12px;color:var(--lk-soft);direction:ltr;font-variant-numeric:tabular-nums}
+#symbolResult .sas-levels li em{margin-inline-start:6px;padding:2px 8px;border-radius:6px;font-style:normal;font-size:12px;font-weight:700}
+#symbolResult .sas-levels .is-up b{color:var(--lk-up)}
+#symbolResult .sas-levels .is-up em{background:rgba(69,207,143,.16);color:var(--lk-up)}
+#symbolResult .sas-levels .is-down b{color:var(--lk-down)}
+#symbolResult .sas-levels .is-down em{background:rgba(255,123,107,.16);color:var(--lk-down)}
+#symbolResult .sas-levels .is-price{grid-template-columns:minmax(0,1fr) auto;min-height:52px;background:var(--lk-gold);color:#20170a;font-weight:800}
+#symbolResult .sas-levels .is-price b{font-size:21px;color:#20170a}
+#symbolResult .sas-levels .is-none{display:flex;color:var(--lk-soft);font-size:13px}
+#symbolResult .sas-ask>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+#symbolResult .sas-ask button{min-height:48px;padding:0 10px;border:0;border-radius:10px;background:var(--lk-raise);color:var(--lk-text);font-size:15px;font-weight:700;box-shadow:none}
+#symbolResult .sas-ask button:first-child{grid-column:1/-1;background:var(--lk-gold);color:#20170a}
+#symbolResult .sas-ask .sas-ask-status:empty{display:none}
+#symbolResult .sas-ask .sas-ask-status{color:var(--lk-gold)}
+#symbolResult .sas-ask summary{display:flex;align-items:center;min-height:44px;color:var(--lk-gold);font-size:13px;cursor:pointer}
+#symbolResult .sas-ask textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--lk-line);border-radius:10px;background:var(--lk-ground);color:var(--lk-text);font:inherit;font-size:13px;line-height:1.8;resize:vertical}

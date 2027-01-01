@@ -1746,6 +1746,7 @@ async function analyzeSymbol(){
  if(!symbol){if(actionBtn){actionBtn.disabled=false;actionBtn.classList.remove('is-working');actionBtn.removeAttribute('aria-busy');}return;}
  const el=document.getElementById('symbolResult');
  startStockAnalysisLoader(el,symbol);
+ window.sasStockLevels?.early(el,symbol,searchController.signal);
  const [qR,chartR,newsR,analysisR,miniR,shariahR,perpR,cuspR,analystR]=await Promise.allSettled([
    api('/api/stocks/'+encodeURIComponent(symbol)+'/quote',{signal:searchController.signal}),
    api('/api/stocks/'+encodeURIComponent(symbol)+'/chart',{timeoutMs:45000,retries:0,signal:searchController.signal}),
@@ -1843,7 +1844,6 @@ const miniAnalysisHtml=
     renderSasQualityPanel(classification,tech,q,entry,stop,target1,rr)+
     renderStockTerminalQuickMetrics(classification,tech,mini)+
     renderStockTerminalAverages(classification,tech)+
-    renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك SAS PRO',[['الدخول',Number.isFinite(entry)&&entry>0?'$'+money(entry):null],['وقف الخسارة',Number.isFinite(stop)&&stop>0?'$'+money(stop):null],['الهدف الأول',Number.isFinite(target1)&&target1>0?'$'+money(target1):null],['العائد/المخاطرة',rr==='—'?null:rr]])+
     '<div id="perpEquitiesAnalysis"></div>'+
     '<section class="sas-terminal-panel" id="sasAnalystConsensus">'+analystConsensusHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+secFundamentalsHtml+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
@@ -1853,6 +1853,7 @@ const miniAnalysisHtml=
    '</div>';
 
  pruneUnavailableAnalysis(el);
+ window.sasStockLevels?.full(el,symbol,q,tech,classification,rr);
  mountPerpEquitiesAnalysis(el,perp,symbol);
 }
 async function openPrivateAnalysis(symbol){
@@ -2056,6 +2057,7 @@ function renderPartialAnalysis(el,symbol,q,chart,news,miniData,cuspData){
    '<div class="terminal-disclaimer">البيانات المتاحة جزئية وليست توصية شراء أو بيع. لا يتم إنشاء مؤشرات أو أسعار غير مستلمة من المصادر.</div>'+
   '</div>';
  pruneUnavailableAnalysis(el);
+ window.sasStockLevels?.full(el,symbol,displayQuote,targets,classification,null);
 }
 
 function drawChart(candles,attempt=0){
