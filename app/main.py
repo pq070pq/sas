@@ -675,7 +675,16 @@ async def short_squeeze_snapshot(
         raise HTTPException(404, "قسم ضغط الشورت غير متاح حاليًا.")
     try:
         snapshot = await fetch_existing_borrow_snapshot(symbol, exchange=exchange)
-        float_data = await fetch_fmp_float_snapshot(symbol)
+        # Float and filings are separate sources; one failing must not hide the others.
+        async def _optional_source(request, source):
+            try:
+                return await request
+            except (httpx.HTTPError, ValueError, TypeError) as exc:
+                logger.warning("SHORT_SQUEEZE_SOURCE_FAILED source=%s symbol=%s error=%s", source, symbol, type(exc).__name__)
+                return {"status": "unavailable", "source": source, "reason": "المصدر لم يستجب الآن"}
+
+        exchange = str(snapshot.pop("resolved_exchange", None) or exchange).lower()
+        float_data = await _optional_source(fetch_fmp_float_snapshot(symbol), "FMP")
         if float_data.get("status") == "available":
             snapshot["fields"].update({
                 "free_float_shares": float_data.get("free_float_shares"),
@@ -693,7 +702,7 @@ async def short_squeeze_snapshot(
             snapshot["field_states"]["shares_outstanding"] = "available" if float_data.get("shares_outstanding") is not None else "missing"
             snapshot["field_states"]["float_as_of"] = "available" if float_data.get("observed_at") else "missing"
             snapshot["data_completeness"] = round(sum(v == "available" for v in snapshot["field_states"].values()) / len(snapshot["field_states"]), 4)
-        sec_data = await fetch_sec_submissions_for_symbol(symbol)
+        sec_data = await _optional_source(fetch_sec_submissions_for_symbol(symbol), "SEC EDGAR")
         snapshot["filings"] = sec_data.get("filings", [])
         snapshot["sources"]["sec"] = {
             "name": sec_data.get("source", "SEC EDGAR"),
