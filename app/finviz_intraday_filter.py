@@ -14,6 +14,7 @@ def evaluate_intraday_candidate(
     float_shares: float | None,
     volume: float | None,
     session_open: float | None,
+    shares_outstanding: float | None = None,
 ) -> dict[str, Any]:
     """Return eligibility, reasons, and observed change from session open."""
     reasons: list[str] = []
@@ -24,7 +25,11 @@ def evaluate_intraday_candidate(
     elif not 0.30 <= price <= 6.00:
         reasons.append("السعر خارج نطاق 0.30–6.00 دولار")
 
-    if float_shares is None or float_shares <= 0:
+    # Float can never exceed shares outstanding, so a total below the limit proves the rule.
+    if (float_shares is None or float_shares <= 0) and shares_outstanding is not None and shares_outstanding > 0:
+        if shares_outstanding >= 20_000_000:
+            reasons.append("الأسهم القائمة ليست أقل من 20 مليون والأسهم الحرة غير متوفرة")
+    elif float_shares is None or float_shares <= 0:
         reasons.append("عدد الأسهم الحرة غير متوفر؛ يلزم التحقق")
     elif float_shares >= 20_000_000:
         reasons.append("الأسهم الحرة ليست أقل من 20 مليون")

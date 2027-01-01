@@ -1200,6 +1200,11 @@ function renderRadarLifecycle(){
  const card=x=>{const targets=(x.targets||[]).map((v,i)=>(i+1)+': '+money(v)).join(' · ')||'لا توجد أهداف مسجلة';const state=x.status==='closed'?'منتهية':'تحت المتابعة';const kind=x.radar_type==='speculative'?'فرصة لحظية مبكرة':'فرصة مؤكدة';const delivery=x.delivery_status&&x.delivery_status!=='sent'?' · إرسال القناة: '+(x.delivery_status==='pending'?'بانتظار الإرسال':'غير مكتمل'):'';const reason=x.reason?'<small>'+escHtml(x.reason)+'</small>':'';return '<article class="radar-lifecycle-card"><header><b>'+escHtml(x.symbol||'—')+'</b><span>'+state+'</span></header><small>'+kind+escHtml(delivery)+'</small><div>الدخول: '+money(x.entry_price)+' · الحالي: '+money(x.current_price)+'</div><div>الوقف: '+money(x.current_stop)+'</div><div class="radar-lifecycle-targets">'+escHtml(targets)+'</div><small>تحقق '+Number(x.achieved_target||0)+' هدف · '+escHtml(x.session_date||'')+'</small>'+reason+'</article>';};
  el.innerHTML='<div class="radar-lifecycle-head"><b>متابعة الفرص وسجلها</b><span>نشطة '+active.length+' · منتهية '+history.length+'</span></div>'+(active.length?'<section><h3>🟢 فرص تحت المتابعة</h3>'+active.map(card).join('')+'</section>':'<p class="radar-lifecycle-empty">لا توجد فرص منشورة تحت المتابعة حاليًا.</p>')+(history.length?'<details><summary>السجل السابق ('+history.length+')</summary>'+history.map(card).join('')+'</details>':'');
 }
+function sasLatestFiling(f){
+ const url=safeNewsUrl(f?.url);
+ if(!f?.label||!url.startsWith('https://www.sec.gov/'))return '';
+ return '<a class="sas-filing" href="'+escHtml(url)+'" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"><b>'+escHtml(f.label)+'</b><small>إفصاح رسمي <bdi>'+escHtml(f.form||'')+'</bdi>، <bdi>'+escHtml(f.filed||'')+'</bdi></small></a>';
+}
 function radarClassificationLabel(x){
  const cls=x?.classification||{};
  const gates=x?.radar_checks||{};
@@ -1421,6 +1426,7 @@ function stockCard(x){
  ' <button type="button" title="اضغط للتحقق من شرعية السهم" aria-label="تحقق من شرعية '+s+'" class="stock-shariah stock-shariah-action '+shClass+'" style="min-height:30px;padding:5px 8px;gap:6px" onclick="event.stopPropagation();openShariah(\''+raw+'\')"><span class="stock-shariah-icon-label"><span class="stock-shariah-icon" aria-hidden="true">🕌</span><b>تحقق الشرعية</b></span><strong style="font-size:10px">'+(shClass==='sh-unknown'?'تحقق':escHtml(shLabel))+'</strong></button>'+
 
  '<div class="stock-summary">'+(Number.isFinite(score)?'<span>⭐ قوة '+score.toFixed(0)+'/100</span>':'')+'<span>'+catalystLabel+(catalyst>0?' '+catalyst+'/100':'')+'</span>'+'</div>'+
+ sasLatestFiling(x.latest_filing)+
  perpContext+
  '<div class="stock-ai">'+escHtml(ai.key_takeaway||ai.headline_summary||cls.reason||'تحليل AI يظهر عند فتح التحليل الكامل.')+'</div>'+
  '<div class="stock-actions stock-card-actions"><button class="stock-chart-action" onclick="event.stopPropagation();openSymbol(\''+raw+'\',true)">🔍 تحليل السهم</button></div><footer class="sas-card-copyright">SAS PRO RADAR · © جميع الحقوق محفوظة · معلومات تعليمية وليست توصية استثمارية</footer></article>';

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .config import settings
+from .sec_filings import contact_user_agent
 
 _TICKERS = {}
 _TICKERS_AT = 0.0
@@ -14,10 +14,9 @@ _LOCK = asyncio.Lock()
 
 
 def _headers():
-    email = str(getattr(settings, "sec_contact_email", "") or "").strip()
     return {
         "Accept": "application/json",
-        "User-Agent": f"SAS PRO research contact {email}",
+        "User-Agent": contact_user_agent() or "",
     }
 
 
@@ -95,8 +94,7 @@ def _extract_company_fundamentals(payload):
 
 async def sec_company_intelligence(symbol: str):
     symbol = str(symbol or "").strip().upper()
-    email = str(getattr(settings, "sec_contact_email", "") or "").strip()
-    if not symbol or not email:
+    if not symbol or not contact_user_agent():
         return {"available": False, "status": "disabled", "filings": []}
 
     cached = _CACHE.get(symbol)
@@ -154,7 +152,7 @@ async def sec_company_intelligence(symbol: str):
         dates = recent.get("filingDate") or []
         accessions = recent.get("accessionNumber") or []
         documents = recent.get("primaryDocument") or []
-        allowed = {"4", "8-K", "10-Q", "10-K", "S-1", "S-3", "424B5", "13D", "13G"}
+        allowed = {"4", "8-K", "6-K", "10-Q", "10-K", "20-F", "S-1", "S-3", "F-1", "F-3", "424B5", "SC 13D", "SC 13G", "SCHEDULE 13D", "SCHEDULE 13G"}
         filings = []
         for index, form in enumerate(forms):
             if form not in allowed or index >= len(dates):
