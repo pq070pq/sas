@@ -63,7 +63,7 @@
     },
     full(el,symbol,quote,tech,classification,rr){
       const held=Boolean(window.sasQualityFailure?.(classification,tech))||window.__sasQualityDataUnavailable===true;
-      place(el,card(read(quote,tech,memory.get(symbol)),held?'held':'ready',rr));
+      place(el,card(read(quote,tech,memory.get(symbol)),held?'held':'ready',rr)+(el.querySelector('.ins-actions')?'':window.sasInsightActions?.(symbol)||''));
     }
   };
 })();

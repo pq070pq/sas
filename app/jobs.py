@@ -1951,32 +1951,9 @@ async def weekly_radar_report():
         run_passed = sum(int(x.passed or 0) for x in runs)
         run_sent = sum(int(x.channel_sent or 0) for x in runs)
         run_errors = sum(int(x.errors or 0) for x in runs)
-        momentum_rows = []
-        for signal in signals:
-            try:
-                payload = json.loads(signal.payload or "{}")
-            except (TypeError, ValueError):
-                payload = {}
-            if not isinstance(payload, dict):
-                payload = {}
-            checks = payload.get("radar_checks") or {}
-            classification = payload.get("classification") or {}
-            try:
-                change = float(payload.get("live_change_pct", payload.get("change_pct", 0)) or 0)
-            except (TypeError, ValueError):
-                change = 0.0
-            try:
-                price = float(payload.get("live_price", payload.get("price", 0)) or 0)
-            except (TypeError, ValueError):
-                price = 0.0
-            try:
-                rvol = float(checks.get("momentum_rvol") or classification.get("rvol") or 0)
-            except (TypeError, ValueError):
-                rvol = 0.0
-            momentum_rows.append({"symbol": str(signal.symbol or "").upper(),
-                                  "change": change, "price": price, "rvol": rvol})
-        momentum_rows.sort(key=lambda x: (x["change"], x["rvol"]), reverse=True)
-        unique_symbols = len({x["symbol"] for x in momentum_rows if x["symbol"]})
+        from .performance import weekly, weekly_result_lines
+        week = await weekly(db, start, end)
+        unique_symbols = week["detected"]
         lines = report_header(
             "موجز زخم الأسهم الأسبوعي",
             subtitle=f"الفترة: {start} إلى {end}",
@@ -1991,25 +1968,18 @@ async def weekly_radar_report():
             "",
             "🌊 <b>أبرز تحركات الزخم المسجلة</b>",
         ]
-        if momentum_rows:
-            seen = set()
-            shown = 0
-            for row in momentum_rows:
-                symbol = row["symbol"]
-                if not symbol or symbol in seen:
-                    continue
-                seen.add(symbol)
-                price_text = f" | السعر ${row['price']:.4f}".rstrip("0").rstrip(".") if row["price"] > 0 else ""
-                rvol_text = f" | حجم نسبي {row['rvol']:.2f}×" if row["rvol"] > 0 else ""
-                lines.append(f"• <b>{html.escape(symbol)}</b> | الحركة {row['change']:+.2f}%{price_text}{rvol_text}")
-                shown += 1
-                if shown >= 8:
-                    break
-        else:
+        for row in week["moves"]:
+            price_text = f" | السعر ${row['price']:g}" if row["price"] else ""
+            rvol_text = f" | حجم نسبي {row['rvol']:.2f}×" if row["rvol"] else ""
+            lines.append(f"• <b>{html.escape(row['symbol'])}</b> | الحركة {row['change_pct']:+.2f}%{price_text}{rvol_text}")
+        if not week["moves"]:
             lines.append("• لا توجد أسهم زخم مسجلة خلال هذه الفترة.")
         lines += [
             "",
-            "📌 هذا التقرير يرصد حركة السعر والحجم والزخم فقط؛ لا يتضمن أهدافًا أو أوقافًا أو توصيات تداول.",
+            "📊 <b>نتائج الإشارات المنشورة</b>",
+            *weekly_result_lines(week["summary"]),
+            "",
+            "📌 الحركة هي المسجلة وقت الرصد. النتائج تشمل الخسائر، وليست ضمانًا لنتائج قادمة.",
         ]
         lines += report_footer(kind="stock")
         await send_message(settings.telegram_channel_id, "\n".join(lines))

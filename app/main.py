@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from .config import settings
 from .db import SessionLocal, ShortSqueezeSnapshot, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
@@ -29,6 +30,7 @@ from .panwatch import analyze, technical_targets, shared_technical_targets, ohlc
 from .news import company_news, company_fundamentals, corporate_events, tipranks_analysis, market_news, _is_relevant_stock_market_news, _newsfilter_market_news
 from .globenewswire import fetch_market_ribbon_news
 from .sec_filings import attach_cached_filings, latest_filing
+from .db import WatchlistItem
 from .news_translation import translate_stock_news, _mymemory_translate
 from .scheduler import scheduler
 from .market_calendar import market_status, us_market_holidays
@@ -331,6 +333,8 @@ async def startup():
     scheduler_task.add_done_callback(_scheduler_done)
 
     radar_health_task = asyncio.create_task(radar_health_monitor(), name="saspro-radar-health")
+    from .watchlist import watchlist_loop
+    app.state.watchlist_task = asyncio.create_task(watchlist_loop(), name="saspro-watchlist")
     telegram_polling_task = asyncio.create_task(telegram_polling_loop(), name="saspro-telegram-polling")
     def _telegram_polling_done(task):
         try:
@@ -2756,6 +2760,106 @@ async def radar_opportunities(_: dict = Depends(require_pro), db: AsyncSession =
         "history": history,
     }
 
+
+
+@app.get("/api/radar/performance")
+async def radar_performance(days: int = 90, _: dict = Depends(require_pro), db: AsyncSession = Depends(get_session)):
+    """Results of every signal published to the channel, losses included."""
+    from .performance import performance
+    if days not in {30, 90, 180}:
+        raise HTTPException(400, "الفترة غير مدعومة.")
+    return await performance(db, datetime.now(ZoneInfo("America/New_York")).date(), days)
+
+
+@app.get("/api/radar/weekly")
+async def radar_weekly(_: dict = Depends(require_pro), db: AsyncSession = Depends(get_session)):
+    from .performance import last_week, weekly
+    return await weekly(db, *last_week(datetime.now(ZoneInfo("Asia/Riyadh")).date()))
+
+
+@app.get("/api/stocks/{symbol}/insiders")
+async def stock_insiders(symbol: str, _: dict = Depends(require_pro)):
+    from .insiders import insider_transactions
+    from .watchlist import clean_symbol
+    cleaned = clean_symbol(symbol)
+    if not cleaned:
+        raise HTTPException(400, "رمز السهم غير صالح")
+    try:
+        return await asyncio.wait_for(insider_transactions(cleaned), timeout=40)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(504, "تأخر رد SEC. أعد المحاولة بعد دقيقة.") from exc
+
+
+@app.get("/api/watchlist")
+async def watchlist_get(user=Depends(require_pro), db: AsyncSession = Depends(get_session)):
+    from .watchlist import MAX_ITEMS, is_blocked, public_item
+    rows = (await db.execute(
+        select(WatchlistItem).where(WatchlistItem.telegram_id == int(user["id"])).order_by(WatchlistItem.created_at.desc())
+    )).scalars().all()
+    return {"items": [public_item(row) for row in rows], "limit": MAX_ITEMS, "bot_blocked": is_blocked(int(user["id"]))}
+
+
+@app.post("/api/watchlist/{symbol}")
+async def watchlist_save(symbol: str, request: Request, user=Depends(require_pro), db: AsyncSession = Depends(get_session)):
+    """Follow a stock, or change its alert levels. New stocks start with the nearest confirmed levels."""
+    from .watchlist import MAX_ITEMS, clean_symbol, nearest_levels, public_item
+    cleaned = clean_symbol(symbol)
+    if not cleaned or is_crypto_symbol(cleaned):
+        raise HTTPException(400, "أدخل رمز سهم أمريكي صحيح.")
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+
+    def level(name):
+        value = body.get(name)
+        if value in (None, ""):
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 1_000_000:
+            raise HTTPException(400, "مستوى السعر غير صالح.")
+        return float(value)
+
+    telegram_id = int(user["id"])
+    query = select(WatchlistItem).where(WatchlistItem.telegram_id == telegram_id, WatchlistItem.symbol == cleaned)
+    item = (await db.execute(query)).scalars().first()
+    if item is None:
+        count = len((await db.execute(select(WatchlistItem.id).where(WatchlistItem.telegram_id == telegram_id))).all())
+        if count >= MAX_ITEMS:
+            raise HTTPException(409, f"الحد الأعلى {MAX_ITEMS} سهمًا. احذف سهمًا ثم أضف غيره.")
+        try:
+            data = await asyncio.wait_for(shared_technical_targets(cleaned), timeout=20)
+        except Exception as exc:
+            logger.info("Watchlist levels unavailable symbol=%s error=%s", cleaned, type(exc).__name__)
+            data = None
+        price, above, below = nearest_levels(data)
+        item = WatchlistItem(telegram_id=telegram_id, symbol=cleaned, alert_above=above, alert_below=below)
+        db.add(item)
+        try:
+            await db.commit()
+        except IntegrityError:
+            # The same stock was added twice at once.
+            await db.rollback()
+            item = (await db.execute(query)).scalars().one()
+        return {**public_item(item), "created": True, "price": price}
+    for name, sent in (("alert_above", "above_sent_at"), ("alert_below", "below_sent_at")):
+        if name in body:
+            setattr(item, name, level(name))
+            setattr(item, sent, None)
+    await db.commit()
+    return {**public_item(item), "created": False}
+
+
+@app.delete("/api/watchlist/{symbol}")
+async def watchlist_delete(symbol: str, user=Depends(require_pro), db: AsyncSession = Depends(get_session)):
+    from .watchlist import clean_symbol
+    item = (await db.execute(select(WatchlistItem).where(
+        WatchlistItem.telegram_id == int(user["id"]), WatchlistItem.symbol == (clean_symbol(symbol) or ""),
+    ))).scalars().first()
+    if item:
+        await db.delete(item)
+        await db.commit()
+    return {"ok": True}
 
 
 @app.get("/api/radar/learning-profile")

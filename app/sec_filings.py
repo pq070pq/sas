@@ -98,6 +98,15 @@ def _today() -> date:
 
 
 async def _get_json(url: str):
+    """Parsed JSON, ``{}`` for a missing record, None when unavailable."""
+    return await _request(url, lambda response: response.json(), {})
+
+
+async def _get_text(url: str) -> str | None:
+    return await _request(url, lambda response: response.text, None)
+
+
+async def _request(url: str, read, missing):
     """One request at a time across the app; None when unavailable."""
     agent = contact_user_agent()
     if not agent:
@@ -112,14 +121,14 @@ async def _get_json(url: str):
         status = None
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0), headers={
-                "User-Agent": agent, "Accept": "application/json", "Accept-Encoding": "gzip, deflate",
+                "User-Agent": agent, "Accept": "application/json, application/xml;q=0.9, text/xml;q=0.9", "Accept-Encoding": "gzip, deflate",
             }) as client:
                 response = await client.get(url)
             status = response.status_code
             if status == 404:
-                return {}
+                return missing
             response.raise_for_status()
-            return response.json()
+            return read(response)
         except Exception as exc:
             logger.warning("SEC_REQUEST_FAILED path=%s status=%s error=%s", url.rsplit("/", 1)[-1], status, type(exc).__name__)
             if status in {403, 429}:
