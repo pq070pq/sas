@@ -330,3 +330,6 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 .ins-actions button{min-height:48px;padding:0 10px;border:0;border-radius:10px;background:var(--lk-raise);color:var(--lk-text);font-size:14px;font-weight:700;cursor:pointer}
 .ins-body :is(button,input):focus-visible,.ins-tabs button:focus-visible,.ins-links button:focus-visible,.ins-actions button:focus-visible{outline:3px solid var(--lk-cyan);outline-offset:-3px}
 @media(min-width:760px){.ins-links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+[data-ins-owner][hidden]{display:none!important}
+.ins-links [hidden]~button:last-child{grid-column:1/-1}
+@media(min-width:760px){.ins-links:has([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}.ins-links [hidden]~button:last-child{grid-column:auto}}

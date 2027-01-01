@@ -3,13 +3,16 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const VIEWS={performance:'سجل الأداء',watchlist:'متابعتي',insiders:'المطلعون',weekly:'ملخص الأسبوع'};
-  let view='performance',days=90,request=0,insider='';
+  let view='watchlist',days=90,request=0,insider='';
   const count=n=>Number(n||0).toLocaleString('en-US');
   const pct=v=>v===null||v===undefined?'—':'<bdi dir="ltr">'+(v>0?'+':'')+Number(v).toFixed(1)+'%</bdi>';
   const usd=v=>v===null||v===undefined?'غير متوفر':'<bdi dir="ltr">$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:v<10?4:2})+'</bdi>';
   const date=v=>'<bdi dir="ltr">'+escHtml(v||'')+'</bdi>';
   const note=t=>'<p class="ins-note">'+t+'</p>';
   const empty=(title,text)=>'<div class="ins-empty"><b>'+title+'</b><p>'+text+'</p></div>';
+  // The server refuses everyone else; this only keeps the entry out of sight.
+  const owner=()=>typeof me!=='undefined'&&me?.admin_role==='owner';
+  window.sasInsightsAccess=()=>document.querySelectorAll('[data-ins-owner]').forEach(b=>{b.hidden=!owner();});
   const body=()=>$('insightsBody');
 
   function summary(s){
@@ -78,7 +81,7 @@
     finally{if(id===request)el.removeAttribute('aria-busy');}
   }
   function open(next,symbol){
-    if(!VIEWS[next])return;
+    if(!VIEWS[next]||(next==='performance'&&!owner()))return;
     view=next;if(symbol!==undefined)insider=symbol;
     switchTerminalTab('insights');load();
     window.scrollTo({top:0});

@@ -147,6 +147,14 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(rows[1].above_sent_at)
         self.assertIsNone(rows[2].above_sent_at)
 
+    async def test_results_page_answers_the_owner_only(self):
+        async with self.sessions() as db:
+            with patch.object(main.settings, "owner_telegram_id", 1):
+                self.assertEqual((await main.radar_performance(90, {"id": 1}, db))["summary"]["published"], 0)
+                with self.assertRaises(HTTPException) as refused:
+                    await main.radar_performance(90, {"id": 2}, db)
+        self.assertEqual(refused.exception.status_code, 403)
+
     async def test_weekly_uses_only_published_results(self):
         async with self.sessions() as db:
             for n, (symbol, message, status) in enumerate((("WIN", 1, "target1"), ("LOSS", 2, "failed"), ("HIDE", None, "target1")), 1):
