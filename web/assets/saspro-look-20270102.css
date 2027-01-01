@@ -1,0 +1,195 @@
+/* SAS PRO look, 2027-01-02: palm green ground, Riyadh-sunset gold, no glow.
+   Loaded last. Presentation only. */
+:root{
+  --lk-ground:#0e1512;--lk-panel:#17211c;--lk-raise:#202d26;--lk-line:#2f4037;
+  --lk-gold:#eeb44c;--lk-text:#f6f1e4;--lk-soft:#b9bfae;--lk-up:#45cf8f;--lk-down:#ff7b6b;
+}
+body{background:var(--lk-ground)!important;color:var(--lk-text)}
+body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage:after{display:none!important}
+.app,#terminalPage,#subscriptionPage{background:var(--lk-ground)!important}
+
+/* Top line */
+.sas-topline{
+  display:flex;align-items:center;gap:12px;max-width:1050px;margin:0 auto;
+  padding:calc(14px + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)) 18px 12px;
+}
+.sas-topline-name{font-size:22px;font-weight:900;letter-spacing:.02em;color:var(--lk-gold);direction:ltr}
+.sas-topline-market{display:flex;align-items:center;gap:9px;min-height:44px;margin-inline-start:auto;padding:0;border:0;background:none;color:var(--lk-text);text-align:start;cursor:pointer}
+.sas-topline-market i{width:10px;height:10px;border-radius:50%;background:var(--lk-down)}
+.sas-topline-market[data-state="open"] i{background:var(--lk-up)}
+.sas-topline-market:is([data-state="pre"],[data-state="after"],[data-state="night"]) i{background:var(--lk-gold)}
+.sas-topline-market span{display:grid;gap:1px}
+.sas-topline-market b{font-size:14px;font-weight:700}
+.sas-topline-market small{font-size:12px;color:var(--lk-soft);font-variant-numeric:tabular-nums}
+.sas-topline #adminBackBtn{flex:none;min-height:44px;width:44px!important;height:44px!important;border:1px solid var(--lk-line);background:var(--lk-panel);color:var(--lk-gold)}
+
+/* Navigation: a fixed bar on phones, a plain row on wide screens */
+#terminalPage nav.sas-primary-navigation.sas-six-icon-navigation{border:0!important;box-shadow:none!important;background:var(--lk-panel)!important}
+#terminalPage nav.sas-six-icon-navigation:before,#terminalPage nav.sas-six-icon-navigation:after,
+#terminalPage nav.sas-six-icon-navigation>button:before,#terminalPage nav.sas-six-icon-navigation>button:after{display:none!important}
+#terminalPage nav.sas-primary-navigation.sas-six-icon-navigation>button{border:0!important;background:none!important;box-shadow:none!important;color:var(--lk-soft)!important;transform:none!important}
+#terminalPage nav.sas-six-icon-navigation>button .terminal-tab-icon{border:0!important;background:none!important;box-shadow:none!important;filter:none!important;color:inherit!important}
+#terminalPage nav.sas-six-icon-navigation>button .terminal-tab-icon :where(svg,img){filter:none!important}
+#terminalPage nav.sas-six-icon-navigation>button .terminal-tab-label{color:inherit!important;text-shadow:none!important}
+#terminalPage nav.sas-primary-navigation.sas-six-icon-navigation>button.active{color:var(--lk-gold)!important}
+@media(max-width:760px){
+  #terminalPage nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation{
+    position:fixed!important;inset:auto 0 0 0!important;z-index:900!important;width:100%!important;max-width:none!important;margin:0!important;
+    padding:4px 4px calc(4px + max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)))!important;
+    border-top:1px solid var(--lk-line)!important;border-radius:0!important;
+  }
+  #terminalPage nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button{min-height:56px!important;gap:3px!important;padding:4px 0!important}
+  #terminalPage nav.terminal-tabs.sas-six-icon-navigation>button .terminal-tab-icon{width:25px!important;height:25px!important}
+  #terminalPage nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-label{font-size:11px!important}
+  #terminalPage{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+  #terminalPage .terminal-main{padding-inline:14px!important}
+}
+
+/* One panel treatment, no rims or glow */
+#terminalPage :where(.sas-insight-panel,.sas-news-ribbon,.sas-index-ribbon,.sas-dashboard-hero,.sas-market-strip,.sas-open-countdown,.sas-session-schedule,.sas-countdown-card,.search-terminal,.account-terminal){box-shadow:none!important}
+#tab-dashboard .sas-command-center{padding:0;border:0;background:none;overflow:visible}
+#tab-dashboard .sas-command-copy h2{font-size:clamp(28px,8vw,40px);font-weight:900;color:var(--lk-text)}
+#tab-dashboard .sas-command-copy p{display:none}
+#tab-dashboard .sas-command-search label{font-weight:500;color:var(--lk-soft)}
+#tab-dashboard .sas-command-input-row{gap:0;border:2px solid var(--lk-gold);border-radius:12px;background:var(--lk-panel);overflow:hidden}
+#tab-dashboard .sas-command-input-row:focus-within{outline:3px solid rgba(238,180,76,.35);outline-offset:2px}
+#tab-dashboard .sas-command-input-row input{border:0;border-radius:0;background:none;box-shadow:none;outline:0!important;color:var(--lk-text);font-size:20px}
+#tab-dashboard .sas-command-input-row button{border-radius:0;background:var(--lk-gold);color:#20170a;font-size:16px}
+
+/* The owner's banner is shown whole: it carries text, so it is never cropped */
+#tab-dashboard .terminal-hero-banner{height:auto!important;min-height:0!important;border:0!important;border-radius:14px!important;box-shadow:none!important;background:none}
+#tab-dashboard .terminal-hero-banner>img{height:auto!important;object-fit:contain!important;filter:none!important}
+#tab-dashboard .terminal-hero-banner:after,#tab-dashboard .hero-shade{display:none!important}
+
+/* Radar: the dial becomes a control beside its own status */
+#tab-dashboard #sasRadarCommandCenter{padding:18px 16px;border:0;border-radius:18px;background:var(--lk-panel)}
+#sasRadarCommandCenter:before,#sasRadarCommandCenter .sas-rcc-topline{display:none}
+#tab-dashboard #sasRadarCommandCenter .sas-rcc-main{display:block;padding:0 0 18px}
+#sasRadarCommandCenter .sas-rcc-visual-column{display:flex;align-items:center;gap:14px}
+#sasRadarCommandCenter .sas-rcc-radar{flex:none;width:92px;border-color:var(--lk-gold);background:#121b17;box-shadow:none;color:var(--lk-gold)}
+#sasRadarCommandCenter .sas-rcc-ring{border-color:rgba(238,180,76,.35)}
+#sasRadarCommandCenter .sas-rcc-blip{display:none}
+#sasRadarCommandCenter .sas-rcc-center svg{width:24px;height:24px;filter:none}
+#sasRadarCommandCenter .sas-rcc-status{flex:1;width:auto;padding:0;border:0;background:none}
+#sasRadarCommandCenter .sas-rcc-status-dot{display:none}
+#sasRadarCommandCenter .sas-rcc-status b{font-size:15px;color:var(--lk-text)}
+#sasRadarCommandCenter .sas-rcc-status small{font-size:13px;color:var(--lk-soft)}
+#tab-dashboard #sasRadarCommandCenter .sas-rcc-copy{text-align:start}
+#sasRadarCommandCenter .sas-rcc-copy h2{margin:18px 0 0;font-size:24px;color:var(--lk-text)}
+#sasRadarCommandCenter .sas-rcc-copy>p{display:none}
+#tab-dashboard #sasRadarCommandCenter .sas-rcc-metrics{gap:0;margin:12px 0 16px}
+#tab-dashboard #sasRadarCommandCenter .sas-rcc-metrics>div{padding:2px 12px;border:0;border-inline-start:1px solid var(--lk-line);border-radius:0;background:none}
+#tab-dashboard #sasRadarCommandCenter .sas-rcc-metrics>div:first-child{padding-inline-start:0;border:0}
+#sasRadarCommandCenter .sas-rcc-metrics small{font-size:13px;color:var(--lk-soft)}
+#sasRadarCommandCenter .sas-rcc-metrics b{font-size:24px;color:var(--lk-text)}
+#sasRadarCommandCenter .sas-rcc-actions .sas-rcc-primary{border:0;background:var(--lk-gold);color:#20170a;box-shadow:none}
+#sasRadarCommandCenter .sas-rcc-actions .sas-rcc-primary *{color:inherit!important}
+#sasRadarCommandCenter .sas-rcc-actions .sas-rcc-secondary{border:0;background:none;color:var(--lk-gold)}
+#sasRadarCommandCenter .sas-rcc-filters button{min-height:40px;border:0;border-radius:10px;background:var(--lk-raise);color:var(--lk-soft);font-size:13px}
+#sasRadarCommandCenter .sas-rcc-filters button.is-active{background:var(--lk-text);color:#17211c}
+#sasRadarCommandCenter .sas-rcc-filter-head b{font-size:15px;color:var(--lk-text)}
+#sasRadarCommandCenter .sas-rcc-how{border:0;background:none}
+#sasRadarCommandCenter .sas-rcc-how summary{padding-inline:0;min-height:44px;font-size:13px}
+
+/* Result cards: symbol and price lead, levels read as one strip */
+#sasUnifiedRadarRoot .sas-ur-grid{gap:10px}
+#sasUnifiedRadarRoot .sas-ur-card{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:16px;border:0;border-radius:14px;background:var(--lk-raise);box-shadow:none}
+#sasUnifiedRadarRoot .sas-ur-card>*{grid-column:1/-1}
+#sasUnifiedRadarRoot .sas-ur-card .sas-ur-card-top{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:8px}
+#sasUnifiedRadarRoot .sas-ur-card .sas-ur-price-row{grid-column:2;grid-row:1;flex-direction:column;align-items:flex-end;gap:6px;margin:0}
+#sasUnifiedRadarRoot .sas-ur-symbol{font-size:28px;line-height:1;color:var(--lk-text)}
+#sasUnifiedRadarRoot .sas-ur-market{font-size:12px;color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-status{padding:4px 9px;border-radius:6px;font-size:12px;font-weight:700}
+#sasUnifiedRadarRoot .sas-ur-price-row strong{font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+#sasUnifiedRadarRoot .sas-ur-price-row span{padding:3px 8px;border-radius:6px;font-size:15px}
+#sasUnifiedRadarRoot .sas-ur-price-row .is-up{background:rgba(69,207,143,.16);color:var(--lk-up)}
+#sasUnifiedRadarRoot .sas-ur-price-row .is-down{background:rgba(255,123,107,.16);color:var(--lk-down)}
+#sasUnifiedRadarRoot .sas-ur-tags{margin:12px 0 0}
+#sasUnifiedRadarRoot .sas-ur-tags span{padding:0;background:none;color:var(--lk-gold);font-size:13px}
+#sasUnifiedRadarRoot .sas-ur-tags span+span:before{content:"، "}
+#sasUnifiedRadarRoot .sas-ur-tags{gap:0}
+#sasUnifiedRadarRoot .sas-ur-levels{gap:0;margin-top:14px;padding:12px 0;border:0;border-radius:10px;background:var(--lk-ground)}
+#sasUnifiedRadarRoot .sas-ur-levels div{padding:0 10px}
+#sasUnifiedRadarRoot .sas-ur-levels div+div{border-inline-start:1px solid var(--lk-line)}
+#sasUnifiedRadarRoot .sas-ur-levels small{font-size:12px;color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-levels b{font-size:15px;color:var(--lk-text);font-variant-numeric:tabular-nums}
+#sasUnifiedRadarRoot .sas-ur-levels div:nth-child(2) b{color:var(--lk-down)}
+#sasUnifiedRadarRoot .sas-ur-levels div:nth-child(3) b{color:var(--lk-up)}
+#sasUnifiedRadarRoot .sas-ur-meta{order:5;margin-top:10px;font-size:12px;color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-actions{order:6}
+#sasUnifiedRadarRoot .sas-ur-actions button{flex:1;min-height:44px;border:0;background:var(--lk-gold);color:#20170a;font-size:14px}
+#sasUnifiedRadarRoot .sas-ur-actions button.is-secondary{flex:none;background:none;color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-empty{border:0;background:var(--lk-raise)}
+#sasUnifiedRadarRoot .sas-ur-empty p{font-size:13px;color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-view button{min-height:40px;border:0;border-radius:10px;font-size:13px;background:var(--lk-raise);color:var(--lk-soft)}
+#sasUnifiedRadarRoot .sas-ur-view button.is-active{background:var(--lk-text);color:#17211c}
+:where(#terminalPage,#subscriptionPage) :where(button,a,input,select,summary):focus-visible{outline:3px solid var(--lk-gold);outline-offset:2px}
+
+/* A transform or filter on these wrappers would pin the fixed bar to the page instead of the screen */
+html body,html body .app,html body #terminalPage{transform:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;perspective:none!important;contain:none!important;will-change:auto!important;animation:none!important}
+
+/* Market session: one calm panel; the top line already carries the state colour */
+#tab-dashboard .sas-market-strip,#tab-dashboard .sas-open-countdown,#tab-dashboard .sas-countdown-card,#tab-dashboard .sas-session-schedule,
+#tab-dashboard .sas-market-strip *{box-shadow:none!important;text-shadow:none!important;animation:none!important}
+#tab-dashboard .sas-market-strip{border:0!important;border-radius:18px!important;background:var(--lk-panel)!important;padding:18px 14px!important}
+#tab-dashboard .sas-market-strip:before,#tab-dashboard .sas-market-strip:after,#tab-dashboard .sas-open-countdown:before,#tab-dashboard .sas-open-countdown:after{display:none!important}
+#tab-dashboard .sas-open-countdown{border:0!important;border-radius:0!important;background:none!important;padding:0!important}
+#tab-dashboard .sas-market-main,#tab-dashboard .sas-countdown-heading .eyebrow,#tab-dashboard .sas-countdown-live{display:none!important}
+#tab-dashboard #sasCountdownStateTitle{color:var(--lk-text)!important;font-size:22px!important}
+#tab-dashboard .sas-countdown-card{border:0!important;background:var(--lk-raise)!important}
+#tab-dashboard .sas-countdown-card.is-selected{outline:2px solid var(--lk-gold)}
+#tab-dashboard .sas-session-schedule{margin-inline:0!important;border:0!important;background:none!important;padding-inline:0!important}
+
+/* Greeting and shortcuts */
+#tab-dashboard .sas-dashboard-hero{border:0!important;background:none!important;padding:8px 0!important}
+#tab-dashboard .sas-dashboard-hero:before,#tab-dashboard .sas-dashboard-hero:after,#tab-dashboard .sas-dashboard-hero .eyebrow{display:none!important}
+#tab-dashboard .sas-action-card{border:0!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#tab-dashboard :is(#sasMarketPulse,#sasHomeIndices)>section,#tab-dashboard .sas-insight-panel{border:0!important;background:var(--lk-panel)!important}
+
+/* Analysis and account */
+#tab-search .search-terminal{border:0!important;background:none!important;padding:0!important}
+#tab-search .search-terminal>input{border:2px solid var(--lk-gold)!important;background:var(--lk-panel)!important}
+#tab-search .search-terminal>button{border:0!important;box-shadow:none!important;background:var(--lk-raise)!important}
+#tab-search .search-terminal>button:first-of-type{background:var(--lk-gold)!important}
+#tab-search .search-terminal>button:first-of-type *{color:#20170a!important}
+#terminalPage .short-squeeze-page :where(header,section){box-shadow:none!important}
+#subscriptionPage .status-card,#subscriptionPage .trial-card,#subscriptionPage .terms-note,#subscriptionPage .plans{border:0!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#subscriptionPage .status-card:before,#subscriptionPage .status-card:after{display:none!important}
+#subscriptionPage .status-tile{border:0!important;background:var(--lk-raise)!important;box-shadow:none!important}
+#subscriptionPage .status-tile :where(small){font-size:13px}
+#subscriptionPage .trial-card>button,#subscriptionPage .terms-note>button{border:0!important;background:var(--lk-gold)!important;color:#20170a!important;box-shadow:none!important}
+@media(max-width:760px){#terminalPage nav.terminal-tabs.sas-primary-navigation.sas-six-icon-navigation>button .terminal-tab-label{font-size:10px!important}}
+#tab-dashboard .sas-market-strip,#tab-dashboard .sas-market-strip.is-closed{filter:none!important;outline:0!important}
+#tab-dashboard #sasCountdownStateTitle{text-shadow:none!important;animation:none!important;filter:none!important}
+#tab-dashboard .sas-countdown-card.is-selected{outline:0!important;border:2px solid var(--lk-gold)!important}
+.sas-topline-name{white-space:nowrap;font-size:20px}
+.sas-topline-market small{white-space:nowrap}
+.sas-topline{gap:10px}
+
+/* News leads the home page, kept short so search stays on the first screen */
+#tab-dashboard .sas-market-pulse{width:auto;max-width:none;margin:0 0 18px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:hidden}
+#tab-dashboard .sas-market-pulse>section{margin:0!important;border:0!important;border-radius:18px!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#tab-dashboard .sas-market-pulse>section:before,#tab-dashboard .sas-market-pulse>section:after{display:none!important}
+#tab-dashboard .sas-pulse-heading{padding:12px 14px!important}
+#tab-dashboard .sas-pulse-heading b{font-size:17px!important;color:var(--lk-text)!important}
+#tab-dashboard .sas-pulse-heading small,#tab-dashboard .sas-news-speed{display:none!important}
+#tab-dashboard .sas-news-viewport{min-height:0!important;border:0!important;background:none!important}
+#tab-dashboard .sas-news-card{border:0!important;border-radius:12px!important;background:var(--lk-raise)!important;box-shadow:none!important}
+#tab-dashboard .sas-news-original-title{display:none!important}
+#tab-dashboard .sas-news-footer{border:0!important;padding:8px 14px 12px!important;background:none!important}
+#tab-dashboard .sas-home-indices .sas-index-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+
+/* Stock analysis: the same flat panels, price first */
+#symbolResult .sas-stock-terminal *{text-shadow:none!important}
+#symbolResult :is(.sas-terminal-hero,.sas-terminal-panel,.sas-quality-panel,.mini-analysis,.ai-box,.shariah-box,.perp-analysis-panel,.analyst-consensus-card){border:0!important;border-radius:16px!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#symbolResult .sas-terminal-panel :is(.ai-box,.shariah-box,.analyst-consensus-card){padding:0!important;background:none!important}
+#symbolResult .eyebrow,#symbolResult .sas-quality-eyebrow{display:none!important}
+#symbolResult .sas-terminal-tabs{border:0!important;background:none!important;box-shadow:none!important}
+#symbolResult .sas-terminal-tabs a{min-height:40px;display:inline-flex;align-items:center;border:0!important;border-radius:10px!important;background:var(--lk-raise)!important;color:var(--lk-text)!important;font-size:13px!important}
+#symbolResult :is(.level-grid>div,.sas-terminal-metric,.sas-terminal-averages>div,.cusp-metrics-grid>div,.analyst-target-grid>div,.perp-analysis-metric){border:0!important;border-radius:10px!important;background:var(--lk-raise)!important;box-shadow:none!important}
+#symbolResult :is(.level-grid,.sas-terminal-metrics,.sas-terminal-averages,.cusp-metrics-grid,.analyst-target-grid) small{font-size:12px!important;color:var(--lk-soft)!important}
+#symbolResult .analyst-consensus-head{display:flex!important;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#symbolResult .analyst-consensus-head span{font-size:13px;color:var(--lk-soft)}
+#tab-dashboard .sas-news-card{min-height:118px!important;height:auto!important}
+#tab-dashboard .sas-news-card :is(b,strong,.sas-news-headline){font-size:14px!important;line-height:1.6!important}
+#tab-dashboard .sas-home-indices .sas-index-card{border:0!important;background:var(--lk-raise)!important;box-shadow:none!important}

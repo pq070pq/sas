@@ -1,13 +1,13 @@
 /* Session-aware radar refinements — mobile first */
 .sas-radar-visual{touch-action:manipulation}
-.sas-radar-live-countdown{position:absolute;z-index:5;inset:35%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(45,244,255,.25);border-radius:50%;background:rgba(1,13,25,.88);box-shadow:0 0 22px rgba(45,244,255,.15);pointer-events:none}
-.sas-radar-live-countdown b{font-size:clamp(15px,3.2vw,21px);font-variant-numeric:tabular-nums;color:#d8fbff;text-shadow:0 0 10px rgba(45,244,255,.5)}
-.sas-radar-live-countdown small{font-size:9px;color:#8cb9c8;white-space:nowrap}
+.sas-radar-live-countdown{position:absolute;z-index:5;inset:35%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(228,178,72,.25);border-radius:50%;background:rgba(13,21,18,.88);box-shadow:0 0 22px rgba(228,178,72,.15);pointer-events:none}
+.sas-radar-live-countdown b{font-size:clamp(15px,3.2vw,21px);font-variant-numeric:tabular-nums;color:#f0eee7;text-shadow:0 0 10px rgba(228,178,72,.5)}
+.sas-radar-live-countdown small{font-size:9px;color:#b9b29b;white-space:nowrap}
 .sas-radar-auto-panel{display:flex;align-items:center;gap:10px}
 .sas-radar-auto-panel[data-state="open"]{border-color:rgba(25,239,139,.5);box-shadow:0 0 20px rgba(25,239,139,.08)}
 .sas-radar-auto-panel[data-state="preopen"]{border-color:rgba(255,212,71,.35)}
 .sas-radar-auto-panel[data-state="night"]{opacity:.78}
-.sas-radar-schedule-status{display:block;grid-column:1/-1;color:#82aebd;font-size:10px;line-height:1.6}
+.sas-radar-schedule-status{display:block;grid-column:1/-1;color:#aea791;font-size:10px;line-height:1.6}
 .sas-radar-gauge-progress{transition:stroke-dashoffset .5s linear}
 @media(max-width:640px){.sas-radar-showcase{grid-template-columns:minmax(0,1fr);gap:14px;padding:15px;border-radius:20px}.sas-radar-visual{width:min(64vw,210px)}.sas-radar-copy{text-align:center}.sas-radar-status,.sas-radar-actions{justify-content:center}.sas-radar-status b{margin-inline-start:0}.sas-radar-auto-panel{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.sas-radar-sweep,.sas-radar-dot{animation:none!important}.sas-radar-gauge-progress{transition:none}}
@@ -16,7 +16,7 @@
 .sas-radar-visual.sas-radar-weekend-closed{border-color:rgba(235,91,111,.42);box-shadow:inset 0 0 26px rgba(235,91,111,.045),0 0 18px rgba(235,91,111,.07);cursor:pointer}
 .sas-radar-visual.sas-radar-weekend-closed .sas-radar-sweep{animation:none!important;opacity:0!important}
 .sas-radar-visual.sas-radar-weekend-closed .sas-radar-dot{animation:none!important;opacity:.45!important;box-shadow:0 0 5px rgba(112,244,200,.25)!important}
-.sas-radar-auto-panel[data-state="weekend"]{flex-wrap:wrap;align-items:center;gap:10px;border-color:rgba(235,91,111,.35);background:linear-gradient(120deg,rgba(45,13,26,.28),rgba(2,18,31,.82));padding:12px;box-sizing:border-box}
+.sas-radar-auto-panel[data-state="weekend"]{flex-wrap:wrap;align-items:center;gap:10px;border-color:rgba(235,91,111,.35);background:linear-gradient(120deg,rgba(45,13,26,.28),rgba(15,25,21,.82));padding:12px;box-sizing:border-box}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy b{display:block;line-height:1.6;white-space:normal}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy small{display:block;line-height:1.8;white-space:normal;overflow-wrap:anywhere}
@@ -24,21 +24,21 @@
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-gauge-progress{stroke-dashoffset:113.1!important;transition:none}
 
 /* Countdown-free radar status panel: preserve the scheduler, remove the distracting timer UI. */
-.sas-radar-status-panel{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;max-width:100%;padding:14px 16px;border:1px solid rgba(45,244,255,.2);border-radius:16px;background:linear-gradient(120deg,rgba(6,38,53,.68),rgba(2,15,28,.9));box-sizing:border-box;overflow-wrap:anywhere}
-.sas-radar-status-panel .sas-radar-state-indicator{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:#43d9b4;box-shadow:0 0 12px rgba(67,217,180,.38)}
+.sas-radar-status-panel{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;max-width:100%;padding:14px 16px;border:1px solid rgba(228,178,72,.2);border-radius:16px;background:linear-gradient(120deg,rgba(24,39,34,.68),rgba(14,23,20,.9));box-sizing:border-box;overflow-wrap:anywhere}
+.sas-radar-status-panel .sas-radar-state-indicator{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:#d9aa43;box-shadow:0 0 12px rgba(217,170,67,.38)}
 .sas-radar-status-panel[data-state="weekend"] .sas-radar-state-indicator{background:#e76b83;box-shadow:0 0 10px rgba(231,107,131,.32)}
 .sas-radar-status-panel[data-state="scanning"] .sas-radar-state-indicator{background:#f3c66a;box-shadow:0 0 10px rgba(243,198,106,.3)}
 .sas-radar-status-panel .sas-radar-auto-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .sas-radar-status-panel .sas-radar-auto-copy b{display:block;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
-.sas-radar-status-panel .sas-radar-auto-copy small{display:block;line-height:1.8;white-space:normal;overflow-wrap:anywhere;color:#8fb7c6}
+.sas-radar-status-panel .sas-radar-auto-copy small{display:block;line-height:1.8;white-space:normal;overflow-wrap:anywhere;color:#b8b29d}
 
 /* Restored radar countdown, synchronized to the actual next scheduled scan. */
 .sas-radar-auto-gauge{position:relative;flex:0 0 54px;width:54px;height:54px;display:flex;align-items:center;justify-content:center}
 .sas-radar-auto-gauge svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .sas-radar-gauge-track,.sas-radar-gauge-progress{fill:none;stroke-width:4}
-.sas-radar-gauge-track{stroke:rgba(82,151,170,.22)}
-.sas-radar-gauge-progress{stroke:#27d8e9;stroke-linecap:round;transition:stroke-dashoffset .8s linear}
-.sas-radar-auto-gauge>span{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;color:#bdf9ff;z-index:1;text-align:center}
+.sas-radar-gauge-track{stroke:rgba(108,144,126,.22)}
+.sas-radar-gauge-progress{stroke:#e0a830;stroke-linecap:round;transition:stroke-dashoffset .8s linear}
+.sas-radar-auto-gauge>span{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;color:#e5e2d7;z-index:1;text-align:center}
 .sas-radar-status-panel{gap:12px}
 .sas-radar-live-countdown{inset:35%;z-index:5}
 .sas-radar-visual.sas-radar-weekend-closed .sas-radar-live-countdown{border-color:rgba(235,91,111,.3);box-shadow:none}
@@ -80,17 +80,17 @@
 
 
 /* Live opportunity lifecycle panel */
-.radar-lifecycle{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid rgba(91,190,220,.22);border-radius:16px;background:linear-gradient(145deg,rgba(7,22,38,.96),rgba(4,12,23,.96));color:#e8f3ff}
+.radar-lifecycle{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid rgba(220,179,91,.22);border-radius:16px;background:linear-gradient(145deg,rgba(19,31,27,.96),rgba(13,21,18,.96));color:#f6f5f1}
 .radar-lifecycle-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.radar-lifecycle-head b{font-size:14px}.radar-lifecycle-head span,.radar-lifecycle small{color:#9eb3c9;font-size:11px}
+.radar-lifecycle-head b{font-size:14px}.radar-lifecycle-head span,.radar-lifecycle small{color:#beb9a9;font-size:11px}
 .radar-lifecycle section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .radar-lifecycle section h3{grid-column:1/-1;margin:4px 0;font-size:12px}
-.radar-lifecycle-card{min-width:0;padding:11px;border:1px solid rgba(111,170,210,.18);border-radius:12px;background:rgba(12,31,49,.8);font-size:11px;line-height:1.8;overflow-wrap:anywhere}
+.radar-lifecycle-card{min-width:0;padding:11px;border:1px solid rgba(210,179,111,.18);border-radius:12px;background:rgba(25,40,35,.8);font-size:11px;line-height:1.8;overflow-wrap:anywhere}
 .radar-lifecycle-card header{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:13px}
-.radar-lifecycle-card header span{color:#74e0ae}.radar-lifecycle-targets{color:#9fc7ee}
+.radar-lifecycle-card header span{color:#74e0ae}.radar-lifecycle-targets{color:#e5bf6c}
 .radar-lifecycle-card>small{display:block;margin-top:4px}.radar-lifecycle-card>small:last-child{color:#e6b66b}
-.radar-lifecycle details{font-size:12px}.radar-lifecycle summary{cursor:pointer;padding:8px 0;color:#b9d9f5}
-.radar-lifecycle-empty{margin:0;color:#9eb3c9;font-size:12px}
+.radar-lifecycle details{font-size:12px}.radar-lifecycle summary{cursor:pointer;padding:8px 0;color:#e8c068}
+.radar-lifecycle-empty{margin:0;color:#beb9a9;font-size:12px}
 @media(max-width:560px){.radar-lifecycle section{grid-template-columns:1fr}}
 
 
@@ -116,8 +116,8 @@
   border-radius:14px;
   text-align:right;
   box-sizing:border-box;
-  background:linear-gradient(115deg,rgba(7,31,47,.96),rgba(3,17,31,.98));
-  border:1px solid rgba(82,180,205,.28);
+  background:linear-gradient(115deg,rgba(22,36,31,.96),rgba(15,25,22,.98));
+  border:1px solid rgba(205,166,82,.28);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.16);
 }
 .sas-radar-status-panel .sas-radar-state-indicator{
@@ -126,9 +126,9 @@
   width:11px;
   height:11px;
   border-radius:50%;
-  background:#7f9eae;
+  background:#a29d8b;
   border:2px solid rgba(255,255,255,.16);
-  box-shadow:0 0 0 4px rgba(127,158,174,.10);
+  box-shadow:0 0 0 4px rgba(162,157,139,.10);
 }
 .sas-radar-status-panel .sas-radar-auto-copy{
   flex:1 1 auto;
@@ -142,7 +142,7 @@
 .sas-radar-status-panel .sas-radar-auto-copy b{
   display:block;
   width:100%;
-  color:#e9f7ff;
+  color:#f6f5f2;
   font-size:13px;
   line-height:1.55;
   font-weight:800;
@@ -151,7 +151,7 @@
 .sas-radar-status-panel .sas-radar-auto-copy small{
   display:block;
   width:100%;
-  color:#91adbd;
+  color:#b2ad9c;
   font-size:11px;
   line-height:1.6;
   overflow-wrap:anywhere;
@@ -182,11 +182,11 @@
   box-shadow:0 0 0 4px rgba(235,104,124,.11);
 }
 .sas-radar-status-panel[data-state="scanning"]{
-  border-color:rgba(58,207,235,.4);
+  border-color:rgba(227,176,66,.4);
 }
 .sas-radar-status-panel[data-state="scanning"] .sas-radar-state-indicator{
-  background:#3acfeb;
-  box-shadow:0 0 0 4px rgba(58,207,235,.12);
+  background:#e3b042;
+  box-shadow:0 0 0 4px rgba(227,176,66,.12);
 }
 @media(max-width:420px){
   .sas-radar-visual-wrap{gap:12px}
