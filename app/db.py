@@ -246,6 +246,21 @@ class SpeculativeOpportunity(Base):
     closed_reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class WatchlistItem(Base):
+    """One stock a subscriber follows, with its alert levels and what was already sent."""
+    __tablename__ = "watchlist_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(Integer, index=True)
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    alert_above: Mapped[float | None] = mapped_column()
+    alert_below: Mapped[float | None] = mapped_column()
+    above_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    below_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    filing_seen: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (UniqueConstraint("telegram_id", "symbol", name="uq_watchlist_user_symbol"),)
+
+
 class StockAnalysis(Base):
     __tablename__ = "stock_analyses"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

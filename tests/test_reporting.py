@@ -48,16 +48,17 @@ class UnifiedReportingTests(unittest.TestCase):
         trading = "\n".join(report_footer(kind="trading"))
         self.assertIn("قرار التداول وإدارة المخاطر", trading)
 
-    def test_weekly_report_is_momentum_only(self):
+    def test_weekly_report_shows_momentum_and_honest_results(self):
         source = (Path(__file__).resolve().parents[1] / "app" / "jobs.py").read_text(encoding="utf-8")
         start = source.index("async def weekly_radar_report():")
         end = source.index("# Compatibility export:", start)
         block = source[start:end]
         self.assertIn("موجز زخم الأسهم الأسبوعي", block)
         self.assertIn("أبرز تحركات الزخم المسجلة", block)
-        self.assertIn("الحركة {row['change']:+.2f}%", block)
-        self.assertNotIn("الهدف المحقق", block)
-        self.assertNotIn("وقف/فشل", block)
+        self.assertIn("الحركة {row['change_pct']:+.2f}%", block)
+        # Results, losses included, come from the same calculation as the app page.
+        self.assertIn("نتائج الإشارات المنشورة", block)
+        self.assertIn("weekly_result_lines", block)
 
 
     def test_radar_report_is_momentum_only_and_hides_price_targets(self):
