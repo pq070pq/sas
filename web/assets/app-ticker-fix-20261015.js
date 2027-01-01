@@ -614,7 +614,7 @@ function renderDashboard(d){
   const nyParts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(exchangeNow).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
   const nyZoneName=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'short'}).formatToParts(exchangeNow).find(p=>p.type==='timeZoneName')?.value||'ET';
   const nyOffsetText=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'longOffset'}).formatToParts(exchangeNow).find(p=>p.type==='timeZoneName')?.value||'GMT-04:00';
-  const offsetMatch=nyOffsetText.match(/GMT([+-])(\\d{2}):(\\d{2})/);
+  const offsetMatch=nyOffsetText.match(/GMT([+-])(\d{2}):(\d{2})/);
   const nyOffsetMinutes=offsetMatch?(offsetMatch[1]==='-'?-1:1)*(Number(offsetMatch[2])*60+Number(offsetMatch[3])):-240;
   const riyadhFromET=(hour,minute)=>{
     const utcMs=Date.UTC(Number(nyParts.year),Number(nyParts.month)-1,Number(nyParts.day),hour,minute)-nyOffsetMinutes*60000;
@@ -3241,9 +3241,23 @@ startSASMediaAutoRefresh();
    for(let i=0;i<4;i++){const p=fmtParts(new Date(guess));const actual=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second));const diff=wanted-actual;guess+=diff;if(Math.abs(diff)<1000)break;}
    return guess;
  }
+ // Mirrors us_market_holidays() in app/market_calendar.py so the countdown never targets a closed day.
+ const holidayCache={};
+ function marketHolidays(year){
+   if(holidayCache[year])return holidayCache[year];
+   const at=(m,d)=>new Date(Date.UTC(year,m-1,d)),shift=(d,n)=>new Date(d.getTime()+n*86400000);
+   const observed=d=>d.getUTCDay()===6?shift(d,-1):d.getUTCDay()===0?shift(d,1):d;
+   const nth=(m,dow,n)=>{const first=at(m,1);return shift(first,(dow-first.getUTCDay()+7)%7+7*(n-1));};
+   const lastMonday=m=>{const last=new Date(Date.UTC(year,m,0));return shift(last,-((last.getUTCDay()+6)%7));};
+   const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+   const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+   const easter=at(Math.floor((h+l-7*m+114)/31),(h+l-7*m+114)%31+1);
+   return holidayCache[year]=new Set([observed(at(1,1)),nth(1,1,3),nth(2,1,3),shift(easter,-2),lastMonday(5),observed(at(6,19)),observed(at(7,4)),nth(9,1,1),nth(11,4,4),observed(at(12,25))].map(x=>x.toISOString().slice(0,10)));
+ }
+ const isHoliday=(y,m,d)=>marketHolidays(Number(y)).has(new Date(Date.UTC(Number(y),Number(m)-1,Number(d))).toISOString().slice(0,10));
  function nextOpening(now,hour,minute){
    const p=fmtParts(now);const base=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day));
-   for(let n=0;n<12;n++){const d=new Date(base+n*86400000);const dow=d.getUTCDay();if(dow===0||dow===6)continue;const target=zonedTimeToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),hour,minute);if(target>now.getTime())return target;}
+   for(let n=0;n<12;n++){const d=new Date(base+n*86400000);const dow=d.getUTCDay();if(dow===0||dow===6||isHoliday(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()))continue;const target=zonedTimeToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),hour,minute);if(target>now.getTime())return target;}
    return now.getTime()+86400000;
  }
  function dur(ms){let s=Math.max(0,Math.floor(ms/1000));const days=Math.floor(s/86400);s%=86400;const hh=Math.floor(s/3600);s%=3600;const mm=Math.floor(s/60),ss=s%60;const pad=n=>String(n).padStart(2,'0');const clock=pad(hh)+':'+pad(mm)+':'+pad(ss);return (days?'<span class="sas-countdown-days">'+days+' '+(days===1?'يوم':'أيام')+'</span>':'')+'<span class="sas-countdown-clock" dir="ltr">'+clock+'</span>';}
@@ -3253,7 +3267,7 @@ startSASMediaAutoRefresh();
  function marketPhase(now){
    const p=fmtParts(now),day=String(p.weekday||'').toLowerCase();
    const mins=Number(p.hour)*60+Number(p.minute);
-   if(day==='sat'||day==='sun')return 'closed';
+   if(day==='sat'||day==='sun'||isHoliday(p.year,p.month,p.day))return 'closed';
    if(mins>=240&&mins<570)return 'pre';
    if(mins>=570&&mins<960)return 'open';
    if(mins>=960&&mins<1200)return 'after';
@@ -3332,7 +3346,7 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
   // لا تُخفِ الأخبار الموثقة إذا تعطلت خدمة الترجمة؛ اعرض تنبيهًا عربيًا واضحًا بدل إسقاط الشريط كله.
   const timestampOf=value=>{if(value===null||value===undefined||value==='')return 0;const numeric=Number(value);if(Number.isFinite(numeric)&&numeric>0)return numeric<1e12?numeric*1000:numeric;const parsed=Date.parse(String(value));return Number.isFinite(parsed)?parsed:0;};
   const canonicalNewsUrl=value=>{try{const u=new URL(safeUrl(value));u.hash='';for(const key of [...u.searchParams.keys()])if(/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|source)$/i.test(key))u.searchParams.delete(key);u.hostname=u.hostname.toLowerCase().replace(/^www\./,'');u.pathname=u.pathname.replace(/\/+$/,'');return u.href;}catch(e){return '';}};
-  const titleKeyOf=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en-US').replace(/[\\s\\p{P}\\p{S}]+/gu,' ').trim();
+  const titleKeyOf=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en-US').replace(/[\s\p{P}\p{S}]+/gu,' ').trim();
   const uniqueByUrl=new Map();
   (Array.isArray(items)?items:[]).forEach(item=>{if(!item||!safeUrl(item.url)||!String(item.headline||'').trim())return;const urlKey=canonicalNewsUrl(item.url);if(!urlKey)return;const oldItem=uniqueByUrl.get(urlKey);if(!oldItem||timestampOf(item.datetime)>timestampOf(oldItem.datetime)||(!oldItem.translated_headline&&item.translated_headline))uniqueByUrl.set(urlKey,item);});
   const uniqueNews=[],seenTitles=new Set();
