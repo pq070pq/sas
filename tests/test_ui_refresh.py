@@ -41,10 +41,15 @@ class UiRefreshTests(unittest.TestCase):
         self.assertTrue((ASSETS / "saspro-home-banner-20270101.webp").is_file())
         self.assertIn("uploadedAt>Number(hero.dataset.mediaSince", BUNDLE.read_text(encoding="utf-8"))
 
-    def test_radar_status_respects_exchange_holidays(self):
-        self.assertIn("window.sasIsMarketHoliday=isHoliday", BUNDLE.read_text(encoding="utf-8"))
+    def test_radar_has_one_scheduler_and_one_status_writer(self):
+        bundle = BUNDLE.read_text(encoding="utf-8")
         cycle = (ASSETS / "radar-cycle-20261020.js").read_text(encoding="utf-8")
+        self.assertIn("window.sasIsMarketHoliday=isHoliday", bundle)
         self.assertLess(cycle.index("sasIsMarketHoliday"), cycle.index("key:'open'"))
+        self.assertNotIn("runRadar", cycle)
+        self.assertNotIn("sasRadarAutoTitle", bundle)
+        self.assertNotIn("sasRadarAutoDetail", bundle)
+        self.assertGreaterEqual(bundle.count("sasRadarMarketClosed()"), 3)
 
     def test_ask_ai_panel_is_gone(self):
         script = (ASSETS / "stock-levels-20270103.js").read_text(encoding="utf-8")
