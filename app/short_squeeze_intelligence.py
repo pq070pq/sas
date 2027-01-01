@@ -176,10 +176,10 @@ async def fetch_sec_submissions(
     """Fetch SEC filing submissions for a known CIK using SEC-required User-Agent."""
     if not feature_enabled():
         raise RuntimeError("قسم ضغط الشورت غير مفعل.")
-    from .config import settings
+    from .sec_filings import contact_email as sec_contact_email
     import httpx
 
-    email = (contact_email or settings.sec_contact_email or "").strip()
+    email = (contact_email or sec_contact_email() or "").strip()
     if not email or "@" not in email:
         return {"status": "unavailable", "reason": "SEC_CONTACT_EMAIL غير مضبوط", "source": "SEC EDGAR"}
     digits = "".join(ch for ch in str(cik) if ch.isdigit())
@@ -244,9 +244,9 @@ async def fetch_sec_submissions_for_symbol(
     """Resolve a ticker through SEC's official company_tickers file, then fetch submissions."""
     if not feature_enabled():
         raise RuntimeError("قسم ضغط الشورت غير مفعل.")
-    from .config import settings
+    from .sec_filings import contact_email as sec_contact_email
     import httpx
-    email = (contact_email or settings.sec_contact_email or "").strip()
+    email = (contact_email or sec_contact_email() or "").strip()
     if not email or "@" not in email:
         return {"status": "unavailable", "reason": "SEC_CONTACT_EMAIL غير مضبوط", "source": "SEC EDGAR"}
     ticker = str(symbol or "").strip().upper()

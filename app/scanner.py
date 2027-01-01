@@ -182,6 +182,47 @@ async def discover_finviz_speculative_candidates():
     return candidates
 
 
+async def discover_speculative_candidates():
+    """Candidates for the speculative radar from the sources the app already reads.
+
+    Finviz is merged in when it answers. Every row still has to pass the session price,
+    volume, momentum and share-count checks; this list only decides which symbols are checked.
+    """
+    timeout = min(float(settings.panwatch_timeout_seconds), 12.0)
+    names = ("finviz", "panwatch", "nasdaq", "openterminal")
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        results = await asyncio.gather(
+            _discover_finviz_speculative(client),
+            _discover_panwatch(client, 0.30, 6.00),
+            _discover_us_exchanges(client, 0.30, 6.00),
+            _discover_openterminal(client, 0.30, 6.00),
+            return_exceptions=True,
+        )
+    merged = {}
+    counts = {}
+    for name, rows in zip(names, results):
+        if isinstance(rows, Exception):
+            counts[name] = type(rows).__name__
+            continue
+        counts[name] = len(rows or [])
+        for row in rows or []:
+            if not isinstance(row, dict) or not _is_allowed_exchange(row) or _is_excluded_security(row):
+                continue
+            symbol = str(row.get("symbol") or "").upper().strip()
+            price = _f(row.get("price"), 0)
+            change = _f(row.get("change_pct"), 0)
+            volume = _f(row.get("volume"), 0)
+            if not symbol or not (0.30 <= price <= 6.00) or not change >= 5.0 or volume <= 0:
+                continue
+            if symbol not in merged or volume > merged[symbol]["volume"]:
+                merged[symbol] = {
+                    "symbol": symbol, "price": price, "change_pct": change, "volume": volume,
+                    "source": row.get("source") or name, "speculative_candidate": True,
+                }
+    logger.info("SPECULATIVE_DISCOVERY sources=%s candidates=%d", counts, len(merged))
+    return list(merged.values())
+
+
 def _normalize_exchange(value):
     exchange = str(value or "").upper().strip()
     exchange = exchange.replace("_", " ").replace("-", " ")

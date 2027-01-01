@@ -46,6 +46,7 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
         float_shares=_number(candidate.get("float_shares")),
         volume=_number(candidate.get("volume")),
         session_open=_number(candidate.get("session_open")),
+        shares_outstanding=_number(candidate.get("shares_outstanding")),
     )
     if not result["eligible"]:
         return None, result
@@ -56,13 +57,16 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
         news_date = related_news.get("published")
         if isinstance(news_date, datetime):
             news_time = news_date.astimezone(ZoneInfo("Asia/Riyadh")).strftime("%Y-%m-%d %H:%M")
+            news_time += " بتوقيت الرياض"
+        elif news_date:
+            news_time = "تاريخ الإفصاح " + html.escape(str(news_date))
         else:
             news_time = "وقت النشر غير متاح"
         news_line = (
             "\n📰 <b>خبر مرتبط بالسهم:</b> " + html.escape(str(related_news["title"])) +
             "\n🧭 التصنيف: " + html.escape(str(related_news.get("sentiment") or "يحتاج تقييم")) +
             " | " + html.escape(str(related_news.get("category") or "GlobeNewswire")) +
-            "\n🕐 " + news_time + " بتوقيت الرياض" +
+            "\n🕐 " + news_time +
             "\n🔗 <a href=\"" + html.escape(str(related_news["url"]), quote=True) + "\">المصدر</a>"
         )
 
@@ -76,7 +80,8 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
         "📊 <b>التأكيد</b>",
         f"📈 <b>الارتفاع من الافتتاح:</b> {result['change_from_open_pct']:.2f}%",
         f"📦 <b>حجم التداول:</b> {amount_text(candidate['volume'])} سهم",
-        f"🪙 <b>الأسهم الحرة:</b> {amount_text(candidate['float_shares'])} سهم",
+        _share_line(candidate),
+        "📊 <b>الحجم النسبي:</b> " + (f"{candidate['relative_volume']:.1f}×" if candidate.get("relative_volume") else "غير متوفر"),
         "",
         "🎯 <b>الهدف والوقف:</b> غير محسوبين لهذا الرادار",
     ]
@@ -86,6 +91,15 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
     lines += report_footer(kind="stock")
     report = "\n".join(lines)
     return report, result
+
+
+def _share_line(candidate: dict) -> str:
+    """Name exactly which share count was verified; outstanding shares are never called float."""
+    if _number(candidate.get("float_shares")):
+        return f"🪙 <b>الأسهم الحرة:</b> {amount_text(candidate['float_shares'])} سهم"
+    as_of = html.escape(str(candidate.get("shares_as_of") or "غير متوفر"))
+    return (f"🪙 <b>الأسهم القائمة:</b> {amount_text(candidate['shares_outstanding'])} سهم"
+            f" (SEC، {as_of})، والحرة لا تتجاوزها")
 
 
 def _number(value):
@@ -113,6 +127,14 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
     try:
         from .globenewswire import find_recent_news_for_symbol
         related_news = await find_recent_news_for_symbol(symbol)
+        if not related_news:
+            from .sec_filings import latest_filing
+            filing = await latest_filing(symbol, max_age_days=7)
+            if filing:
+                related_news = {
+                    "title": filing["label"], "url": filing["url"], "published": filing["filed"],
+                    "sentiment": "إفصاح رسمي / يحتاج تقييم", "category": f"SEC {filing['form']}",
+                }
         if related_news:
             candidate = {**candidate, "related_news": related_news}
             report, evaluation = build_speculative_report(candidate)
@@ -127,6 +149,9 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
         "session_open": _number(candidate.get("session_open")),
         "volume": _number(candidate.get("volume")),
         "float_shares": _number(candidate.get("float_shares")),
+        "shares_outstanding": _number(candidate.get("shares_outstanding")),
+        "shares_as_of": candidate.get("shares_as_of"),
+        "relative_volume": _number(candidate.get("relative_volume")),
         "change_from_open_pct": evaluation.get("change_from_open_pct"),
         "quote_source": candidate.get("source"),
         "radar_type": "speculative",
@@ -237,6 +262,7 @@ async def publish_speculative_candidate(candidate: dict) -> dict:
 _FLOAT_CACHE: dict[str, tuple[float, float]] = {}
 _FLOAT_CACHE_TTL_SECONDS = 6 * 60 * 60
 _SPECULATIVE_SCAN_LIMIT = 35
+_MIN_RELATIVE_VOLUME = 2.0
 
 
 
@@ -250,7 +276,7 @@ def speculative_exclusion_reason(*, price, volume, session_open, quote_fresh: bo
     open_value = _number(session_open)
     if price_value is None or volume_value is None or open_value is None:
         return None
-    if not 1.00 <= price_value <= 10.00:
+    if not 0.30 <= price_value <= 6.00:
         return f"خرج السعر من النطاق المحدد: ${price_value:.4f}"
     if volume_value <= 500_000:
         return f"هبط حجم التداول إلى {int(volume_value):,} سهم أو أقل من الحد المطلوب"
@@ -474,22 +500,70 @@ async def _fmp_float_shares(client: httpx.AsyncClient, symbol: str) -> float | N
     return None
 
 
-async def speculative_radar_cycle() -> dict:
-    """Discover $0.30-$6 US stocks through the combined Finviz + SAS filter and publish verified matches.
+async def _verified_shares(client: httpx.AsyncClient, symbol: str) -> dict | None:
+    """Actual float when available, otherwise the official count of outstanding shares."""
+    float_shares = await _fmp_float_shares(client, symbol)
+    if float_shares is not None:
+        return {"float_shares": float_shares}
+    from .sec_filings import outstanding_shares
+    official = await outstanding_shares(symbol)
+    if not official:
+        return None
+    return {"shares_outstanding": official["shares_outstanding"], "shares_as_of": official["as_of"]}
 
-    Finviz supplies the dedicated high-RVOL/low-float candidate universe; Finnhub
-    supplies current price/session open, and FMP supplies actual float shares.
+
+def relative_volume(candles, now: datetime) -> float | None:
+    """Today's volume against what an average day would show by this time of the regular session."""
+    from .market_calendar import early_close_time
+
+    close_hour, close_minute = early_close_time(now.date())
+    start = now.replace(hour=9, minute=30, second=0, microsecond=0)
+    end = now.replace(hour=close_hour, minute=close_minute, second=0, microsecond=0)
+    elapsed = (min(now, end) - start).total_seconds() / (end - start).total_seconds()
+    if elapsed <= 0:
+        return None
+    today = now.date().isoformat()
+    by_day = {}
+    for row in candles or []:
+        volume = _number(row.get("volume")) if isinstance(row, dict) else None
+        day = str((row or {}).get("datetime") or "")[:10] if isinstance(row, dict) else ""
+        if volume and day:
+            by_day[day] = volume
+    history = [by_day[day] for day in sorted(by_day) if day < today][-20:]
+    if today not in by_day or len(history) < 10:
+        return None
+    return by_day[today] / (sum(history) / len(history) * elapsed)
+
+
+async def _regular_relative_volume(symbol: str) -> float | None:
+    try:
+        from .panwatch import ohlcv
+        history = await asyncio.wait_for(
+            ohlcv(symbol, days=40, allow_twelve_data=False, timeout_seconds=6), timeout=12,
+        )
+        return relative_volume(history.get("candles"), datetime.now(ZoneInfo("America/New_York")))
+    except Exception as exc:
+        logger.info("SPECULATIVE_RVOL_UNAVAILABLE symbol=%s error=%s", symbol, type(exc).__name__)
+        return None
+
+
+async def speculative_radar_cycle() -> dict:
+    """Discover $0.30-$6 US movers and publish only verified matches.
+
+    PanWatch, the exchange lists and Finviz (when it answers) supply symbols to check; Finnhub
+    supplies current price/session open. Float comes from FMP, or is proven below the limit by
+    the official SEC count of outstanding shares.
     Missing or unavailable observations fail closed. Main-radar thresholds are untouched.
     """
     from .market_calendar import market_status
-    from .scanner import discover_finviz_speculative_candidates
+    from .scanner import discover_speculative_candidates
 
     status = market_status()
     session = str(status.get("session") or "").lower()
     if not _radar_session_is_scannable(status):
         logger.info("SPECULATIVE_RADAR_SKIPPED session=%s", session)
         return {"status": "outside_market_calendar", "session": session, "sent": 0}
-    logger.info("SPECULATIVE_RADAR_ACTIVE session=%s filter=FINVIZ_AND_SAS price=0.30-6.00", session)
+    logger.info("SPECULATIVE_RADAR_ACTIVE session=%s filter=SAS price=0.30-6.00", session)
 
     # Close prior-session observations deterministically; do not carry an early
     # intraday signal indefinitely into a different NY trading date.
@@ -506,7 +580,7 @@ async def speculative_radar_cycle() -> dict:
         await db.commit()
 
     try:
-        discovered = await discover_finviz_speculative_candidates()
+        discovered = await discover_speculative_candidates()
     except Exception:
         logger.exception("SPECULATIVE_RADAR_DISCOVERY_FAILED")
         return {"status": "discovery_failed", "sent": 0}
@@ -516,7 +590,7 @@ async def speculative_radar_cycle() -> dict:
     shortlist = [
         row for row in discovered
         if isinstance(row, dict)
-        and row.get("finviz_speculative") is True
+        and row.get("speculative_candidate") is True
         and 0.30 <= (_number(row.get("price")) or 0) <= 6.00
         and (_number(row.get("volume")) or 0) > 0
         and str(row.get("symbol") or "").strip()
@@ -561,13 +635,18 @@ async def speculative_radar_cycle() -> dict:
                         session_open=session_open, quote_fresh=quote.get("quote_fresh") is True,
                     )
                     return {"status": "price_or_momentum_filtered", "symbol": symbol, "closed": closed}
-                float_shares = await _fmp_float_shares(client, symbol)
-                if float_shares is None:
+                rvol = await _regular_relative_volume(symbol) if session == "regular" else None
+                if rvol is not None and rvol < _MIN_RELATIVE_VOLUME:
+                    return {"status": "relative_volume_filtered", "symbol": symbol}
+                shares = await _verified_shares(client, symbol)
+                if shares is None:
                     return {"status": "float_unavailable", "symbol": symbol}
                 return await publish_speculative_candidate({
                     "symbol": symbol,
                     "price": price,
-                    "float_shares": float_shares,
+                    **shares,
+                    "relative_volume": rvol,
+                    "source": quote.get("source"),
                     "volume": observed_volume,
                     "session_open": session_open,
                 })

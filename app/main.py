@@ -28,6 +28,7 @@ from .market import quote, ticker
 from .panwatch import analyze, technical_targets, shared_technical_targets, ohlcv
 from .news import company_news, company_fundamentals, corporate_events, tipranks_analysis, market_news, _is_relevant_stock_market_news, _newsfilter_market_news
 from .globenewswire import fetch_market_ribbon_news
+from .sec_filings import attach_cached_filings, latest_filing
 from .news_translation import translate_stock_news, _mymemory_translate
 from .scheduler import scheduler
 from .market_calendar import market_status, us_market_holidays
@@ -2729,6 +2730,9 @@ async def radar_opportunities(_: dict = Depends(require_pro), db: AsyncSession =
             "change_from_open_pct": details.get("change_from_open_pct"),
             "volume": details.get("volume"),
             "float_shares": details.get("float_shares"),
+            "shares_outstanding": details.get("shares_outstanding"),
+            "shares_as_of": details.get("shares_as_of"),
+            "relative_volume": details.get("relative_volume"),
             "session_open": details.get("session_open"),
             "quote_source": details.get("quote_source"),
         }
@@ -3485,7 +3489,9 @@ async def _radar_day(session_date: str) -> dict:
             if item:
                 stocks.append(item)
         stocks.sort(key=lambda x: (x["opportunity_status"] == "confirmed", x.get("quality_score") or 0), reverse=True)
-        return {"session_date": latest, "is_today": is_today, "stocks": stocks[:60]}
+        stocks = stocks[:60]
+        attach_cached_filings(stocks)
+        return {"session_date": latest, "is_today": is_today, "stocks": stocks}
     except Exception:
         logger.exception("Failed to load the radar day list")
         return empty
@@ -3566,6 +3572,7 @@ async def radar_scan(fresh: int = 0, _: dict = Depends(require_pro)):
                         preliminary_scan_at = saved.get("scan_at")
             except Exception:
                 logger.exception("Failed to load preliminary radar snapshot")
+            attach_cached_filings(stocks[:app_limit] + preliminary_stocks)
             return {
                 "enabled": stock_radar_enabled(),
                 "historical": False,
@@ -4093,6 +4100,13 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             logger.warning("GlobeNewswire analysis enrichment failed symbol=%s error=%s", symbol, type(exc).__name__)
             return None
 
+    async def _official_filing():
+        try:
+            return await asyncio.wait_for(latest_filing(symbol, max_age_days=7), timeout=12.0)
+        except Exception as exc:
+            logger.warning("SEC latest filing failed symbol=%s error=%s", symbol, type(exc).__name__)
+            return None
+
     async def _sec_company_data():
         try:
             from .sec_edgar import sec_company_intelligence
@@ -4103,7 +4117,7 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
 
     (
         result, targets, q, shariah_result,
-        news, fundamentals, tipranks_data, globe_release, sec_company_data,
+        news, fundamentals, tipranks_data, globe_release, sec_company_data, official_filing,
     ) = await asyncio.gather(
         _optional_agent_analysis(),
         asyncio.wait_for(shared_technical_targets(symbol), timeout=22.0),
@@ -4114,6 +4128,7 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         asyncio.wait_for(tipranks_analysis(symbol), timeout=12.0),
         _globenewswire_company_release(),
         _sec_company_data(),
+        _official_filing(),
         return_exceptions=True,
     )
 
@@ -4165,6 +4180,17 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             }
             if (globe_url.rstrip("/"), globe_title.casefold()) not in existing:
                 news = [globe_item, *news]
+
+    # The company's own latest filing. SEC publishes the event type, so no headline is invented.
+    if isinstance(official_filing, dict) and isinstance(news, list):
+        news = [{
+            "headline": f"{official_filing['label']} ({official_filing['form']})",
+            "source": "SEC EDGAR",
+            "url": official_filing["url"],
+            "summary": f"إفصاح رسمي بتاريخ {official_filing['filed']}. افتح المصدر لقراءة التفاصيل.",
+            "category": "إفصاح رسمي",
+            "sentiment": "خبر / يحتاج تقييم",
+        }, *news]
 
     # TipRanks مصدر تحليلي إضافي؛ AI يترجمه ويختصره دون تحويله إلى هدف أو قرار SAS PRO.
     if tipranks_data:
