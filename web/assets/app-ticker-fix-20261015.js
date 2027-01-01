@@ -468,7 +468,6 @@ function goPreviousTerminalTab(){
 async function initTerminal(){
  const backBtn=document.getElementById('adminBackBtn');
  if(backBtn)backBtn.hidden=!Boolean(me?.admin);
- window.sasInsightsAccess?.();
  document.getElementById('terminalGreeting').textContent='مرحبًا '+(me.user?.first_name||me.user?.username||'في SAS PRO');
  document.getElementById('accountName').textContent=me.user?.first_name||me.user?.username||'مستخدم SAS PRO';
  document.getElementById('accountPlan').textContent=(me.user?.plan||'SAS PRO')+' • وصول فعّال';

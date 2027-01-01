@@ -1922,7 +1922,7 @@ async def daily_radar_summary():
 
 
 async def weekly_radar_report():
-    """Publish the week's strongest recorded moves."""
+    """Publish the week's strongest recorded moves and the results of published signals."""
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return
     now = datetime.now(ZoneInfo("Asia/Riyadh"))
@@ -1951,7 +1951,7 @@ async def weekly_radar_report():
         run_passed = sum(int(x.passed or 0) for x in runs)
         run_sent = sum(int(x.channel_sent or 0) for x in runs)
         run_errors = sum(int(x.errors or 0) for x in runs)
-        from .performance import weekly
+        from .performance import weekly, weekly_result_lines
         week = await weekly(db, start, end)
         unique_symbols = week["detected"]
         lines = report_header(
@@ -1976,7 +1976,10 @@ async def weekly_radar_report():
             lines.append("• لا توجد أسهم زخم مسجلة خلال هذه الفترة.")
         lines += [
             "",
-            "📌 الحركة هي المسجلة وقت الرصد، وليست توصية تداول.",
+            "📊 <b>نتائج الإشارات المنشورة</b>",
+            *weekly_result_lines(week["summary"]),
+            "",
+            "📌 الحركة هي المسجلة وقت الرصد. النتائج تشمل الخسائر، وليست ضمانًا لنتائج قادمة.",
         ]
         lines += report_footer(kind="stock")
         await send_message(settings.telegram_channel_id, "\n".join(lines))
