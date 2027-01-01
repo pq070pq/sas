@@ -165,3 +165,30 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 .sas-topline-name{white-space:nowrap;font-size:20px}
 .sas-topline-market small{white-space:nowrap}
 .sas-topline{gap:10px}
+
+/* News leads the home page, kept short so search stays on the first screen */
+#tab-dashboard .sas-market-pulse{width:auto;max-width:none;margin:0 0 18px!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:hidden}
+#tab-dashboard .sas-market-pulse>section{margin:0!important;border:0!important;border-radius:18px!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#tab-dashboard .sas-market-pulse>section:before,#tab-dashboard .sas-market-pulse>section:after{display:none!important}
+#tab-dashboard .sas-pulse-heading{padding:12px 14px!important}
+#tab-dashboard .sas-pulse-heading b{font-size:17px!important;color:var(--lk-text)!important}
+#tab-dashboard .sas-pulse-heading small,#tab-dashboard .sas-news-speed{display:none!important}
+#tab-dashboard .sas-news-viewport{min-height:0!important;border:0!important;background:none!important}
+#tab-dashboard .sas-news-card{border:0!important;border-radius:12px!important;background:var(--lk-raise)!important;box-shadow:none!important}
+#tab-dashboard .sas-news-original-title{display:none!important}
+#tab-dashboard .sas-news-footer{border:0!important;padding:8px 14px 12px!important;background:none!important}
+#tab-dashboard .sas-market-indices .sas-index-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+
+/* Stock analysis: the same flat panels, price first */
+#symbolResult .sas-stock-terminal *{text-shadow:none!important}
+#symbolResult :is(.sas-terminal-hero,.sas-terminal-panel,.sas-quality-panel,.mini-analysis,.ai-box,.shariah-box,.perp-analysis-panel,.analyst-consensus-card){border:0!important;border-radius:16px!important;background:var(--lk-panel)!important;box-shadow:none!important}
+#symbolResult .sas-terminal-panel :is(.ai-box,.shariah-box,.analyst-consensus-card){padding:0!important;background:none!important}
+#symbolResult .eyebrow,#symbolResult .sas-quality-eyebrow{display:none!important}
+#symbolResult .sas-terminal-tabs{border:0!important;background:none!important;box-shadow:none!important}
+#symbolResult .sas-terminal-tabs a{min-height:40px;display:inline-flex;align-items:center;border:0!important;border-radius:10px!important;background:var(--lk-raise)!important;color:var(--lk-text)!important;font-size:13px!important}
+#symbolResult :is(.level-grid>div,.sas-terminal-metric,.sas-terminal-averages>div,.cusp-metrics-grid>div,.analyst-target-grid>div,.perp-analysis-metric){border:0!important;border-radius:10px!important;background:var(--lk-raise)!important;box-shadow:none!important}
+#symbolResult :is(.level-grid,.sas-terminal-metrics,.sas-terminal-averages,.cusp-metrics-grid,.analyst-target-grid) small{font-size:12px!important;color:var(--lk-soft)!important}
+#symbolResult .analyst-consensus-head{display:flex!important;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#symbolResult .analyst-consensus-head span{font-size:13px;color:var(--lk-soft)}
+#tab-dashboard .sas-news-card{min-height:118px!important;height:auto!important}
+#tab-dashboard .sas-news-card :is(b,strong,.sas-news-headline){font-size:14px!important;line-height:1.6!important}

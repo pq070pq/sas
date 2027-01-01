@@ -1656,23 +1656,14 @@ function mountPerpEquitiesAnalysis(root,data,symbol){
  const host=root?.querySelector('#perpEquitiesAnalysis');if(!host)return;
  const panel=document.createElement('section');panel.className='perp-analysis-panel';
  const heading=document.createElement('div');heading.className='perp-analysis-heading';
- const title=document.createElement('div');title.innerHTML='<span class="eyebrow">PERPEQUITIES · LIVE CONTEXT</span><b>📊 شارت وتحليل السهم من المصدر</b>';heading.appendChild(title);
- if(me?.admin){const link=document.createElement('a');link.className='perp-analysis-open';link.href=safeNewsUrl(data?.chart_url||data?.source_url)||'https://perpequities.com/ar';link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح الشارت والتحليل الكامل ↗';heading.appendChild(link);}panel.appendChild(heading);
- if(!data?.available){const msg=document.createElement('p');msg.className='perp-analysis-empty';msg.textContent=data?.message_ar||'بيانات المصدر غير متاحة الآن.';panel.appendChild(msg);host.appendChild(panel);return;}
+ const title=document.createElement('div');title.innerHTML='<span class="eyebrow">PERPEQUITIES · LIVE CONTEXT</span><b>بيانات العقود المستمرة</b>';heading.appendChild(title);
+ panel.appendChild(heading);
+ if(!data?.available){host.remove();return;}
  const money=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:4}):'—';
  const pct=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))?(Number(v)>=0?'+':'')+(Number(v)*100).toFixed(2)+'%':'—';
  const metrics=[['السعر المرجعي للعقد',money(data.reference_price)],['التغير 24 ساعة',pct(data.change_24h_fraction)],['التغير 7 أيام',pct(data.change_7d_fraction)],['حجم العقود 24 ساعة',money(data.volume_24h_usd)],['العقود المفتوحة',money(data.open_interest_usd)],['الأسواق الحية',String(data.fresh_live_markets??data.live_markets??'—')]];
  const grid=document.createElement('div');grid.className='perp-analysis-metrics';metrics.forEach(([label,value])=>{const card=document.createElement('div');card.className='perp-analysis-metric';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('b');strong.textContent=value;card.append(small,strong);grid.appendChild(card);});panel.appendChild(grid);
  const venues=document.createElement('div');venues.className='perp-analysis-venues';const names=Array.isArray(data.venues)?data.venues.slice(0,5).map(v=>v.venue).filter(Boolean).join(' · '):'';const venueLine=document.createElement('small');venueLine.textContent='المنصات: '+(names||'غير متاحة');venues.appendChild(venueLine);const updateLine=document.createElement('small');const time=data.market_data_at?new Date(data.market_data_at):null;updateLine.textContent='آخر بيانات المصدر: '+(time&&Number.isFinite(time.getTime())?new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',hour12:true}).format(time)+' بتوقيت الرياض':'غير متاح');venues.appendChild(updateLine);panel.appendChild(venues);
- const chartUrl=safeNewsUrl(data?.chart_url||data?.source_url)||'https://perpequities.com/ar';
- const embedTitle=document.createElement('div');embedTitle.className='perp-embed-title';embedTitle.innerHTML='<b>الشارت التفاعلي الأصلي</b><span>1D · 7D · 30D · 90D · All</span>';panel.appendChild(embedTitle);
- // PerpEquities may block embedding with X-Frame-Options/CSP (ERR_BLOCKED_BY_RESPONSE).
- // Avoid a broken black iframe; open the provider directly while keeping SAS metrics visible.
- const externalCard=document.createElement('div');externalCard.className='perp-external-card';
- const externalMessage=document.createElement('p');externalMessage.className='perp-analysis-empty';
- externalMessage.textContent='المصدر يمنع عرض الشارت داخل التطبيق. بيانات العقود أعلاه متاحة هنا، ويمكن فتح الشارت الأصلي مباشرة.';
- externalCard.appendChild(externalMessage);
- const externalLink=document.createElement('a');externalLink.className='perp-analysis-open';externalLink.href=chartUrl;externalLink.target='_blank';externalLink.rel='noopener noreferrer';externalLink.textContent='فتح الشارت الأصلي في صفحة مستقلة ↗';externalCard.appendChild(externalLink);panel.appendChild(externalCard);
  const note=document.createElement('p');note.className='perp-analysis-disclaimer';note.textContent='بيانات العقود الدائمة قد تختلف عن سعر السهم الفوري. مصدر البيانات: PerpEquities. البيانات للمعلومات فقط وليست توصية تداول.';panel.appendChild(note);host.appendChild(panel);
 }
 
@@ -1680,59 +1671,6 @@ function renderAvailableLevelPanel(title,subtitle,fields){
  const available=(Array.isArray(fields)?fields:[]).filter(([,value])=>value!==null&&value!==undefined&&String(value).trim()!==''&&!['غير متاح','غير متاحة','—','-','NaN','undefined'].includes(String(value).trim()));
  if(!available.length)return '';
  return '<section class="sas-terminal-panel" id="sasTerminalLevels"><div class="sas-terminal-section-title"><span>⌖</span><div><b>'+escHtml(title)+'</b><small>'+escHtml(subtitle)+'</small></div></div><div class="level-grid">'+available.map(([label,value])=>'<div><small>'+escHtml(label)+'</small><b>'+escHtml(value)+'</b></div>').join('')+'</div></section>';
-}
-function mountSASTradingViewChart(root,symbol,exchange){
- const host=root&&root.querySelector('#sasTradingViewChart');
- if(!host||host.dataset.mounted==='1')return;
- const ticker=String(symbol||'').trim().toUpperCase();
- if(!ticker)return;
- const venue=String(exchange||'').trim().toUpperCase();
- let prefix='';
- if(/NASDAQ/.test(venue))prefix='NASDAQ:';
- else if(/NYSE AMERICAN|NYSEAMERICAN|AMEX|AMERICAN STOCK EXCHANGE/.test(venue))prefix='AMEX:';
- else if(/NYSE|NEW YORK STOCK/.test(venue))prefix='NYSE:';
- else if(/ARCA/.test(venue))prefix='AMEX:';
- const tvSymbol=prefix?(ticker.includes(':')?ticker:prefix+ticker):ticker;
- host.dataset.mounted='1';
- const container=document.createElement('div');
- container.className='tradingview-widget-container sas-tv-widget-container';
- container.style.width='100%';
- container.style.height='100%';
- const widget=document.createElement('div');
- widget.className='tradingview-widget-container__widget';
- widget.style.width='100%';
- widget.style.height='calc(100% - 24px)';
- container.appendChild(widget);
- const script=document.createElement('script');
- script.type='text/javascript';
- script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
- script.async=true;
- script.textContent=JSON.stringify({
-  autosize:true,symbol:tvSymbol,interval:'15',timezone:'Asia/Riyadh',
-  theme:'dark',style:'1',locale:'ar',allow_symbol_change:true,
-  calendar:false,details:true,hotlist:false,hide_side_toolbar:false,
-  hide_top_toolbar:false,hide_legend:false,hide_volume:false,
-  save_image:false,withdateranges:true,show_popup_button:true,
-  popup_width:'1000',popup_height:'650',
-  studies:['STD;RSI','STD;MACD','STD;BB'],
-  support_host:'https://www.tradingview.com'
- });
- script.onerror=()=>{
-  host.dataset.mounted='error';
-  const fallback=document.createElement('div');
-  fallback.className='sas-tv-chart-fallback';
-  fallback.setAttribute('role','status');
-  const message=document.createElement('p');
-  message.textContent='تعذر تحميل شارت TradingView داخل التطبيق. يمكنك فتح الشارت مباشرة؛ وتبقى بيانات SAS PRO مستقلة.';
-  const link=document.createElement('a');
-  link.href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(tvSymbol);
-  link.target='_blank';link.rel='noopener noreferrer';
-  link.textContent='فتح الشارت في TradingView ↗';
-  fallback.append(message,link);
-  host.replaceChildren(fallback);
- };
- container.appendChild(script);
- host.replaceChildren(container);
 }
 function renderStockTerminalQuickMetrics(classification,targets,mini){
  const c=classification&&typeof classification==='object'?classification:{},t=targets&&typeof targets==='object'?targets:{},m=mini&&typeof mini==='object'?mini:{};
@@ -1900,14 +1838,13 @@ const miniAnalysisHtml=
    '<div class="sas-stock-terminal">'+
     '<header class="sas-terminal-stock-head"><button class="sas-terminal-back" type="button" onclick="document.getElementById(\'symbolResult\').innerHTML=\'\';document.getElementById(\'symbolSearch\').focus()" aria-label="رجوع">‹</button><div class="sas-terminal-brand"><b>SAS <span>PRO</span></b><small>تحليل الأسهم الأمريكية</small></div></header>'+
     '<section class="sas-terminal-hero"><div class="sas-terminal-company"><div class="sas-terminal-symbol">'+escHtml(symbol.slice(0,4))+'</div><div><span class="eyebrow">SAS PRO · STOCK ANALYSIS</span><h2>'+escHtml(symbol)+'</h2><p>'+escHtml(q.name||q.company_name||q.company||'سهم أمريكي')+'</p><div class="sas-terminal-tags"><span>'+escHtml(q.exchange||q.mic||'السوق الأمريكي')+'</span><span>'+escHtml(q.currency||'USD')+'</span></div></div></div><div class="sas-terminal-price"><strong>'+quotePriceDisplay+'</strong><span class="'+quoteChangeClass+'">'+quoteChangeDisplay+'</span><small>السعر حسب البيانات المستلمة</small><span class=\"sas-terminal-live sas-quote-delayed sas-price-freshness\"><i></i>قد يختلف وقت تحديث السعر عن وقت التحليل، وفقًا لمصدر البيانات وتوقيت التحديث.</span></div></section>'+
-    '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalAssessment">الخلاصة</a><a href="#sasTerminalChart">الشارت</a><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasAnalystConsensus">المحللون</a><a href="#sasTerminalFundamentals">البيانات المالية</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalShariah">الشرعية</a></nav>'+
+    '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalAssessment">الخلاصة</a><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasAnalystConsensus">المحللون</a><a href="#sasTerminalFundamentals">البيانات المالية</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalShariah">الشرعية</a></nav>'+
     notice+
-    (symbol?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>TradingView · الرسم والمؤشرات المرئية</small></div></div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>تفاعلي • شموع • أحجام التداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">الرسم من TradingView، بينما التحليل الفني والتقييم والمستويات من محرك SAS PRO. قد يختلف توقيت البيانات بين المصدرين.</p></div><div id="perpEquitiesAnalysis"></div></section>':'')+
     renderSasQualityPanel(classification,tech,q,entry,stop,target1,rr)+
     renderStockTerminalQuickMetrics(classification,tech,mini)+
     renderStockTerminalAverages(classification,tech)+
     renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك SAS PRO',[['الدخول',Number.isFinite(entry)&&entry>0?'$'+money(entry):null],['وقف الخسارة',Number.isFinite(stop)&&stop>0?'$'+money(stop):null],['الهدف الأول',Number.isFinite(target1)&&target1>0?'$'+money(target1):null],['العائد/المخاطرة',rr==='—'?null:rr]])+
-    (symbol?'<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>TradingView · الرسم والمؤشرات المرئية</small></div></div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>تفاعلي • شموع • أحجام التداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">الرسم من TradingView، بينما التحليل الفني والتقييم والمستويات من محرك SAS PRO. قد يختلف توقيت البيانات بين المصدرين.</p></div><div id="perpEquitiesAnalysis"></div></section>':'')+
+    '<div id="perpEquitiesAnalysis"></div>'+
     '<section class="sas-terminal-panel" id="sasAnalystConsensus">'+analystConsensusHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalFundamentals"><div class="sas-terminal-section-title"><span>▤</span><div><b>التحليل والبيانات الإضافية</b><small>ملخص المصدر والأبحاث المتاحة</small></div></div>'+secFundamentalsHtml+cuspHtml+'<div class="ai-box"><b>'+(aiAvailable?'ملخص التحليل المتاح':'الخلاصة الفنية')+'</b><p>'+escHtml(summary)+'</p>'+(aiAvailable&&ai.provider?'<small>المزود: '+escHtml(ai.provider)+'</small>':'')+'</div>'+fccHtml+'</section>'+
     '<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار المتاحة من المصادر</small></div></div><div class="news-list">'+renderNewsItems(newsFromAnalysis,5,Array.isArray(ai.news_summaries)?ai.news_summaries:[])+'</div></section>'+
@@ -1917,7 +1854,6 @@ const miniAnalysisHtml=
 
  pruneUnavailableAnalysis(el);
  mountPerpEquitiesAnalysis(el,perp,symbol);
- mountSASTradingViewChart(el,symbol,q.exchange||q.mic||q.exchange_name||'');
 }
 async function openPrivateAnalysis(symbol){
  symbol=String(symbol||'').trim().toUpperCase();
@@ -2111,17 +2047,15 @@ function renderPartialAnalysis(el,symbol,q,chart,news,miniData,cuspData){
   '<div class="sas-stock-terminal sas-stock-terminal-partial">'+
    '<header class="sas-terminal-stock-head"><button class="sas-terminal-back" type="button" onclick="document.getElementById(\'symbolResult\').innerHTML=\'\';document.getElementById(\'symbolSearch\').focus()" aria-label="رجوع">‹</button><div class="sas-terminal-brand"><b>SAS <span>PRO</span></b><small>تحليل الأسهم الأمريكية</small></div></header>'+
    '<section class="sas-terminal-hero"><div class="sas-terminal-company"><div class="sas-terminal-symbol">'+escHtml(symbol.slice(0,4))+'</div><div><span class="eyebrow">SAS PRO · STOCK ANALYSIS</span><h2>'+escHtml(symbol)+'</h2><p>'+escHtml(displayQuote?.name||displayQuote?.company_name||displayQuote?.company||'سهم أمريكي')+'</p><div class="sas-terminal-tags"><span>'+escHtml(displayQuote?.exchange||displayQuote?.mic||'السوق الأمريكي')+'</span><span>'+escHtml(displayQuote?.currency||'USD')+'</span></div></div></div><div class="sas-terminal-price"><strong>'+priceText+'</strong><span class="'+(change>=0?'up':'down')+'">'+changeText+'</span><small>السعر حسب البيانات المستلمة</small><span class=\"sas-terminal-live sas-quote-delayed sas-price-freshness\"><i></i>قد يختلف وقت تحديث السعر عن وقت التحليل، وفقًا لمصدر البيانات وتوقيت التحديث.</span></div></section>'+
-   '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalChart">الشارت</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalResearch">الأبحاث</a></nav>'+
+   '<nav class="sas-terminal-tabs" aria-label="أقسام تحليل السهم"><a href="#sasTerminalMetrics">المؤشرات</a><a href="#sasMovingAverages">المتوسطات</a><a href="#sasTerminalLevels">المستويات</a><a href="#sasTerminalNews">الأخبار</a><a href="#sasTerminalResearch">الأبحاث</a></nav>'+
    renderSasQualityPanel(classification,targets,displayQuote,Number(targets.entry||targets.entry_price||mini.entry),Number(targets.stop_loss||targets.stop||mini.stop),Number(targets.target_1||targets.target1||mini.target),'—')+
    quickMetrics+averages+
    renderAvailableLevelPanel('مستويات السهم','القيم الفعلية المستلمة من محرك التحليل',[['الهدف',level(mini.target)],['وقف الخسارة',level(mini.stop)],['الزخم',mini.momentum],['السيولة',mini.liquidity]])+(mini.takeaway?'<section class="sas-terminal-panel"><p class="mini-takeaway">'+escHtml(mini.takeaway)+'</p></section>':'')+
-   '<section class="sas-terminal-panel sas-terminal-chart-panel" id="sasTerminalChart"><div class="sas-terminal-section-title"><span>▥</span><div><b>الشارت التفاعلي</b><small>TradingView · مستقل عن اكتمال بيانات SAS</small></div></div><div class="sas-tv-chart-shell"><div class="sas-tv-chart-heading"><b>TradingView · الشارت المتقدم</b><span>شموع • مؤشرات • أحجام تداول</span></div><div id="sasTradingViewChart" class="sas-tv-chart" aria-label="شارت TradingView للسهم"></div><p class="sas-tv-chart-note">يعرض TradingView الرسم حتى عند تعذر تحميل شموع SAS PRO. لا تُستخدم أسعار الرسم بديلًا عن بيانات محرك التحليل.</p></div></section>'+
    (cuspHasData?'<section class="sas-terminal-panel" id="sasTerminalResearch"><div class="sas-terminal-section-title"><span>▤</span><div><b>بحث مالي إضافي</b><small>المصدر: CUSP Wealth</small></div></div><div class="ai-box cusp-research-card"><div class="cusp-research-head"><b>🏦 CUSP Wealth</b>'+(me?.admin?'<a href="'+escHtml(cuspUrl)+'" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>':'')+'</div><p>'+escHtml(cuspText)+'</p>'+cuspFundamentalSummary+cuspMetricsHtml+'<small>مصدر بحثي إضافي؛ السعر قد يكون آخر سعر منشور على صفحة المصدر وليس بالضرورة سعرًا لحظيًا.</small></div></section>':'')+
    (Array.isArray(news)&&news.length?'<section class="sas-terminal-panel" id="sasTerminalNews"><div class="sas-terminal-section-title"><span>▣</span><div><b>آخر أخبار السهم</b><small>الأخبار التي تم استلامها من المصادر</small></div></div><div class="news-list">'+renderNewsItems(news,5)+'</div></section>':'')+
    '<div class="terminal-disclaimer">البيانات المتاحة جزئية وليست توصية شراء أو بيع. لا يتم إنشاء مؤشرات أو أسعار غير مستلمة من المصادر.</div>'+
   '</div>';
  pruneUnavailableAnalysis(el);
- mountSASTradingViewChart(el,symbol,displayQuote.exchange||displayQuote.mic||'');
 }
 
 function drawChart(candles,attempt=0){

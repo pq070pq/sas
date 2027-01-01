@@ -12,10 +12,10 @@ BUNDLE = ASSETS / "app-ticker-fix-20261015.js"
 
 
 class UiRefreshTests(unittest.TestCase):
-    def test_home_order_is_search_then_radar_then_news(self):
+    def test_home_order_is_news_then_search_then_radar(self):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-        marks = ['id="tab-dashboard"', 'class="sas-command-center"', 'id="sasRadarCommandCenter"',
-                 'id="sasMarketPulse"', 'id="sasOpenCountdown"', 'id="tab-search"']
+        marks = ['id="tab-dashboard"', 'id="sasMarketPulse"', 'class="sas-command-center"',
+                 'id="sasRadarCommandCenter"', 'id="sasMarketIndicesTrack"', 'id="sasOpenCountdown"', 'id="tab-search"']
         positions = [html.index(mark) for mark in marks]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("/assets/saspro-refresh-20270101.css", html)
@@ -27,6 +27,12 @@ class UiRefreshTests(unittest.TestCase):
         self.assertEqual(html.count("sas-six-icon-navigation"), 1)
         self.assertLess(html.index('id="adminBackBtn"'), html.index('id="tab-dashboard"'))
         self.assertIn("/assets/saspro-look-20270102.css", html)
+
+    def test_analysis_has_no_embedded_chart(self):
+        script = BUNDLE.read_text(encoding="utf-8")
+        for token in ("sasTerminalChart", "embed-widget-advanced-chart", "الشارت التفاعلي"):
+            self.assertNotIn(token, script)
+        self.assertEqual(script.count('id="perpEquitiesAnalysis"'), 1)
 
     def test_exchange_offset_regex_is_not_double_escaped(self):
         script = BUNDLE.read_text(encoding="utf-8")
