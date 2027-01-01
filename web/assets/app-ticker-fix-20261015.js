@@ -3560,7 +3560,6 @@ function resetShortSqueezeCards(mode){
  const set=(id,text)=>{const node=document.getElementById(id);if(node)node.textContent=text;};
  set('ssiBorrowFee','—');set('ssiAvailableShares','—');set('ssiFloatPct','—');set('ssiShortInterest','غير متاح');
  set('ssiHistoryStatus','—');set('ssiHistoryChart','—');
- set('ssiFilingsList',mode==='pro'?'جارٍ جلب الإفصاحات…':'اختر وضع PRO لعرض إفصاحات السهم من SEC EDGAR.');
 }
 async function loadShortSqueezeRadar(mode='free'){
  const symbolInput=document.getElementById('shortSqueezeSymbol');

@@ -337,8 +337,8 @@
     <header class="short-squeeze-header">
       <span class="short-squeeze-kicker">SAS PRO • SHORT SALE INTELLIGENCE</span>
       <h2>مركز تحليل البيع المكشوف</h2>
-      <p>مركز تحليلي يجمع تكلفة الاقتراض والأسهم المتاحة للإقراض ونسبة الأسهم الحرة وبيانات البيع المكشوف وإفصاحات الشركات، ثم يربطها بالتحليل الفني لتكوين صورة أوضح عن السهم. لا نساوي بين الأسهم المتاحة للإقراض وحجم المراكز المكشوفة.</p>
-      <div class="ssi-header-tags"><span>🧭 تحليل متعدد المصادر</span><span>🗂️ سجل تاريخي مستقل</span><span>🛡️ بدون إشارات للقناة</span></div>
+      <p>تكلفة اقتراض السهم وعدد الأسهم المتاحة للإقراض وسجلهما، مع درجة تلخص ضغط الاقتراض. الأسهم المتاحة للإقراض ليست حجم المراكز المكشوفة.</p>
+      <div class="ssi-header-tags"><span>سجل الاقتراض</span><span>🛡️ بدون إشارات للقناة</span></div>
     </header>
     <div class="short-squeeze-search">
       <label for="shortSqueezeSymbol">رمز السهم</label>
@@ -353,18 +353,11 @@
         <button type="button" id="shortSqueezeSearchBtn" onclick="loadShortSqueezeRadar('free')">بحث</button>
       </div>
     </div>
-    <div class="short-squeeze-modes" role="tablist" aria-label="مستوى التحليل">
-      <button type="button" class="is-active" data-squeeze-mode="free" onclick="loadShortSqueezeRadar('free')" aria-selected="true">FREE • بيانات الاقتراض</button>
-      <button type="button" data-squeeze-mode="pro" onclick="loadShortSqueezeRadar('pro')" aria-selected="false">PRO • التحليل المتكامل</button>
-    </div>
     <section class="ssi-data-overview" aria-label="مصادر بيانات البيع المكشوف">
       <article class="ssi-source-card"><span>تكلفة الاقتراض</span><b id="ssiBorrowFee">—</b><small>ChartExchange / IBKR</small></article>
       <article class="ssi-source-card"><span>الأسهم المتاحة للإقراض</span><b id="ssiAvailableShares">—</b><small>ليست إجمالي البيع المكشوف</small></article>
-      <article class="ssi-source-card"><span>نسبة الأسهم الحرة</span><b id="ssiFloatPct">—</b><small>FMP • عند توفر المفتاح</small></article>
-      <article class="ssi-source-card"><span>حجم البيع المكشوف</span><b id="ssiShortInterest">غير متاح</b><small>FINRA • يتطلب صلاحية API</small></article>
     </section>
-    <section class="ssi-history-panel"><div class="ssi-panel-heading"><div><b>📈 سجل السهم التاريخي</b><small>تُحفظ لقطات هذا القسم في جدول مستقل</small></div><span id="ssiHistoryStatus">بانتظار أول لقطة</span></div><div id="ssiHistoryChart" class="ssi-chart-placeholder">سيظهر الرسم بعد ربط بيانات تاريخية موثوقة. لا يتم توليد نقاط افتراضية.</div></section>
-    <section class="ssi-filings-panel"><div class="ssi-panel-heading"><div><b>📄 الإفصاحات المؤثرة</b><small>مصدر SEC EDGAR</small></div><span>رصد فقط</span></div><div id="ssiFilingsList" class="ssi-filings-list">اختر وضع PRO ثم ابحث عن السهم لجلب إفصاحاته من SEC EDGAR. ستظهر هنا حالة الاتصال وسبب عدم توفر البيانات إن وُجد.</div></section>
+    <section class="ssi-history-panel"><div class="ssi-panel-heading"><div><b>📈 سجل السهم التاريخي</b><small>آخر القراءات المنشورة من المصدر</small></div><span id="ssiHistoryStatus">—</span></div><div id="ssiHistoryChart" class="ssi-chart-placeholder">سيظهر الرسم بعد ربط بيانات تاريخية موثوقة. لا يتم توليد نقاط افتراضية.</div></section>
     <div id="shortSqueezeStatus" class="short-squeeze-status" role="status" aria-live="polite">أدخل رمز السهم لقراءة بيانات ChartExchange.</div>
     <div id="shortSqueezeResults" class="short-squeeze-results"></div>
     <p class="short-squeeze-disclaimer">بيانات Available Shares تمثل الأسهم المعروضة للإقراض لدى المصدر وليست إجمالي Short Interest أو عدد الأسهم التي تم بيعها على المكشوف. البيانات ليست توصية تداول.</p>

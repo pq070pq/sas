@@ -149,7 +149,7 @@
 /* Short Squeeze Intelligence — independent dark trading workspace */
 .ssi-header-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 .ssi-header-tags span{padding:7px 10px;border:1px solid rgba(224,174,67,.17);border-radius:30px;background:rgba(11,18,27,.7);color:#cdb683;font-size:10px;font-weight:800}
-.ssi-data-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.ssi-data-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .ssi-source-card,.ssi-history-panel,.ssi-filings-panel{min-width:0;border:1px solid rgba(228,178,72,.16);border-radius:16px;background:linear-gradient(145deg,rgba(11,19,29,.96),rgba(7,12,19,.98));padding:14px}
 .ssi-source-card span,.ssi-source-card small{display:block;color:#aca798;font-size:10px;line-height:1.7}
 .ssi-source-card b{display:block;margin:7px 0;color:#f6f5f2;font-size:clamp(16px,3vw,22px);overflow-wrap:anywhere}
