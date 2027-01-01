@@ -33,7 +33,7 @@ from .scheduler import scheduler
 from .market_calendar import market_status, us_market_holidays
 from .holiday_radar import stock_radar_enabled
 from .radar_health import radar_health_monitor
-from .radar_lifecycle import is_current_active_opportunity
+from .radar_lifecycle import is_current_active_opportunity, day_radar_stock
 from .timeutil import utcnow, aware
 from .subscriptions import TERMS_VERSION, TERMS_TEXT, get_plans, get_subscription_config, setting_set, setting_get, start_trial_for_user, create_invoice_for_user, apply_successful_payment, grant_access, active_subscription, ensure_subscription_settings, create_user_channel_invite, resolve_user_access
 from .admin import PERMISSIONS, ROLE_DEFAULTS, get_admin, has_permission, audit
@@ -3457,6 +3457,40 @@ async def radar_scan_status(job_id: str, _: dict = Depends(require_pro)):
     return response
 
 
+async def _radar_day(session_date: str) -> dict:
+    """Every stock the radar recorded today, or in the last session when today has none yet."""
+    empty = {"session_date": None, "is_today": False, "stocks": []}
+    try:
+        async with SessionLocal() as db:
+            latest = (await db.execute(
+                select(RadarSignal.session_date)
+                .where(RadarSignal.session_date <= session_date)
+                .order_by(RadarSignal.session_date.desc()).limit(1)
+            )).scalar_one_or_none()
+            if not latest:
+                return empty
+            rows = (await db.execute(
+                select(RadarSignal).where(RadarSignal.session_date == latest)
+                .order_by(RadarSignal.created_at.desc()).limit(200)
+            )).scalars().all()
+        is_today = latest == session_date
+        stocks = []
+        for row in rows:
+            try:
+                payload = json.loads(row.payload or "{}")
+            except (TypeError, ValueError):
+                continue
+            detected_at = aware(row.created_at).isoformat() if row.created_at else None
+            item = day_radar_stock(payload, row.symbol, detected_at, is_today=is_today)
+            if item:
+                stocks.append(item)
+        stocks.sort(key=lambda x: (x["opportunity_status"] == "confirmed", x.get("quality_score") or 0), reverse=True)
+        return {"session_date": latest, "is_today": is_today, "stocks": stocks[:60]}
+    except Exception:
+        logger.exception("Failed to load the radar day list")
+        return empty
+
+
 @app.get("/api/radar/scan")
 async def radar_scan(fresh: int = 0, _: dict = Depends(require_pro)):
     """إرجاع فرص الرادار المحفوظة بأمان؛ لا يسمح لفشل بيانات الرادار بإسقاط Mini App بالكامل."""
@@ -3541,6 +3575,7 @@ async def radar_scan(fresh: int = 0, _: dict = Depends(require_pro)):
                 "session": status.get("session", "unknown"),
                 "stocks": stocks[:app_limit],
                 "preliminary_stocks": preliminary_stocks,
+                "day": await _radar_day(session_date),
                 "diagnostics": {
                     "candidates": 0,
                     "passed": len(stocks[:app_limit]),

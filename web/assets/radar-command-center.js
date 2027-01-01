@@ -5,6 +5,8 @@
   try{
    const s=typeof terminalState!=='undefined'?terminalState:null;
    if(!s)return {all:[],confirmed:[],watch:[]};
+   // Count exactly what the results list shows.
+   if(window.sasUnifiedRadarRows){const all=window.sasUnifiedRadarRows().map(x=>({x,ok:!x._uiPreliminary}));return {all,confirmed:all.filter(v=>v.ok),watch:all.filter(v=>!v.ok),past:s.radarDay?.is_today===false&&all.length>0&&all.every(v=>v.x._uiPast)};}
    const map=new Map();
    [...(Array.isArray(s.radar)?s.radar:[]),...(Array.isArray(s.preliminaryRadar)?s.preliminaryRadar:[])].forEach(x=>{
     if(!x||typeof x!=='object')return;
@@ -20,9 +22,11 @@
   const el=root();if(!el)return;
   const rows=readRows();
   const count=el.querySelector('#sasRadarCount'),confirmed=el.querySelector('#sasRadarConfirmedCount'),watch=el.querySelector('#sasRadarWatchCount');
-  if(count)count.textContent=rows.all.length.toLocaleString('ar-SA')+' فرصة';
-  if(confirmed)confirmed.textContent=rows.confirmed.length.toLocaleString('ar-SA');
-  if(watch)watch.textContent=rows.watch.length.toLocaleString('ar-SA');
+  if(count)count.textContent=rows.all.length.toLocaleString('ar-SA');
+  const label=el.querySelector('#sasRadarCountLabel');if(label)label.textContent=rows.past?'أسهم آخر جلسة':'أسهم اليوم';
+  // A finished session has no live opportunities to confirm or watch.
+  if(confirmed)confirmed.textContent=rows.past?'—':rows.confirmed.length.toLocaleString('ar-SA');
+  if(watch)watch.textContent=rows.past?'—':rows.watch.length.toLocaleString('ar-SA');
   const status=el.querySelector('#sasRadarCommandState'),panel=el.querySelector('#sasRadarAutoPanel');
   if(status&&panel){const scanning=panel.dataset.state==='scanning';status.textContent=scanning?'جارٍ فحص الأسهم':rows.all.length?'تم تحديث الرصد':'جاهز للرصد';}
  }
