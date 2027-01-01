@@ -3343,6 +3343,18 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
   }catch(e){}
   return found||legacy||null;
  }
+ // A picture of the day's direction, not a price history: falling red, rising green, level grey.
+ function directionCandles(direction){
+  const down=direction==='down',flat=direction!=='up'&&!down;
+  // [centre, body half, wick above, wick below, against the trend]; drawn falling and mirrored for a rise.
+  const shape=[[14,6,5,4],[20,7,4,5],[17,5,6,4,1],[28,8,4,5],[36,7,5,4],[33,5,4,5,1],[45,8,4,5],[52,7,5,4]];
+  const bars=shape.map(([y,h,up,low,against],i)=>{
+   const cy=flat?33+(i%2?2:-2):down?y:66-y,half=flat?4:h,top=down?up:low,bottom=down?low:up,x=7+i*13.2;
+   return '<g class="'+(against?'is-against':'')+'"><path d="M'+x+' '+(cy-half-top)+'V'+(cy+half+bottom)+'"/><rect x="'+(x-3.6)+'" y="'+(cy-half)+'" width="7.2" height="'+half*2+'" rx="1.2"/></g>';
+  }).join('');
+  const arrow=flat?'<path d="M114 33h16m-5-5 5 5-5 5"/>':down?'<path d="M122 24v32m-8-9 8 9 8-9"/>':'<path d="M122 42V10m-8 9 8-9 8 9"/>';
+  return '<svg viewBox="0 0 136 66" aria-hidden="true">'+bars+'<g class="sas-candle-arrow">'+arrow+'</g></svg>';
+ }
  function renderIndices(ticker){
   const track=$('sasMarketIndicesTrack');if(!track)return;
   const animationTime=track.querySelector('.sas-index-lane')?.getAnimations?.()[0]?.currentTime;
@@ -3358,7 +3370,7 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
    }
    // Indices are quoted in points; only gold and bitcoin are dollar prices.
    const priceText=valid?(label==='GOLD'||label==='BITCOIN'?fmtPrice(price):fmtPrice(price).replace('$','')):(row?.source==='unavailable'?'غير متاح':'بانتظار السعر');
-   return '<button type="button" class="sas-index-card '+(!valid?'is-stale':'')+(row?.stale?' is-cached':'')+'" style="--index-tone:'+meta.tone+'" data-sas-index="'+escapeText(label)+'" aria-label="تفاصيل '+label+'"><span class="sas-index-watermark" aria-hidden="true">'+meta.icon+'</span><span class="sas-index-card-top"><span class="sas-index-symbol">'+label+'</span><span class="sas-index-icon market-style-index-icon" aria-hidden="true">'+meta.icon+'</span></span><b class="sas-index-price">'+priceText+'</b><span class="sas-index-change '+change.cls+'">'+(valid?change.text:'لا يتوفر سعر موثّق')+'</span><small>'+escapeText(valid&&row?.as_of_note?row.as_of_note:row?.stale?'آخر سعر موثق محفوظ':(source||'مزود البيانات'))+'</small></button>';
+   return '<button type="button" class="sas-index-card '+(!valid?'is-stale':'')+(row?.stale?' is-cached':'')+'" style="--index-tone:'+meta.tone+'" data-sas-index="'+escapeText(label)+'" aria-label="تفاصيل '+label+'"><span class="sas-index-candles '+(valid?change.cls:'neutral')+'" aria-hidden="true">'+directionCandles(valid?change.cls:'neutral')+'</span><span class="sas-index-card-top"><span class="sas-index-symbol">'+label+'</span><span class="sas-index-icon market-style-index-icon" aria-hidden="true">'+meta.icon+'</span></span><b class="sas-index-price">'+priceText+'</b><span class="sas-index-change '+change.cls+'">'+(valid?change.text:'لا يتوفر سعر موثّق')+'</span><small>'+escapeText(valid&&row?.as_of_note?row.as_of_note:row?.stale?'آخر سعر موثق محفوظ':(source||'مزود البيانات'))+'</small></button>';
   }).join('');
   track.innerHTML='<div class="sas-index-lane"><div class="sas-index-group">'+cards+'</div><div class="sas-index-group" aria-hidden="true" inert>'+cards+'</div></div>';
   const indexAnimation=track.querySelector('.sas-index-lane')?.getAnimations?.()[0];if(indexAnimation&&Number.isFinite(animationTime))indexAnimation.currentTime=animationTime;

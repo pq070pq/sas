@@ -347,3 +347,20 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
   position:absolute;z-index:2;pointer-events:none;
   -webkit-mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);
 }
+
+/* Candles and arrow inside each indicator card: the colour and slope follow the day's change */
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card{height:168px!important;min-height:168px!important;max-height:none!important;justify-content:flex-start!important;padding-bottom:76px!important}
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card>.sas-index-candles{position:absolute!important;inset:auto 10px 11px;z-index:0;height:60px;direction:ltr;color:var(--lk-soft);pointer-events:none}
+#sasHomeIndices .sas-index-candles.up{color:var(--lk-up)!important}
+#sasHomeIndices .sas-index-candles.down{color:var(--lk-down)!important}
+.sas-index-candles svg{display:block;width:100%;height:100%;overflow:visible}
+.sas-index-candles rect{fill:currentColor}
+.sas-index-candles path{fill:none;stroke:currentColor;stroke-width:1.4}
+.sas-index-candles .is-against{opacity:.45}
+.sas-index-candles .sas-candle-arrow path{stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference){
+  .sas-index-candles.down .sas-candle-arrow{animation:sas-candle-down 1.8s ease-in-out infinite}
+  .sas-index-candles.up .sas-candle-arrow{animation:sas-candle-up 1.8s ease-in-out infinite}
+}
+@keyframes sas-candle-down{50%{transform:translateY(6px)}}
+@keyframes sas-candle-up{50%{transform:translateY(-6px)}}
