@@ -374,3 +374,14 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 }
 #sasHomeIndices .sas-index-card:has(.sas-index-candles.up){--lit:rgba(69,207,143,.42)}
 #sasHomeIndices .sas-index-card:has(.sas-index-candles.down){--lit:rgba(255,123,107,.42)}
+
+/* Arrow that circles each indicator card in the colour of its day */
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card>.sas-orbit{position:absolute!important;inset:0;z-index:3!important;pointer-events:none;color:var(--lk-up)!important}
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card>.sas-orbit.down{color:var(--lk-down)!important}
+.sas-orbit i{position:absolute;top:0;left:0;width:5px;height:5px;border-radius:50%;background:currentColor;offset-rotate:auto;offset-anchor:center}
+.sas-orbit.down i{offset-rotate:auto 180deg}
+.sas-orbit i:first-child{width:14px;height:11px;border-radius:0;clip-path:polygon(100% 50%,42% 0,54% 36%,0 36%,0 64%,54% 64%,42% 100%)}
+@media(prefers-reduced-motion:reduce){.sas-orbit{display:none}}
+/* Room for the arrow between the card's edge and its text */
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card{padding-top:15px!important;padding-inline:15px!important}
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card>.sas-index-candles{inset-inline:15px;bottom:14px}

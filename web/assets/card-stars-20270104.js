@@ -1,8 +1,9 @@
-/* A star that travels round card edges. One or two at a time, only on cards in view,
+/* An arrow circles each market indicator in the colour of its day; other cards get a star.
+   The star travels round card edges. One or two at a time, only on cards in view,
    and never while the app is hidden or the person prefers reduced motion. */
 (function(){
   'use strict';
-  const CARDS='.sas-news-card,.sas-index-card,.sas-countdown-card,.sas-action-card,.sas-ur-card,.sas-levels,.sas-terminal-metric,.sas-quality-panel,.sas-terminal-hero,#sasRadarCommandCenter,.account-action-card,.perp-mover-card';
+  const CARDS='.sas-news-card,.sas-countdown-card,.sas-action-card,.sas-ur-card,.sas-levels,.sas-terminal-metric,.sas-quality-panel,.sas-terminal-hero,#sasRadarCommandCenter,.account-action-card,.perp-mover-card';
   const calm=window.matchMedia('(prefers-reduced-motion: reduce)');
   if(!window.CSS?.supports?.('offset-path','path("M0 0H1")')||!Element.prototype.animate)return;
   const visible=new Set(),running=new Map();
@@ -35,7 +36,30 @@
     running.set(card,end);
     moves[parts-1].finished.then(end,()=>{});
   }
+  // Rising: green and clockwise. Falling: red and the other way. No change value: no arrow.
+  const orbits=new WeakMap();
+  const near=new IntersectionObserver(entries=>entries.forEach(e=>e.isIntersecting?orbit(e.target):stop(e.target)),{threshold:.05});
+  function stop(card){orbits.get(card)?.remove();orbits.delete(card);}
+  function orbit(card){
+    const art=card.querySelector('.sas-index-candles'),up=art?.classList.contains('up'),w=card.clientWidth,h=card.clientHeight;
+    if(orbits.has(card)||calm.matches||w<60||h<40||!(up||art?.classList.contains('down')))return;
+    const box=document.createElement('span');box.className='sas-orbit '+(up?'up':'down');box.setAttribute('aria-hidden','true');
+    const path=outline(w,h,parseFloat(getComputedStyle(card).borderTopLeftRadius)||0),time=5200;
+    for(let n=0;n<9;n++){
+      const part=document.createElement('i');part.style.offsetPath=path;
+      if(n){part.style.opacity=(.8*(1-n/9)).toFixed(2);part.style.transform='scale('+(1-n/12).toFixed(2)+')';}
+      box.append(part);
+      const ends=[{offsetDistance:'0%'},{offsetDistance:'100%'}],move=part.animate(up?ends:ends.reverse(),{duration:time,iterations:Infinity});
+      // One shared clock, so a price refresh does not send the arrow back to the start.
+      move.currentTime=performance.now()%time+time-(n?n*62+40:0);
+    }
+    card.append(box);orbits.set(card,box);
+  }
+  function watchOrbits(){document.querySelectorAll('.sas-index-card').forEach(card=>{if(!watched.has(card)){watched.add(card);near.observe(card);}});}
+  const strip=document.getElementById('sasMarketIndicesTrack');
+  if(strip)new MutationObserver(watchOrbits).observe(strip,{childList:true});
   function tick(){
+    watchOrbits();
     document.querySelectorAll(CARDS).forEach(card=>{if(!watched.has(card)){watched.add(card);seen.observe(card);}});
     for(const card of visible)if(!card.isConnected){visible.delete(card);running.delete(card);}
     if(document.hidden||calm.matches||running.size>=2)return;
