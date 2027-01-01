@@ -2,14 +2,17 @@
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
-  const VIEWS={performance:'سجل الأداء',watchlist:'متابعتي',insiders:'المطلعون',weekly:'ملخص الأسبوع'};
-  let view='performance',days=90,request=0,insider='';
+  const VIEWS={performance:'سجل الأداء',watchlist:'متابعتي',insiders:'المطلعون',weekly:'ملخص الأسبوع',missed:'الفرص المرفوضة'};
+  let view='performance',days=90,missedDays=14,request=0,insider='';
   const count=n=>Number(n||0).toLocaleString('en-US');
   const pct=v=>v===null||v===undefined?'—':'<bdi dir="ltr">'+(v>0?'+':'')+Number(v).toFixed(1)+'%</bdi>';
   const usd=v=>v===null||v===undefined?'غير متوفر':'<bdi dir="ltr">$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:v<10?4:2})+'</bdi>';
   const date=v=>'<bdi dir="ltr">'+escHtml(v||'')+'</bdi>';
   const note=t=>'<p class="ins-note">'+t+'</p>';
   const empty=(title,text)=>'<div class="ins-empty"><b>'+title+'</b><p>'+text+'</p></div>';
+  // The server refuses everyone else; this only keeps the entry out of sight.
+  const owner=()=>typeof me!=='undefined'&&me?.admin_role==='owner';
+  window.sasInsightsAccess=()=>document.querySelectorAll('[data-ins-owner]').forEach(b=>{b.hidden=!owner();});
   const body=()=>$('insightsBody');
 
   function summary(s){
@@ -43,9 +46,33 @@
   async function weekly(){
     const d=await api('/api/radar/weekly');
     return '<h3>من '+date(d.from)+' إلى '+date(d.to)+'</h3>'+
-      (d.moves.length?'<h4>أقوى الحركات المسجلة</h4><ul class="ins-rows">'+d.moves.map(m=>'<li><div><b dir="ltr">'+escHtml(m.symbol)+'</b><small>'+date(m.session_date)+(m.price?'، '+usd(m.price):'')+'</small></div><div class="'+(m.change_pct>=0?'is-up':'is-down')+'"><b>'+pct(m.change_pct)+'</b><small>'+(m.rvol?'حجم نسبي <bdi dir="ltr">'+m.rvol.toFixed(1)+'×</bdi>':'')+'</small></div></li>').join('')+'</ul>':empty('لم يرصد الرادار أسهمًا في هذا الأسبوع','يظهر الملخص هنا بعد أسبوع فيه رصد.'))+
+      (d.moves.length?'<h4>أقوى ما اجتاز شروط الرادار</h4><ul class="ins-rows">'+d.moves.map(m=>'<li><div><b dir="ltr">'+escHtml(m.symbol)+'</b><small>'+date(m.session_date)+(m.price?'، '+usd(m.price):'')+'</small></div><div class="'+(m.change_pct>=0?'is-up':'is-down')+'"><b>'+pct(m.change_pct)+'</b><small>'+(m.rvol?'حجم نسبي <bdi dir="ltr">'+m.rvol.toFixed(1)+'×</bdi>':'')+'</small></div></li>').join('')+'</ul>':empty('لم يرصد الرادار أسهمًا في هذا الأسبوع','يظهر الملخص هنا بعد أسبوع فيه رصد.'))+
+      rejected(d.rejected)+
       '<h4>نتائج الإشارات المنشورة</h4>'+summary(d.summary)+signals(d.signals||[])+
       note('الحركة هي المسجلة وقت الرصد. يُنشر الملخص في القناة كل سبت بعد الظهر.');
+  }
+  function rejectedRows(rows){
+    return '<ul class="ins-rows">'+rows.map(r=>'<li><div><b dir="ltr">'+escHtml(r.symbol)+'</b><small>'+date(r.session_date)+(r.price?'، '+usd(r.price):'')+'</small></div><div><b>'+pct(r.change_pct)+'</b><small>'+escHtml(r.reason)+'</small></div></li>').join('')+'</ul>';
+  }
+  const rejectedNote='ليست توصية. ظهرت بين الأسهم الصاعدة ولم يعتمدها الرادار، والسعر هو المسجل وقتها.';
+  function rejected(rows){
+    return Array.isArray(rows)&&rows.length?'<h4>صعدت بقوة ولم تجتز الشروط</h4>'+rejectedRows(rows)+note(rejectedNote):'';
+  }
+  window.sasRejectedToday=day=>{
+    const rows=day?.rejected;
+    return Array.isArray(rows)&&rows.length?'<details class="ins-rejected"><summary>صعدت بقوة ولم تجتز الشروط <b>'+count(rows.length)+'</b></summary>'+rejectedRows(rows)+note(rejectedNote)+'</details>':'';
+  };
+  async function missed(){
+    const d=await api('/api/radar/rejections?days='+missedDays),t=d.total;
+    const range='<div class="ins-range" role="group" aria-label="الفترة">'+[7,14,30].map(n=>'<button type="button" data-ins-missed="'+n+'" aria-pressed="'+(n===missedDays)+'">'+(n===7?'7 أيام':n+' يومًا')+'</button>').join('')+'</div>';
+    const how=note('«صعدت أولًا» تعني أن السعر ارتفع '+d.up_pct+'% قبل أن ينزل '+Math.abs(d.down_pct)+'%، بدءًا من وقت الرفض حتى إغلاق الجلسة. السهم الواحد قد يُرفض لأكثر من سبب. هذه الصفحة تظهر لك فقط، ولا تغيّر عمل الرادار.');
+    if(!t.rejected)return range+empty('لم يبدأ القياس بعد','تظهر الأسهم المرفوضة بعد أول جلسة تداول، وتُقاس حركتها بعد الإغلاق.')+how;
+    const row=(label,value)=>'<div><dt>'+label+'</dt><dd>'+count(value)+'</dd></div>';
+    return range+'<section class="ins-score"><div class="ins-pair"><div class="is-up"><b>'+count(t.up)+'</b><span>صعدت أولًا بعد رفضها</span></div><div class="is-down"><b>'+count(t.down)+'</b><span>هبطت أولًا بعد رفضها</span></div></div>'+
+      (d.small_sample?'<p class="ins-warn">العينة صغيرة، فلا تغيّر الشروط بناءً عليها الآن.</p>':'')+
+      '<dl>'+row('مرفوضة',t.rejected)+row('لم تتحرك بوضوح',t.flat)+row('بانتظار القياس',t.waiting)+row('تعذر قياسها',t.unavailable)+'</dl></section>'+
+      '<h4>أي شرط يضيّع الفرص؟</h4><ul class="ins-rows">'+d.reasons.map(r=>'<li><div><b>'+escHtml(r.label)+'</b><small>رفض '+count(r.rejected)+' وقيس منها '+count(r.measured)+(r.only?'، وكان السبب الوحيد في '+count(r.only):'')+'</small></div><div><small class="is-up"><b>'+count(r.up)+'</b> صعدت</small><small class="is-down"><b>'+count(r.down)+'</b> هبطت</small></div></li>').join('')+'</ul>'+
+      (d.missed.length?'<h4>أكبر الفرص الضائعة</h4><ul class="ins-rows">'+d.missed.map(m=>'<li><div><b dir="ltr">'+escHtml(m.symbol)+'</b><small>'+date(m.session_date)+'، '+usd(m.ref_price)+'</small><small>'+m.reasons.map(escHtml).join('، ')+'</small></div><div class="is-up"><b>'+pct(m.high_pct)+'</b><small>عند الإغلاق '+pct(m.end_pct)+'</small></div></li>').join('')+'</ul>':'')+how;
   }
   async function watchlist(){
     const d=await api('/api/watchlist');
@@ -67,7 +94,7 @@
       (d.complete?'':'<p class="ins-warn">هذه أحدث النماذج فقط، فالمجموع غير كامل.</p>')+'</section>'+
       (d.transactions.length?'<ul class="ins-rows">'+d.transactions.map(t=>{const url=safeNewsUrl(t.url);return '<li><div><b><bdi>'+escHtml(t.name)+'</bdi></b><small><bdi>'+escHtml(t.role)+'</bdi></small><small>'+date(t.date)+(url?'، <a href="'+escHtml(url)+'" target="_blank" rel="noopener noreferrer">المصدر</a>':'')+'</small></div><div class="'+(t.kind==='buy'?'is-up':t.kind==='sell'?'is-down':'')+'"><b>'+escHtml(t.label)+'</b><small>'+count(t.shares)+' سهم'+(t.price?' بسعر '+usd(t.price):'')+'</small>'+(t.planned?'<small>خطة مسبقة</small>':'')+'</div></li>';}).join('')+'</ul>':empty('لا توجد صفقات معلنة','لم تُقدَّم نماذج 4 لهذا السهم خلال آخر 180 يومًا.'))+info;
   }
-  const loaders={performance,watchlist,insiders,weekly};
+  const loaders={performance,watchlist,insiders,weekly,missed};
 
   async function load(){
     const id=++request,el=body();if(!el)return;
@@ -78,7 +105,7 @@
     finally{if(id===request)el.removeAttribute('aria-busy');}
   }
   function open(next,symbol){
-    if(!VIEWS[next])return;
+    if(!VIEWS[next]||(next==='missed'&&!owner()))return;
     view=next;if(symbol!==undefined)insider=symbol;
     switchTerminalTab('insights');load();
     window.scrollTo({top:0});
@@ -105,11 +132,12 @@
     }
   });
   document.addEventListener('click',e=>{
-    const t=e.target.closest?.('[data-ins-open],[data-ins-view],[data-ins-days],[data-ins-retry],[data-ins-delete],[data-ins-analyze],[data-ins-follow],[data-ins-who]');if(!t)return;
+    const t=e.target.closest?.('[data-ins-open],[data-ins-view],[data-ins-missed],[data-ins-days],[data-ins-retry],[data-ins-delete],[data-ins-analyze],[data-ins-follow],[data-ins-who]');if(!t)return;
     const d=t.dataset;
     if(d.insOpen)open(d.insOpen);
     else if(d.insView){view=d.insView;load();}
     else if(d.insDays){days=Number(d.insDays);load();}
+    else if(d.insMissed){missedDays=Number(d.insMissed);load();}
     else if('insRetry' in d)load();
     else if(d.insDelete)act(t,addPath(d.insDelete),{method:'DELETE'},'حُذف '+d.insDelete+' من قائمتك.').catch(()=>{});
     else if(d.insAnalyze){$('symbolSearch').value=d.insAnalyze;switchTerminalTab('search');analyzeSymbol();}

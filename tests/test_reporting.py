@@ -65,7 +65,7 @@ class UnifiedReportingTests(unittest.TestCase):
         end = source.index("# Compatibility export:", start)
         block = source[start:end]
         self.assertIn("موجز زخم الأسهم الأسبوعي", block)
-        self.assertIn("أبرز تحركات الزخم المسجلة", block)
+        self.assertIn("أقوى ما اجتاز شروط الرادار", block)
         self.assertIn("الحركة {row['change_pct']:+.2f}%", block)
         # Results, losses included, come from the same calculation as the app page.
         self.assertIn("نتائج الإشارات المنشورة", block)
