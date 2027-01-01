@@ -56,10 +56,31 @@ body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage
 #tab-dashboard .sas-command-input-row input{border:0;border-radius:0;background:none;box-shadow:none;outline:0!important;color:var(--lk-text);font-size:20px}
 #tab-dashboard .sas-command-input-row button{border-radius:0;background:var(--lk-gold);color:#20170a;font-size:16px}
 
-/* The owner's banner is shown whole: it carries text, so it is never cropped */
-#tab-dashboard .terminal-hero-banner{height:auto!important;min-height:0!important;border:0!important;border-radius:14px!important;box-shadow:none!important;background:none}
-#tab-dashboard .terminal-hero-banner>img{height:auto!important;object-fit:contain!important;filter:none!important}
-#tab-dashboard .terminal-hero-banner:after,#tab-dashboard .hero-shade{display:none!important}
+/* Banner: first thing on the home tab, edge to edge. The picture is never cropped; a blurred
+   copy behind it carries its colours up under Telegram's buttons and down into the page. */
+:root{--lk-top:max(calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 6px),44px)}
+:root[data-tg-full="no"]{--lk-top:0px}
+#terminalPage .terminal-hero-banner{
+  position:relative;isolation:isolate;display:block;width:100%!important;max-width:1050px!important;height:auto!important;min-height:0!important;
+  margin:0 auto!important;padding:var(--lk-top) 0 64px!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;
+}
+#terminalPage .terminal-hero-banner:before{
+  content:"";display:block!important;position:absolute;inset:-24px;z-index:-1;
+  background:var(--banner) center/100% 100% no-repeat;filter:blur(20px);opacity:.8;
+  -webkit-mask-image:linear-gradient(#000 0 62%,transparent 94%);mask-image:linear-gradient(#000 0 62%,transparent 94%);
+}
+#terminalPage .terminal-hero-banner:after,#terminalPage .hero-shade{display:none!important}
+#terminalPage .terminal-hero-banner>img{
+  position:static!important;display:block;width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;filter:none!important;transform:none!important;
+  -webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95.5%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95.5%,transparent);
+}
+#terminalPage[data-view="inner"] .terminal-hero-banner{display:none!important}
+#terminalPage[data-view="home"] .sas-topline{position:relative;z-index:2;height:0;padding-block:0;overflow:visible;align-items:flex-end}
+#terminalPage[data-view="home"] .sas-topline #adminBackBtn{margin-bottom:10px}
+#terminalPage[data-view="home"] .sas-topline>:not(#adminBackBtn){display:none}
+#terminalPage[data-view="inner"] .sas-topline{padding-top:calc(var(--lk-top) + 10px)}
+#terminalPage[data-view="home"] .terminal-main{padding-top:0!important;margin-top:0!important}
 
 /* Radar: the dial becomes a control beside its own status */
 #tab-dashboard #sasRadarCommandCenter{padding:18px 16px;border:0;border-radius:18px;background:var(--lk-panel)}
@@ -193,3 +214,12 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard .sas-news-card{min-height:118px!important;height:auto!important}
 #tab-dashboard .sas-news-card :is(b,strong,.sas-news-headline){font-size:14px!important;line-height:1.6!important}
 #tab-dashboard .sas-home-indices .sas-index-card{border:0!important;background:var(--lk-raise)!important;box-shadow:none!important}
+
+/* Headlines show in full lines; the card grows instead of cutting text */
+#tab-dashboard #sasMarketNewsTrack,#tab-dashboard #sasMarketNewsTrack :is(.sas-news-lane,.sas-news-group){height:auto!important;max-height:none!important;align-items:stretch!important}
+#tab-dashboard #sasMarketNewsTrack .sas-news-lane .sas-news-group>.sas-news-card{height:auto!important;min-height:136px!important;max-height:none!important;flex-basis:250px!important;width:250px!important;min-width:250px!important;max-width:250px!important}
+#tab-dashboard #sasMarketNewsTrack .sas-news-card strong{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:4!important;height:auto!important;min-height:0!important;max-height:none!important;flex:none!important;font-size:14px!important;line-height:1.7!important}
+#tab-dashboard #sasMarketNewsTrack .sas-news-card-summary{display:none!important}
+#tab-dashboard #sasMarketNewsTrack .sas-news-card-bottom{margin-top:auto!important;font-size:12px!important}
+#tab-dashboard .sas-market-strip{margin:0 0 22px!important}
+#tab-dashboard>.sas-market-strip[data-market-state][class]{border:0!important;box-shadow:none!important;animation:none!important}

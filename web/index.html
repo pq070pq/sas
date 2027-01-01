@@ -7,29 +7,29 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <title>SAS PRO — Market Terminal</title>
-<link rel="stylesheet" href="/assets/app-ticker-fix-20261015.css?v=20261104-floating-icon-nav-1&look=4">
-<link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2&look=4">
-<link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1&look=4">
+<link rel="stylesheet" href="/assets/app-ticker-fix-20261015.css?v=20261104-floating-icon-nav-1&look=5">
+<link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2&look=5">
+<link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1&look=5">
 <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-<script src="/assets/unified-radar-ui.js?v=20261128-radar-1&look=4" defer></script>
-<script src="/assets/radar-command-center.js?v=20261128-1&look=4" defer></script>
+<script src="/assets/unified-radar-ui.js?v=20261128-radar-1&look=5" defer></script>
+<script src="/assets/radar-command-center.js?v=20261128-1&look=5" defer></script>
 
-<link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1&look=4">
-<link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9&look=4">
-<link rel="stylesheet" href="/assets/radar-card-layout.css?v=cache-bypass-20261022-9&look=4">
-<link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9&look=4">
-<link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1&look=4">
-<link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1&look=4">
-<link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1&look=4">
-<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-button-stack-2&look=4">
-<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1&look=4">
-<link rel="stylesheet" href="/assets/admin-command-center-20261128.css?v=20261128-admin-1&look=4">
-<link rel="stylesheet" href="/assets/admin-command-center-v2-20261128.css?v=20261128-admin-v2-1&look=4">
-<link rel="stylesheet" href="/assets/saspro-refresh-20270101.css?v=1&look=4">
-<link rel="stylesheet" href="/assets/saspro-look-20270102.css?v=3">
-<script src="/assets/saspro-look-20270102.js?v=2" defer></script>
-<script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9&look=4" defer></script>
-<script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11&look=4" defer></script>
+<link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1&look=5">
+<link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9&look=5">
+<link rel="stylesheet" href="/assets/radar-card-layout.css?v=cache-bypass-20261022-9&look=5">
+<link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9&look=5">
+<link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1&look=5">
+<link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1&look=5">
+<link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1&look=5">
+<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-button-stack-2&look=5">
+<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1&look=5">
+<link rel="stylesheet" href="/assets/admin-command-center-20261128.css?v=20261128-admin-1&look=5">
+<link rel="stylesheet" href="/assets/admin-command-center-v2-20261128.css?v=20261128-admin-v2-1&look=5">
+<link rel="stylesheet" href="/assets/saspro-refresh-20270101.css?v=1&look=5">
+<link rel="stylesheet" href="/assets/saspro-look-20270102.css?v=4">
+<script src="/assets/saspro-look-20270102.js?v=3" defer></script>
+<script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9&look=5" defer></script>
+<script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11&look=5" defer></script>
 
 </head>
 <body>
@@ -94,7 +94,11 @@
     </section>
   </section>
 
-  <section id="terminalPage" class="terminal-page" hidden>
+  <section id="terminalPage" class="terminal-page" data-view="home" hidden>
+    <section class="terminal-hero-banner" aria-label="SAS PRO">
+      <img src="/assets/saspro-home-banner-20270101.webp?v=1" width="1600" height="800" data-media-since="1798809540000" alt="SAS PRO لسوق الأسهم، منصة متكاملة لرصد وتحليل السوق الأمريكي. اللهم احفظ بلادنا وأدم عليها أمنها واستقرارها وعزها وتمكينها" loading="eager">
+      <div class="hero-shade"></div>
+    </section>
     <header class="sas-topline">
       <button id="adminBackBtn" class="secondary-btn admin-user-back" aria-label="العودة إلى الإدارة" title="العودة إلى الإدارة" hidden onclick="returnToAdminView()">↩</button>
       <span class="sas-topline-name">SAS PRO</span>
@@ -123,6 +127,46 @@
       </section>
     </section>
 
+        <div id="sasHomeIndices" class="sas-market-pulse sas-home-indices">
+      <section class="sas-index-ribbon" aria-label="مؤشرات السوق والأسعار">
+        <div class="sas-index-heading"><span class="sas-index-heading-icon" aria-hidden="true">⌁</span><div><b>مؤشرات السوق</b><small>أسعار وتغيرات من مزود البيانات</small></div><span class="sas-index-updated" id="sasIndicesUpdated">جاري التحديث</span></div>
+        <div class="sas-index-viewport" id="sasMarketIndicesTrack">
+          <div class="sas-index-loading">جارٍ تحميل أسعار المؤشرات…</div>
+        </div>
+        <p class="sas-index-note">قد يتأخر السعر بحسب مزود البيانات والجلسة. لا تُعرض قيمة تقديرية بدل السعر غير المتاح.</p>
+      </section>
+        </div>
+
+        <section class="sas-market-strip is-closed" data-market-state="closed" aria-label="حالة السوق الأمريكي"><div class="sas-market-main"><span class="sas-market-live-dot"></span><div><strong id="sasMarketHeadline">جاري التحقق من حالة السوق</strong><small id="sasMarketSubline">توقيت الرياض • حالة مباشرة من النظام</small><span id="sasMarketTimeMode" class="sas-time-mode-badge" dir="rtl">جارٍ تحديد التوقيت</span></div></div><div class="sas-market-clock"><button type="button" id="sasClockToggle" class="sas-clock-toggle" aria-label="تبديل الساعة بين الرياض ونيويورك" aria-pressed="false"><span class="sas-market-clock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="sas-clock-copy"><small id="sasClockZoneLabel">الوقت في الرياض</small><strong id="sasMarketClock" dir="ltr">—</strong><small class="sas-clock-secondary"><span id="sasOtherClockLabel">نيويورك</span><b id="sasOtherClock" dir="ltr">—</b></small></span><span class="sas-clock-switch" aria-hidden="true">⇄</span></button></div><div class="sas-session-mini"><span>الجلسة الأمريكية</span><strong id="sasSessionLabel">—</strong></div><span id="radarStatusText" hidden>جاري التحقق من حالة السوق والرصد...</span>
+        <section id="sasOpenCountdown" class="sas-open-countdown" aria-label="العد التنازلي لافتتاح السوق الأمريكي">
+          <div class="sas-countdown-heading"><div><span class="eyebrow">SAS PRO • MARKET SESSION</span><h2 id="sasCountdownStateTitle">العد التنازلي لافتتاح السوق</h2><small id="sasCountdownDate">موعد الجلسة القادمة بتوقيت الرياض</small></div><span class="sas-countdown-live"><i></i> تحديث مباشر</span></div>
+          <div class="sas-countdown-cards">
+            <button type="button" class="sas-countdown-card is-selected" data-countdown="pre" aria-pressed="true">
+              <span class="sas-countdown-card-top"><span class="sas-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>السوق قبل الافتتاح</span></span>
+              <strong class="sas-countdown-time" id="sasPreCountdown">--:--:--</strong>
+              <span class="sas-countdown-label" id="sasPreCountdownLabel">حتى يبدأ التداول قبل الافتتاح</span>
+              <span class="sas-countdown-foot" id="sasPreCountdownWhen">04:00 صباحًا بتوقيت نيويورك</span>
+            </button>
+            <button type="button" class="sas-countdown-card" data-countdown="regular" aria-pressed="false">
+              <span class="sas-countdown-card-top"><span class="sas-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>الافتتاح الرسمي</span></span>
+              <strong class="sas-countdown-time" id="sasRegularCountdown">--:--:--</strong>
+              <span class="sas-countdown-label" id="sasRegularCountdownLabel">حتى افتتاح الجلسة الرسمية</span>
+              <span class="sas-countdown-foot" id="sasRegularCountdownWhen">09:30 صباحًا بتوقيت نيويورك</span>
+            </button>
+          </div>
+          <details class="sas-session-schedule" aria-label="تفاصيل أوقات جلسات السوق الأمريكي">
+            <summary class="sas-session-schedule-heading"><strong>تفاصيل أوقات التداول</strong><small>الرياض ونيويورك • تتغير المواعيد تلقائيًا مع التوقيت الصيفي</small></summary>
+            <div class="sas-session-schedule-grid">
+              <div class="sas-schedule-night"><span class="sas-night-title"><svg class="sas-crescent-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.8 4.8A12.8 12.8 0 1 0 27 23.5 11.1 11.1 0 0 1 22.8 4.8Z" fill="currentColor"/><path d="M24.8 3.8v4.4M22.6 6h4.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>التداول الليلي</span><b id="sasScheduleNight">3:00 ص – 11:00 ص</b><small id="sasScheduleNightET">8:00 م – 4:00 ص بتوقيت نيويورك</small><small>عبر وسطاء داعمين ولأسهم مؤهلة فقط</small></div>
+              <div class="sas-schedule-pre"><span>قبل الافتتاح</span><b id="sasSchedulePre">11:00 ص – 4:30 م</b><small id="sasSchedulePreET">4:00 ص – 9:30 ص بتوقيت نيويورك</small><small>تداول ممتد قبل الجلسة الرسمية</small></div>
+              <div class="sas-schedule-regular"><span>الافتتاح الرسمي</span><b id="sasScheduleRegular">4:30 م – 11:00 م</b><small id="sasScheduleRegularET">9:30 ص – 4:00 م بتوقيت نيويورك</small><small>الجلسة الرئيسية للبورصة</small></div>
+              <div class="sas-schedule-after"><span>ما بعد الإغلاق</span><b id="sasScheduleAfter">11:00 م – 3:00 ص</b><small id="sasScheduleAfterET">4:00 م – 8:00 م بتوقيت نيويورك</small><small>تداول ممتد بعد الجلسة الرسمية</small></div>
+            </div>
+            <p id="sasScheduleStatus" aria-live="polite">يتم التحقق من الجلسة الحالية…</p>
+          </details>
+        </section>
+        </section>
+
         <section class="sas-command-center" aria-labelledby="sasCommandTitle">
           <div class="sas-command-copy">
             <h2 id="sasCommandTitle">افهم السهم قبل الدخول</h2>
@@ -138,10 +182,7 @@
           </form>
         </section>
 
-        <section class="terminal-hero-banner" aria-label="SAS PRO">
-      <img src="/assets/saspro-home-banner-20270101.webp?v=1" width="1600" height="800" data-media-since="1798809540000" alt="SAS PRO لسوق الأسهم، منصة متكاملة لرصد وتحليل السوق الأمريكي. اللهم احفظ بلادنا وأدم عليها أمنها واستقرارها وعزها وتمكينها" loading="eager">
-      <div class="hero-shade"></div>
-    </section>
+
 
         <section id="sasRadarCommandCenter" class="sas-radar-command-center" aria-labelledby="sasRadarCommandTitle">
   <div class="sas-rcc-topline">
@@ -202,15 +243,7 @@
   </div>
 </section>
 
-        <div id="sasHomeIndices" class="sas-market-pulse sas-home-indices">
-      <section class="sas-index-ribbon" aria-label="مؤشرات السوق والأسعار">
-        <div class="sas-index-heading"><span class="sas-index-heading-icon" aria-hidden="true">⌁</span><div><b>مؤشرات السوق</b><small>أسعار وتغيرات من مزود البيانات</small></div><span class="sas-index-updated" id="sasIndicesUpdated">جاري التحديث</span></div>
-        <div class="sas-index-viewport" id="sasMarketIndicesTrack">
-          <div class="sas-index-loading">جارٍ تحميل أسعار المؤشرات…</div>
-        </div>
-        <p class="sas-index-note">قد يتأخر السعر بحسب مزود البيانات والجلسة. لا تُعرض قيمة تقديرية بدل السعر غير المتاح.</p>
-      </section>
-        </div>
+
 
 
 
@@ -226,7 +259,7 @@
       <span class="sas-action-copy"><b>فتح قناة SAS PRO</b><small>أهم الفرص والتحديثات مباشرة</small></span>
       <span class="sas-action-arrow" aria-hidden="true">‹</span>
     </button>
-    
+
   </div>
   <div class="sas-dashboard-copy">
     <span class="eyebrow">SAS PRO RADAR</span>
@@ -234,35 +267,7 @@
 
   </div>
 </div>
-    <section class="sas-market-strip is-closed" data-market-state="closed" aria-label="حالة السوق الأمريكي"><div class="sas-market-main"><span class="sas-market-live-dot"></span><div><strong id="sasMarketHeadline">جاري التحقق من حالة السوق</strong><small id="sasMarketSubline">توقيت الرياض • حالة مباشرة من النظام</small><span id="sasMarketTimeMode" class="sas-time-mode-badge" dir="rtl">جارٍ تحديد التوقيت</span></div></div><div class="sas-market-clock"><button type="button" id="sasClockToggle" class="sas-clock-toggle" aria-label="تبديل الساعة بين الرياض ونيويورك" aria-pressed="false"><span class="sas-market-clock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span class="sas-clock-copy"><small id="sasClockZoneLabel">الوقت في الرياض</small><strong id="sasMarketClock" dir="ltr">—</strong><small class="sas-clock-secondary"><span id="sasOtherClockLabel">نيويورك</span><b id="sasOtherClock" dir="ltr">—</b></small></span><span class="sas-clock-switch" aria-hidden="true">⇄</span></button></div><div class="sas-session-mini"><span>الجلسة الأمريكية</span><strong id="sasSessionLabel">—</strong></div><span id="radarStatusText" hidden>جاري التحقق من حالة السوق والرصد...</span>
-        <section id="sasOpenCountdown" class="sas-open-countdown" aria-label="العد التنازلي لافتتاح السوق الأمريكي">
-          <div class="sas-countdown-heading"><div><span class="eyebrow">SAS PRO • MARKET SESSION</span><h2 id="sasCountdownStateTitle">العد التنازلي لافتتاح السوق</h2><small id="sasCountdownDate">موعد الجلسة القادمة بتوقيت الرياض</small></div><span class="sas-countdown-live"><i></i> تحديث مباشر</span></div>
-          <div class="sas-countdown-cards">
-            <button type="button" class="sas-countdown-card is-selected" data-countdown="pre" aria-pressed="true">
-              <span class="sas-countdown-card-top"><span class="sas-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>السوق قبل الافتتاح</span></span>
-              <strong class="sas-countdown-time" id="sasPreCountdown">--:--:--</strong>
-              <span class="sas-countdown-label" id="sasPreCountdownLabel">حتى يبدأ التداول قبل الافتتاح</span>
-              <span class="sas-countdown-foot" id="sasPreCountdownWhen">04:00 صباحًا بتوقيت نيويورك</span>
-            </button>
-            <button type="button" class="sas-countdown-card" data-countdown="regular" aria-pressed="false">
-              <span class="sas-countdown-card-top"><span class="sas-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>الافتتاح الرسمي</span></span>
-              <strong class="sas-countdown-time" id="sasRegularCountdown">--:--:--</strong>
-              <span class="sas-countdown-label" id="sasRegularCountdownLabel">حتى افتتاح الجلسة الرسمية</span>
-              <span class="sas-countdown-foot" id="sasRegularCountdownWhen">09:30 صباحًا بتوقيت نيويورك</span>
-            </button>
-          </div>
-          <details class="sas-session-schedule" aria-label="تفاصيل أوقات جلسات السوق الأمريكي">
-            <summary class="sas-session-schedule-heading"><strong>تفاصيل أوقات التداول</strong><small>الرياض ونيويورك • تتغير المواعيد تلقائيًا مع التوقيت الصيفي</small></summary>
-            <div class="sas-session-schedule-grid">
-              <div class="sas-schedule-night"><span class="sas-night-title"><svg class="sas-crescent-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.8 4.8A12.8 12.8 0 1 0 27 23.5 11.1 11.1 0 0 1 22.8 4.8Z" fill="currentColor"/><path d="M24.8 3.8v4.4M22.6 6h4.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>التداول الليلي</span><b id="sasScheduleNight">3:00 ص – 11:00 ص</b><small id="sasScheduleNightET">8:00 م – 4:00 ص بتوقيت نيويورك</small><small>عبر وسطاء داعمين ولأسهم مؤهلة فقط</small></div>
-              <div class="sas-schedule-pre"><span>قبل الافتتاح</span><b id="sasSchedulePre">11:00 ص – 4:30 م</b><small id="sasSchedulePreET">4:00 ص – 9:30 ص بتوقيت نيويورك</small><small>تداول ممتد قبل الجلسة الرسمية</small></div>
-              <div class="sas-schedule-regular"><span>الافتتاح الرسمي</span><b id="sasScheduleRegular">4:30 م – 11:00 م</b><small id="sasScheduleRegularET">9:30 ص – 4:00 م بتوقيت نيويورك</small><small>الجلسة الرئيسية للبورصة</small></div>
-              <div class="sas-schedule-after"><span>ما بعد الإغلاق</span><b id="sasScheduleAfter">11:00 م – 3:00 ص</b><small id="sasScheduleAfterET">4:00 م – 8:00 م بتوقيت نيويورك</small><small>تداول ممتد بعد الجلسة الرسمية</small></div>
-            </div>
-            <p id="sasScheduleStatus" aria-live="polite">يتم التحقق من الجلسة الحالية…</p>
-          </details>
-        </section>
-        </section>
+
         <div class="metric-grid" id="dashboardMetrics"></div>
 
 
@@ -313,7 +318,7 @@
     <button type="button" class="sas-rcc-primary" onclick="switchTerminalTab('dashboard')">العودة إلى لوحة الرادار الرئيسية</button>
   </div>
 </section>
-      <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • الرسم • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، الرسم، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div>
+      <section id="tab-search" class="terminal-tab"><div class="search-terminal"><input id="symbolSearch" maxlength="12" autocomplete="off" placeholder="ابحث عن رمز السهم مثل NVDA أو AAPL"><button id="analyzeSymbolBtn" type="button" class="primary-btn symbol-action-btn analyze-action-btn" onclick="analyzeSymbol()" aria-label="تحليل السهم"><span class="symbol-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.5 3.5L20 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 7H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="symbol-action-copy"><b>تحليل السهم</b><small>السعر • المستويات • المؤشرات</small></span><span class="symbol-action-arrow" aria-hidden="true">‹</span></button><button id="shariahSearchBtn" type="button" class="secondary-btn shariah-search-btn shariah-search-btn-pro" onclick="searchShariah()" aria-label="بحث الشرعية"><span class="shariah-search-btn-orbit" aria-hidden="true"><span class="shariah-search-btn-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5M10.8 7.2v7.2M7.2 10.8h7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span><span class="shariah-search-btn-copy"><b>بحث الشرعية</b><small>تحقق من حالة السهم والمصادر المنشورة</small></span><span class="shariah-search-btn-arrow" aria-hidden="true">⌕</span></button></div><div id="shariahSearchResult" class="shariah-search-result" hidden></div><div id="symbolResult" class="symbol-result"><div class="empty-state">اكتب رمز السهم لعرض السعر، المستويات، الأخبار وتحليل SAS PRO، أو استخدم «بحث الشرعية» للتحقق المستقل.</div></div>
         <details class="sas-reading-guide">
           <summary><span>كيف أقرأ نتيجة التحليل؟</span><span class="sas-reading-guide-hint">شرح مبسط للمبتدئ</span></summary>
           <div class="sas-reading-guide-grid">
@@ -446,7 +451,7 @@
       <div id="adminRadarPreviewSummary" class="subscriber-status-summary"><span>الرادار يعمل تلقائيًا أثناء جلسات السوق، والقناة تستقبل أفضل 5 فقط.</span></div>
       <div id="adminRadarPreviewTop" class="subscriber-status-list"></div>
       <div id="adminRadarPreviewRejects" class="subscriber-status-list"></div>
-      
+
       <section id="radarDailyStatsPanel" class="sas-radar-daily-panel" aria-live="polite">
         <div class="sas-radar-daily-head">
           <div><b>📊 إحصائيات نهاية اليوم</b><small>ملخص أداء رادار الأسهم • بيانات محفوظة فقط</small></div>
@@ -679,7 +684,7 @@
   },12000);
 })();
 </script>
-<script src="/assets/app-ticker-fix-20261015.js?v=20270101-session-times-1&look=4" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
+<script src="/assets/app-ticker-fix-20261015.js?v=20270101-session-times-1&look=5" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
 
 <script>
 /* Lightweight navigation/search helpers. All market data remains served by the existing SAS PRO APIs. */
@@ -859,7 +864,7 @@
 
 
 
-<script src="/assets/analysis-integrity-guard-20261117.js?v=2&look=4" defer></script>
-<script src="/assets/analyst-ratings.js?v=20261110-1&look=4" defer></script>
+<script src="/assets/analysis-integrity-guard-20261117.js?v=2&look=5" defer></script>
+<script src="/assets/analyst-ratings.js?v=20261110-1&look=5" defer></script>
 </body>
 </html>

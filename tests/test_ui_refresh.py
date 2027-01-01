@@ -12,10 +12,11 @@ BUNDLE = ASSETS / "app-ticker-fix-20261015.js"
 
 
 class UiRefreshTests(unittest.TestCase):
-    def test_home_order_is_news_then_search_then_radar(self):
+    def test_home_order_is_banner_news_indices_market_state_then_search(self):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-        marks = ['id="tab-dashboard"', 'id="sasMarketPulse"', 'class="sas-command-center"',
-                 'id="sasRadarCommandCenter"', 'id="sasMarketIndicesTrack"', 'id="sasOpenCountdown"', 'id="tab-search"']
+        marks = ['class="terminal-hero-banner"', 'id="tab-dashboard"', 'id="sasMarketPulse"',
+                 'id="sasMarketIndicesTrack"', 'id="sasOpenCountdown"', 'class="sas-command-center"',
+                 'id="sasRadarCommandCenter"', 'id="tab-search"']
         positions = [html.index(mark) for mark in marks]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("/assets/saspro-refresh-20270101.css", html)
@@ -39,6 +40,11 @@ class UiRefreshTests(unittest.TestCase):
         self.assertIn("/assets/saspro-home-banner-20270101.webp", html)
         self.assertTrue((ASSETS / "saspro-home-banner-20270101.webp").is_file())
         self.assertIn("uploadedAt>Number(hero.dataset.mediaSince", BUNDLE.read_text(encoding="utf-8"))
+
+    def test_radar_status_respects_exchange_holidays(self):
+        self.assertIn("window.sasIsMarketHoliday=isHoliday", BUNDLE.read_text(encoding="utf-8"))
+        cycle = (ASSETS / "radar-cycle-20261020.js").read_text(encoding="utf-8")
+        self.assertLess(cycle.index("sasIsMarketHoliday"), cycle.index("key:'open'"))
 
     def test_analysis_has_no_embedded_chart(self):
         script = BUNDLE.read_text(encoding="utf-8")
