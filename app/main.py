@@ -56,6 +56,9 @@ async def _quote_for_current_session(symbol: str):
     status = market_status()
     session = str(status.get("session") or "closed")
     prefer_extended = session in {"premarket", "afterhours", "night"}
+    # Prices do not move while the exchange is closed, so a second pass over every
+    # provider only adds delay. The caller falls back to the last observed close.
+    attempts = 1 if session in {"holiday", "weekend", "closed"} else 2
     key = (str(symbol or "").upper().strip(), session)
 
     def cached_quote():
@@ -81,7 +84,7 @@ async def _quote_for_current_session(symbol: str):
 
         result = None
         # Keep the existing provider fallback/retry behavior unchanged.
-        for attempt in range(2):
+        for attempt in range(attempts):
             try:
                 candidate = await quote(key[0], prefer_extended=prefer_extended)
                 if isinstance(candidate, dict) and candidate.get("price"):
@@ -97,7 +100,7 @@ async def _quote_for_current_session(symbol: str):
                     "STOCK_QUOTE_RESCAN symbol=%s session=%s attempt=%s error=%s",
                     key[0], session, attempt + 1, type(exc).__name__,
                 )
-            if attempt == 0:
+            if attempt + 1 < attempts:
                 await asyncio.sleep(0.35)
 
         if isinstance(result, dict) and result.get("price"):
@@ -4026,13 +4029,15 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
                 }
         return cached
 
-    # الشرعية طبقة مستقلة وسريعة؛ فشلها لا يعطل التحليل الفني.
-    try:
-        shariah_result = await asyncio.wait_for(check_shariah(symbol), timeout=10.0)
-    except Exception as exc:
-        shariah_result = {"symbol": symbol, "status": "unknown", "status_ar": "غير واضح / يحتاج تحقق",
-                          "verified": False, "message": "تعذر التحقق الآن؛ لم يتم تأليف أي نتيجة.",
-                          "sources": [], "error": type(exc).__name__}
+    # Each stage is bounded and independent stages run together, so one slow provider
+    # cannot push the whole response past the Mini App's 60-second request window.
+    async def _shariah():
+        try:
+            return await asyncio.wait_for(check_shariah(symbol), timeout=10.0)
+        except Exception as exc:
+            return {"symbol": symbol, "status": "unknown", "status_ar": "غير واضح / يحتاج تحقق",
+                    "verified": False, "message": "تعذر التحقق الآن؛ لم يتم تأليف أي نتيجة.",
+                    "sources": [], "error": type(exc).__name__}
 
     # PanWatch's optional agent can take longer than the Mini App request window.
     # Keep the SAS/targets/quote path independent: a slow external agent must never
@@ -4042,23 +4047,6 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             return await asyncio.wait_for(analyze(symbol), timeout=6.0)
         except Exception as exc:
             return exc
-
-    results = await asyncio.gather(
-        _optional_agent_analysis(),
-        shared_technical_targets(symbol),
-        _quote_for_current_session(symbol),
-        return_exceptions=True,
-    )
-    result, targets, q = results
-
-    if isinstance(targets, Exception) or not isinstance(targets, dict):
-        targets = {"status": "error", "targets": [], "error": (
-            f"{type(targets).__name__}: {targets}" if isinstance(targets, Exception)
-            else "technical_targets returned an invalid payload"
-        )}
-    if isinstance(q, Exception) or not isinstance(q, dict):
-        q = {"symbol": symbol, "price": None, "change_pct": None, "source": "unavailable",
-             "error": f"{type(q).__name__}: {q}"}
 
     # الأخبار والأساسيات تُجمع دائمًا؛ غيابها لا يمنع التحليل الفني.
     # GlobeNewswire enrichment is optional, exact-ticker-only, and never blocks analysis.
@@ -4078,14 +4066,38 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             logger.warning("SEC company enrichment failed symbol=%s error=%s", symbol, type(exc).__name__)
             return {"available": False, "status": "error", "filings": [], "fundamentals": {"available": False, "metrics": {}}}
 
-    news, fundamentals, tipranks_data, globe_release, sec_company_data = await asyncio.gather(
-        company_news(symbol, days=3, include_marketaux=True),
-        company_fundamentals(symbol),
-        tipranks_analysis(symbol),
+    (
+        result, targets, q, shariah_result,
+        news, fundamentals, tipranks_data, globe_release, sec_company_data,
+    ) = await asyncio.gather(
+        _optional_agent_analysis(),
+        asyncio.wait_for(shared_technical_targets(symbol), timeout=22.0),
+        asyncio.wait_for(_quote_for_current_session(symbol), timeout=18.0),
+        _shariah(),
+        asyncio.wait_for(company_news(symbol, days=3, include_marketaux=True), timeout=15.0),
+        asyncio.wait_for(company_fundamentals(symbol), timeout=12.0),
+        asyncio.wait_for(tipranks_analysis(symbol), timeout=12.0),
         _globenewswire_company_release(),
         _sec_company_data(),
         return_exceptions=True,
     )
+
+    if isinstance(targets, Exception) or not isinstance(targets, dict):
+        targets = {"status": "error", "targets": [], "error": (
+            f"{type(targets).__name__}: {targets}" if isinstance(targets, Exception)
+            else "technical_targets returned an invalid payload"
+        )}
+    if isinstance(q, Exception) or not isinstance(q, dict):
+        q = {"symbol": symbol, "price": None, "change_pct": None, "source": "unavailable",
+             "error": f"{type(q).__name__}: {q}"}
+    # If the quote provider failed but OHLCV analysis produced a valid last close,
+    # promote that observed close so the Mini App never shows a false "no data" state.
+    if not q.get("price") and targets.get("price"):
+        q["price"] = targets.get("price")
+        q["is_last_close"] = True
+        q["source"] = q.get("source") if q.get("source") not in {None, "unavailable"} else "OHLCV analysis"
+        q.pop("error", None)
+
     if isinstance(news, Exception):
         news = []
     if isinstance(fundamentals, Exception):
@@ -4124,19 +4136,21 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         tipranks_data = {**tipranks_data, "summary": "", "signal": "غير واضح"}
     
     # طبقة AI تفسيرية فقط. إذا لم توجد أخبار موثقة فلا نختلق تفسيرًا.
-    ai_result = {}
-    try:
-        from .ai_radar import analyze_stock
-        ai_result = await analyze_stock(
-            symbol,
-            company=fundamentals,
-            news=news,
-            fundamentals=fundamentals,
-            market={"change_pct": q.get("change_pct"), "price": q.get("price")},
-            tipranks=tipranks_data,
-        )
-    except Exception as exc:
-        ai_result = {"enabled": False, "status": "provider_error", "error": str(exc)[:300]}
+    async def _ai_layer():
+        try:
+            from .ai_radar import analyze_stock
+            return await asyncio.wait_for(analyze_stock(
+                symbol,
+                company=fundamentals,
+                news=news,
+                fundamentals=fundamentals,
+                market={"change_pct": q.get("change_pct"), "price": q.get("price")},
+                tipranks=tipranks_data,
+            ), timeout=16.0)
+        except Exception as exc:
+            return {"enabled": False, "status": "provider_error", "error": f"{type(exc).__name__}: {exc}"[:300]}
+
+    ai_task = asyncio.create_task(_ai_layer())
 
     # إذا كانت طبقة التحليل الفني الخارجية فارغة، نحتفظ بها كبيانات إضافية
     # ولا نجعلها شرطًا لعرض السعر/المستويات/الخلاصة الفنية.
@@ -4149,7 +4163,9 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         # استخدم نفس محرك التصنيف الموجود في التحليل الخاص حتى تكون
         # خلاصة Mini App متطابقة مع منطق SAS PRO في الخاص.
         from .scanner import classify_sas
-        classification = await classify_sas(symbol, q, allow_twelve_fallback=True)
+        classification = await asyncio.wait_for(
+            classify_sas(symbol, q, allow_twelve_fallback=True), timeout=20.0,
+        )
         if isinstance(classification, Exception):
             exc = classification
             logger.error(
@@ -4183,6 +4199,8 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
             "pass": False,
         }
 
+    ai_result = await ai_task
+
     # FCC reviewer: طبقة مراجعة اختيارية بعد اجتياز SAS، وليست بوابة للرادار.
     fcc_review = {"available": False, "status": "not_called"}
     try:
@@ -4215,19 +4233,13 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
                     if isinstance(item, dict) and item.get("headline")
                 ],
             }
-            fcc_review = await review_stock(symbol, evidence)
+            fcc_review = await asyncio.wait_for(review_stock(symbol, evidence), timeout=8.0)
     except Exception:
         fcc_review = {"available": False, "status": "provider_error"}
 
     targets["fcc_review"] = fcc_review
 
     # خلاصة فنية محلية مبنية فقط على البيانات الموجودة، بدون اختراع خبر أو سعر.
-    # If the quote provider failed but OHLCV analysis produced a valid last close,
-    # promote that observed close so the Mini App never shows a false "no data" state.
-    if not q.get("price") and targets.get("price"):
-        q["price"] = targets.get("price")
-        q["source"] = q.get("source") if q.get("source") not in {None, "unavailable"} else "OHLCV analysis"
-        q.pop("error", None)
 
     entry = targets.get("price") or q.get("price")
     stop = targets.get("exit") or targets.get("stop")
@@ -4279,7 +4291,10 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         news_for_display.append(display_item)
     # Translate verified headlines/summaries into Arabic without changing source URLs.
     try:
-        translated_news = await translate_stock_news(symbol, news_for_display)
+        try:
+            translated_news = await asyncio.wait_for(translate_stock_news(symbol, news_for_display), timeout=9.0)
+        except asyncio.TimeoutError:
+            translated_news = []
         analysis_payload["news_summaries"] = translated_news
 
         # The Mini App renders targets["news_items"], not ai_analysis.news_summaries.

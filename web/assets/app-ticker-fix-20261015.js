@@ -1806,7 +1806,7 @@ async function analyzeSymbol(){
  const computedRR=Number.isFinite(entry)&&Number.isFinite(stop)&&Number.isFinite(target1)&&entry>stop&&target1>entry?((target1-entry)/(entry-stop)):null;
  const notice=partial
    ? '<div class="partial-note">🟡 بيانات السعر أو المستويات غير مكتملة من المصدر. لم يتم تخمين أي قيمة.</div>'
-   : (!aiAvailable ? '<div class="partial-note">ℹ️ تحليل AI غير متاح حاليًا؛ تم عرض الخلاصة الفنية من بيانات السهم.</div>' : '');
+   : '';
  const rr=computedRR!=null?computedRR.toFixed(2):(tech.risk_reward!=null?Number(tech.risk_reward).toFixed(2):'—');
  const recommendation=(partial||!Number.isFinite(entry)||!Number.isFinite(stop)||!Number.isFinite(target1)||entry<=stop||target1<=entry) ? '⚪ الحالة: البيانات غير مكتملة؛ راقب فقط حتى تتأكد الأسعار والمستويات.' : ((Number(rr)<1||Boolean(tech.risk_reward_warning)) ? '🔴 الحالة: المخاطرة مرتفعة مقارنة بالهدف؛ لا تدخل الآن.' : (Number(q.change_pct)>10 ? '🟡 الحالة: السهم ارتفع بسرعة؛ تجنب المطاردة وانتظر إعادة اختبار.' : (Number(tech.score||0)>=70 ? '🟢 الحالة: إعداد فني جيد للمراقبة؛ انتظر تأكيد الاختراق والسيولة.' : '🟡 الحالة: مراقبة فقط؛ التأكيد الفني غير كافٍ بعد.')));
  const summary=ai.key_takeaway||ai.headline_summary||'لا توجد خلاصة موثقة متاحة حاليًا.';
@@ -3280,6 +3280,7 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
  function fmtChange(value){if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return {text:'—',cls:'neutral'};const n=Number(value);return {text:(n>0?'+':'')+n.toFixed(2)+'%',cls:n>0?'up':n<0?'down':'neutral'};}
  function ago(stamp){const n=Number(stamp||0);if(!n)return 'وقت النشر غير متاح';const d=Math.max(0,Math.floor(Date.now()/1000-n));if(d<60)return 'قبل لحظات';if(d<3600)return 'قبل '+Math.floor(d/60)+' دقيقة';if(d<86400)return 'قبل '+Math.floor(d/3600)+' ساعة';return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short'}).format(new Date(n*1000));}
  function newsCategory(item){const s=(String(item.category||'')+' '+String(item.headline||'')+' '+String(item.translated_headline||'')).toLowerCase();if(/federal|fed |fomc|powell|interest rate|الفيدرالي|الفائدة|جيروم باول|قرار الفائدة/.test(s))return {label:'الفيدرالي والفائدة',cls:'fed'};if(/inflation|cpi|ppi|jobs report|payroll|gdp|التضخم|الوظائف|الناتج المحلي/.test(s))return {label:'الاقتصاد',cls:''};if(/earnings|revenue|quarter|profit|نتائج|أرباح|إيرادات/.test(s))return {label:'الأرباح',cls:''};if(/nasdaq|s&p|dow|stock|market|shares|أسهم|السوق/.test(s))return {label:'السوق والأسهم',cls:''};return {label:'أخبار مؤثرة',cls:''};}
+ function newsCount(n){return n===1?'خبر واحد':n===2?'خبران':n<=10?n+' أخبار':n+' خبرًا';}
  function renderNews(items,fromCache=false){
   const track=$('sasMarketNewsTrack');if(!track)return;
   const hasArabic=value=>/[ء-ي]/u.test(String(value||''));
@@ -3295,7 +3296,7 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
   // An empty reply keeps the cards already on screen, so say that instead of "0 news, updated".
   if(!valid.length&&track.querySelector('.sas-news-lane')){const status=$('sasNewsStatus');if(status)status.textContent='لم تصل أخبار جديدة الآن • المعروض آخر أخبار متاحة';return;}
   const key=valid.map(x=>String(x.url)+'|'+String(x.translated_headline||'')).join('|');
-  if(key===lastNewsKey&&track.querySelector('.sas-news-lane')){const status=$('sasNewsStatus');if(status&&!fromCache)status.textContent=valid.length+' خبرًا • الأخبار محدثة • آخر تحقق '+new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date())+' بتوقيت الرياض';return;}
+  if(key===lastNewsKey&&track.querySelector('.sas-news-lane')){const status=$('sasNewsStatus');if(status&&!fromCache)status.textContent=newsCount(valid.length)+' • الأخبار محدثة • آخر تحقق '+new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date())+' بتوقيت الرياض';return;}
   lastNewsKey=key;
   if(!valid.length){if(track.querySelector('.sas-news-lane'))return;track.innerHTML='<div class="sas-news-empty"><span>◌</span><span>لا تتوفر أخبار سوق موثقة حاليًا. ستتم إعادة المحاولة تلقائيًا.</span></div>';return;}
   if(!fromCache)writeCachedNews(valid);
@@ -3312,7 +3313,7 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
   const duplicateGroup=valid.length>1?'<div class="sas-news-group" aria-hidden="true" inert>'+cards+'</div>':'';
   track.innerHTML='<div class="sas-news-lane'+(valid.length===1?' is-single-news':'')+'"><div class="sas-news-group">'+cards+'</div>'+duplicateGroup+'</div>';
   const newsAnimation=track.querySelector('.sas-news-lane')?.getAnimations?.()[0];if(newsAnimation&&Number.isFinite(animationTime))newsAnimation.currentTime=animationTime;
-  const status=$('sasNewsStatus');if(status)status.textContent=fromCache?valid.length+' خبرًا محفوظًا • جارٍ تحديث الأخبار الآن':valid.length+' خبرًا • ترجمة عربية عند توفرها • آخر تحديث '+new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date())+' بتوقيت الرياض';
+  const status=$('sasNewsStatus');if(status)status.textContent=fromCache?newsCount(valid.length)+' من المحفوظ • جارٍ تحديث الأخبار الآن':newsCount(valid.length)+' • ترجمة عربية عند توفرها • آخر تحديث '+new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date())+' بتوقيت الرياض';
  }
  async function refreshNews(force){
   if(newsBusy||document.visibilityState==='hidden'||$('terminalPage')?.hidden)return;
@@ -3360,8 +3361,9 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
    if(valid && !row?.stale){
     try{localStorage.setItem('saspro_macro_'+meta.cache,JSON.stringify({price,change_pct:rawChange??null,source:source||'مزود البيانات',savedAt:Date.now()}));}catch(e){}
    }
-   const priceText=valid?fmtPrice(price):(row?.source==='unavailable'?'غير متاح':'بانتظار السعر');
-   return '<button type="button" class="sas-index-card '+(!valid?'is-stale':'')+(row?.stale?' is-cached':'')+'" style="--index-tone:'+meta.tone+'" data-sas-index="'+escapeText(label)+'" aria-label="تفاصيل '+label+'"><span class="sas-index-watermark" aria-hidden="true">'+meta.icon+'</span><span class="sas-index-card-top"><span class="sas-index-symbol">'+label+'</span><span class="sas-index-icon market-style-index-icon" aria-hidden="true">'+meta.icon+'</span></span><span class="sas-index-name">'+label+'</span><b class="sas-index-price">'+priceText+'</b><span class="sas-index-change '+change.cls+'">'+(valid?change.text:'لا يتوفر سعر موثّق')+'</span><small>'+escapeText(row?.stale?'آخر سعر موثق محفوظ':(source||'مزود البيانات'))+'</small></button>';
+   // Indices are quoted in points; only gold and bitcoin are dollar prices.
+   const priceText=valid?(label==='GOLD'||label==='BITCOIN'?fmtPrice(price):fmtPrice(price).replace('$','')):(row?.source==='unavailable'?'غير متاح':'بانتظار السعر');
+   return '<button type="button" class="sas-index-card '+(!valid?'is-stale':'')+(row?.stale?' is-cached':'')+'" style="--index-tone:'+meta.tone+'" data-sas-index="'+escapeText(label)+'" aria-label="تفاصيل '+label+'"><span class="sas-index-watermark" aria-hidden="true">'+meta.icon+'</span><span class="sas-index-card-top"><span class="sas-index-symbol">'+label+'</span><span class="sas-index-icon market-style-index-icon" aria-hidden="true">'+meta.icon+'</span></span><b class="sas-index-price">'+priceText+'</b><span class="sas-index-change '+change.cls+'">'+(valid?change.text:'لا يتوفر سعر موثّق')+'</span><small>'+escapeText(row?.stale?'آخر سعر موثق محفوظ':(source||'مزود البيانات'))+'</small></button>';
   }).join('');
   track.innerHTML='<div class="sas-index-lane"><div class="sas-index-group">'+cards+'</div><div class="sas-index-group" aria-hidden="true" inert>'+cards+'</div></div>';
   const indexAnimation=track.querySelector('.sas-index-lane')?.getAnimations?.()[0];if(indexAnimation&&Number.isFinite(animationTime))indexAnimation.currentTime=animationTime;
