@@ -190,7 +190,8 @@ async def _market_movers() -> list[dict]:
 
 async def record_cycle(diagnostics: dict, stocks: list[dict], now: datetime | None = None) -> int:
     """Store first rejections of this scan and keep the highest recorded move of known ones."""
-    now = now or datetime.now(timezone.utc)
+    # SQLite keeps the clock but not the zone, so every stored time must be UTC.
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     entries = collect(diagnostics or {}, stocks or [], await _market_movers())
     day = market_day(now).isoformat()
     added = 0

@@ -3620,9 +3620,14 @@ async def _radar_day(session_date: str) -> dict:
         stocks.sort(key=lambda x: (x["opportunity_status"] == "confirmed", x.get("quality_score") or 0), reverse=True)
         stocks = stocks[:60]
         attach_cached_filings(stocks)
-        from .rejections import strong_rejected
-        async with SessionLocal() as db:
-            rejected = await strong_rejected(db, latest, max(latest, session_date))
+        # An extra list must never take the radar's own stocks down with it.
+        rejected = []
+        try:
+            from .rejections import strong_rejected
+            async with SessionLocal() as db:
+                rejected = await strong_rejected(db, latest, max(latest, session_date))
+        except Exception:
+            logger.exception("Failed to load strong risers that were not accepted")
         return {"session_date": latest, "is_today": is_today, "stocks": stocks, "rejected": rejected}
     except Exception:
         logger.exception("Failed to load the radar day list")
