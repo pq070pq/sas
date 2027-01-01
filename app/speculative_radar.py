@@ -24,7 +24,7 @@ from .config import settings
 from .db import RadarSignal, ScheduledReport, SessionLocal, SpeculativeOpportunity
 from .finviz_intraday_filter import evaluate_intraday_candidate
 from .telegram import send_message
-from .reporting import report_footer, price_text, amount_text, report_clock
+from .reporting import report_footer, riyadh_datetime, price_text, amount_text, report_clock
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ def build_speculative_report(candidate: dict) -> tuple[str | None, dict]:
     if isinstance(related_news, dict) and related_news.get("title") and related_news.get("url"):
         news_date = related_news.get("published")
         if isinstance(news_date, datetime):
-            news_time = news_date.astimezone(ZoneInfo("Asia/Riyadh")).strftime("%Y-%m-%d %H:%M")
+            news_time = riyadh_datetime(news_date)
             news_time += " بتوقيت الرياض"
         elif news_date:
             news_time = "تاريخ الإفصاح " + html.escape(str(news_date))

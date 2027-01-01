@@ -35,8 +35,19 @@ class UnifiedReportingTests(unittest.TestCase):
         joined = "\\n".join(stock_identity(
             "AMBP", price=4.56, updated_at=1797000046,
         ))
-        self.assertIn("2026-12-11 17:40 بتوقيت الرياض", joined)
+        self.assertIn("2026-12-11 5:40 م بتوقيت الرياض", joined)
         self.assertNotIn("1797000046", joined)
+
+    def test_times_use_the_12_hour_clock(self):
+        from datetime import datetime, timezone
+        from app.market_brief import _clock12_text
+        from app.market_calendar import _riyadh_hm
+        from app.reporting import riyadh_datetime
+        at = lambda hour, minute=0: datetime(2027, 1, 4, hour, minute, tzinfo=timezone.utc)
+        self.assertEqual([_riyadh_hm(at(h, m)) for h, m in ((14, 30), (21, 0), (9, 0), (1, 5))], ["5:30 م", "12:00 ص", "12:00 م", "4:05 ص"])
+        self.assertEqual(riyadh_datetime(datetime(2027, 1, 4, 21, 5)), "2027-01-05 12:05 ص")
+        self.assertEqual(_clock12_text("2026-12-31 13:30:00"), "2026-12-31 1:30 م")
+        self.assertEqual(_clock12_text("8:30 AM"), "8:30 AM")
 
     def test_footer_keeps_stock_and_informational_disclaimers_separate(self):
         stock = "\n".join(report_footer(kind="stock", shariah=True))

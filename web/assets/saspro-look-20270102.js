@@ -7,7 +7,7 @@
     const state=panel.dataset.marketState||'closed';
     line.dataset.state=state;
     $('sasToplineState').textContent=$('sasCountdownStateTitle')?.textContent||'';
-    const left=[...($('sasRegularCountdown')?.children||[])].map(x=>x.textContent).join(' و ');
+    const left=$('sasRegularCountdown')?.dataset.left;
     $('sasToplineNext').textContent=state==='open'?'الجلسة الرسمية جارية':left?'الافتتاح بعد '+left:'';
   }
   // The banner belongs to the home tab; the top line takes over on the others.

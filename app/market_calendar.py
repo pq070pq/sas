@@ -86,7 +86,9 @@ def _dt_at(local: datetime, hour: int, minute: int) -> datetime:
 
 
 def _riyadh_hm(value: datetime) -> str:
-    return value.astimezone(DISPLAY_TZ).strftime("%H:%M")
+    """Riyadh time as people read it, e.g. ``5:30 م``. Display only."""
+    local = value.astimezone(DISPLAY_TZ)
+    return f"{local.hour % 12 or 12}:{local:%M} {'ص' if local.hour < 12 else 'م'}"
 
 
 def _next_premarket(local: datetime) -> datetime:

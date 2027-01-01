@@ -23,7 +23,7 @@
    return {key:'night',label:'الفترة الليلية',closed:false};
  }
  window.sasRadarSession=session;
- const clock=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit'});
+ const clock=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true});
  // Writing only on change stops screen readers from announcing the same status every second.
  const put=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text;};
  function paint(){

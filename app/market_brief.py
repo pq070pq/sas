@@ -1,3 +1,4 @@
+import re
 import html
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -17,6 +18,14 @@ ET = ZoneInfo("America/New_York")
 
 INTRO = """🕌 <b>اللهم صلِّ وسلم على نبينا محمد ﷺ</b>
 <b>بسم الله نبدأ</b> 🤲"""
+
+def _clock12_text(value) -> str:
+    """Rewrite the clock inside a provider time such as ``2026-12-31 13:30:00``; leave other text as it is."""
+    def convert(match):
+        hour, minute = int(match.group(1)), match.group(2)
+        return f"{hour % 12 or 12}:{minute} {'ص' if hour < 12 else 'م'}"
+    return re.sub(r"\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b(?!\s*[AaPp][Mm])", convert, str(value))
+
 
 def _fmt_price(value):
     if value is None:
@@ -217,13 +226,13 @@ async def publish_market_brief():
             for item in events[:5]:
                 event = html.escape(str(item.get("event") or item.get("indicator") or "حدث اقتصادي"))
                 actual_time = item.get("time") or item.get("date") or ""
-                time_text = f" — {actual_time} ET" if actual_time else ""
+                time_text = f" — {_clock12_text(actual_time)} ET" if actual_time else ""
                 lines.append(f"• {event}{time_text}")
 
         lines += [
             "",
             "🧭 <b>قراءة الافتتاح</b>",
-            f"⏱️ الافتتاح المنتظم: <b>09:30 ET</b> | قبل الافتتاح بـ <b>{minutes} دقيقة</b>",
+            f"⏱️ الافتتاح المنتظم: <b>9:30 ص بتوقيت نيويورك</b> | قبل الافتتاح بـ <b>{minutes} دقيقة</b>",
             "📌 تعتمد النشرة على آخر البيانات الموثقة قبل الافتتاح، ولا تستبدل الرصد الفني للأسهم.",
         ]
         lines += report_footer(kind="market")
