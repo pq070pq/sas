@@ -34,6 +34,12 @@ class UiRefreshTests(unittest.TestCase):
         css = (ASSETS / "app-ticker-fix-20261015.css").read_text(encoding="utf-8")
         self.assertIn(":is(#sasMarketPulse,#sasHomeIndices) .sas-index-viewport", css)
 
+    def test_home_banner_asset_exists_and_later_uploads_still_win(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("/assets/saspro-home-banner-20270101.webp", html)
+        self.assertTrue((ASSETS / "saspro-home-banner-20270101.webp").is_file())
+        self.assertIn("uploadedAt>Number(hero.dataset.mediaSince", BUNDLE.read_text(encoding="utf-8"))
+
     def test_analysis_has_no_embedded_chart(self):
         script = BUNDLE.read_text(encoding="utf-8")
         for token in ("sasTerminalChart", "embed-widget-advanced-chart", "الشارت التفاعلي"):

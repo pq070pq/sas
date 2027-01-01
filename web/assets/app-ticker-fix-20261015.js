@@ -2293,7 +2293,10 @@ async function loadSiteMedia(){
  const hero=document.querySelector('.terminal-hero-banner > img');
  if(hero){
   if(!hero.dataset.mediaOriginalSrc)hero.dataset.mediaOriginalSrc=hero.getAttribute('src')||'/assets/saspro-banner.webp';
-  hero.src=items.hero?.url||hero.dataset.mediaOriginalSrc;
+  // The bundled banner replaces admin uploads made before it; any later upload wins again.
+  const uploadedAt=Number(String(items.hero?.url||'').split('?v=')[1]||0)/1e6;
+  const heroSrc=items.hero?.url&&uploadedAt>Number(hero.dataset.mediaSince||0)?items.hero.url:hero.dataset.mediaOriginalSrc;
+  if(hero.getAttribute('src')!==heroSrc)hero.src=heroSrc;
  }
  for(const [slot,selector] of Object.entries(SITE_MEDIA_ICON_TARGETS)){
   const elements=document.querySelectorAll(selector);
