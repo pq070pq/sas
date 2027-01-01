@@ -29,6 +29,7 @@ from .market import quote, ticker
 from .panwatch import analyze, technical_targets, shared_technical_targets, ohlcv
 from .news import company_news, company_fundamentals, corporate_events, tipranks_analysis, market_news, _is_relevant_stock_market_news, _newsfilter_market_news
 from .globenewswire import fetch_market_ribbon_news
+from .reporting import riyadh_datetime
 from .sec_filings import attach_cached_filings, latest_filing
 from .db import WatchlistItem
 from .news_translation import translate_stock_news, _mymemory_translate
@@ -1032,7 +1033,7 @@ async def subscription_trial(user=Depends(telegram_user)):
                 user["id"],
                 "🎁 <b>بدأت تجربتك المجانية في SAS PRO</b>\n\n"
                 f"⏳ المدة: <b>{settings.trial_days} أيام</b>\n"
-                f"📅 تنتهي: <b>{result['trial_expires'].strftime('%d/%m/%Y %H:%M')}</b>\n\n"
+                f"📅 تنتهي: <b>{riyadh_datetime(result['trial_expires'])}</b>\n\n"
                 "اضغط «انضمام للقناة» وسيتم قبول طلبك تلقائيًا لأن تجربتك مفعلة.",
                 {"inline_keyboard": [[{"text": "🚀 انضمام لقناة SAS PRO", "url": result["channel_link"]}]]},
             )
@@ -5281,7 +5282,7 @@ async def process_telegram_update(data: dict):
             lines = ["🔐 <b>طلبات إذن الدخول المعلقة</b>", ""]
             for r in rows:
                 name = r.first_name or (f"@{r.username}" if r.username else "بدون اسم")
-                lines.append(f"• #{r.id} — {name} — <code>{r.telegram_id}</code> — {r.requested_at.strftime('%d/%m/%Y %H:%M')}")
+                lines.append(f"• #{r.id} — {name} — <code>{r.telegram_id}</code> — {riyadh_datetime(r.requested_at)}")
             await send_message(chat_id, "\n".join(lines) if len(lines) > 2 else "لا توجد طلبات معلقة.")
             return {"ok": True}
 

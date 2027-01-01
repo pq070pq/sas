@@ -402,7 +402,7 @@ async function loadRadarDailyStats(){
    '<div class="sas-radar-daily-details"><details><summary>📈 تفاصيل النتائج وسلامة التشغيل</summary><div class="sas-radar-daily-detail-grid"><span>قائمة الفرز الأولية <b>'+num(s.shortlist)+'</b></span><span>الإشارات الفريدة <b>'+num(s.unique_signals)+'</b></span><span>دورات مكتملة <b>'+num(s.completed_runs)+'</b></span><span>دورات متعثرة <b>'+num(s.failed_runs)+'</b></span><span>نتائج مكتملة <b>'+num(s.completed_outcomes)+'</b></span><span>نتائج غير محققة <b>'+num(s.failed_outcomes)+'</b></span><span>فرص ما زالت نشطة <b>'+num(s.active_outcomes)+'</b></span><span>وقت الرصد التراكمي <b>'+num(s.duration_seconds)+' ث</b></span></div></details></div>'+
    (rejectionRows.length?'<div class="sas-radar-daily-rejections"><b>أبرز أسباب الاستبعاد</b>'+rejectionRows.map(([k,v])=>'<div class="sas-radar-daily-rejection"><span>'+esc(k)+'</span><div><i style="width:'+Math.max(3,Math.min(100,(Number(v)||0)/maxReject*100))+'%"></i></div><strong>'+num(v)+'</strong></div>').join('')+'</div>':'')+
    '<div class="sas-radar-daily-opportunities-wrap"><b>⭐ أبرز الفرص في آخر دورة محفوظة</b>'+(opportunities.length?opportunities.slice(0,5).map(formatOpportunity).join(''):'<p>لا توجد فرص مسجلة في آخر دورة.</p>')+'</div>'+
-   '<p class="sas-radar-daily-foot">آخر دورة محفوظة: '+esc(data.last_finished_at?new Date(data.last_finished_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}):'غير متاح')+' • الأرقام مجمعة لدورات الرصد وليست عدد أسهم فريدة إلا حيث ذُكر ذلك صراحة.</p>';
+   '<p class="sas-radar-daily-foot">آخر دورة محفوظة: '+esc(data.last_finished_at?new Date(data.last_finished_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',hour12:true}):'غير متاح')+' • الأرقام مجمعة لدورات الرصد وليست عدد أسهم فريدة إلا حيث ذُكر ذلك صراحة.</p>';
   content?.querySelectorAll('[data-metric]').forEach(el=>el.addEventListener('click',()=>{content.querySelectorAll('.sas-radar-daily-metric').forEach(x=>x.classList.remove('is-selected'));el.classList.add('is-selected');const detail=content.querySelector('.sas-radar-daily-details details');if(detail){detail.open=true;detail.scrollIntoView({behavior:'smooth',block:'nearest'});}}));
  }catch(e){if(status)status.textContent='تعذر تحميل التقرير: '+String(e?.message||'خطأ غير معروف')+' — اضغط تحديث للمحاولة مجددًا.';}
  finally{radarDailyStatsBusy=false;if(refresh)refresh.disabled=false;}
@@ -423,7 +423,7 @@ async function loadRadarLearning(force=false){
    const samples=n(p.samples),wins=n(p.wins),losses=n(p.losses);
    const rate=Math.max(0,Math.min(100,n(p.win_rate)*100));
    const confidence=samples<20?'منخفضة — عينات غير كافية':samples<50?'متوسطة':'أعلى نسبيًا';
-   const updated=p.updated_at?new Date(p.updated_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}):'لم تُسجّل دورة تعلّم بعد';
+   const updated=p.updated_at?new Date(p.updated_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',hour12:true}):'لم تُسجّل دورة تعلّم بعد';
    const sessions=p.session_stats&&typeof p.session_stats==='object'?Object.entries(p.session_stats):[];
    panel.innerHTML='<div class="sas-learning-head"><b>🧠 تعلّم الرادار</b><span>قراءة من قاعدة البيانات • دون طلب أسعار جديد</span></div>'+
     '<div class="sas-learning-metrics">'+
@@ -597,10 +597,10 @@ function renderDashboard(d){
  const nightCountdown=nightPending && Number.isFinite(nightMinutes)
   ? ' — يفتح بعد '+Math.max(0,Math.ceil(nightMinutes))+' دقيقة'
   : '';
- const nextPremarket=market.next_premarket_riyadh||'11:00';
- const regularOpen=market.regular_open_riyadh||'16:30';
- const regularClose=market.regular_close_riyadh||'23:00';
- const afterClose=market.afterhours_close_riyadh||'03:00';
+ const nextPremarket=market.next_premarket_riyadh||'11:00 ص';
+ const regularOpen=market.regular_open_riyadh||'4:30 م';
+ const regularClose=market.regular_close_riyadh||'11:00 م';
+ const afterClose=market.afterhours_close_riyadh||'3:00 ص';
  const scheduleNight=document.getElementById('sasScheduleNight');
  const scheduleNightET=document.getElementById('sasScheduleNightET');
  const schedulePre=document.getElementById('sasSchedulePre');
@@ -673,7 +673,7 @@ function renderDashboard(d){
  const sessionLabelEl=document.getElementById('sasSessionLabel');
  const marketClockEl=document.getElementById('sasMarketClock');
  const clockZone=window.__sasClockZone||'Asia/Riyadh';
- const clockLocaleTime=(zone)=>new Date().toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+ const clockLocaleTime=(zone)=>new Date().toLocaleTimeString('ar-SA-u-nu-latn',{timeZone:zone,hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true});
  if(marketClockEl)marketClockEl.textContent=clockLocaleTime(clockZone);
  if(headline)headline.textContent=session==='regular'?'السوق الأمريكي مفتوح':premarket?'السوق قبل الافتتاح':session==='afterhours'?'التداول بعد الإغلاق':session==='night'?'التداول الليلي':nightPending?'التداول الليلي يفتح قريبًا':'السوق الأمريكي مغلق';
 
@@ -1032,7 +1032,7 @@ async function runRadar(show=true){
   terminalState.preliminaryRadar=(Array.isArray(d.preliminary_stocks)?d.preliminary_stocks:[]).filter(stock=>stock&&String(stock.symbol||'').trim()).slice(0,12).map(stock=>({...stock,_radar_preliminary_candidate:true}));
   try{localStorage.setItem('saspro_radar_snapshot',JSON.stringify(terminalState.radar));localStorage.setItem('saspro_preliminary_radar_snapshot',JSON.stringify({session_date:d.session_date||currentUsSessionDate,saved_at:Date.now(),stocks:terminalState.preliminaryRadar}));}catch(e){console.warn('SAS PRO radar snapshot not cached:',e?.message||e);}
   const diag=d.diagnostics||{};
-  const nextPremarket=d.next_premarket_riyadh||'11:00';
+  const nextPremarket=d.next_premarket_riyadh||'11:00 ص';
   const mode=d.historical
    ? '🗂️ آخر رصد محفوظ'
    : d.session==='premarket'
@@ -2068,8 +2068,8 @@ function drawChart(candles,attempt=0){
  if(hasOHLC&&rows.some(x=>Number.isFinite(x.v)&&x.v>0)){const maxV=Math.max(...rows.map(x=>Number.isFinite(x.v)?x.v:0)),base=h-8,volH=23;rows.forEach((x,i)=>{if(!Number.isFinite(x.v)||x.v<=0)return;const px=12+i*step+step/2,open=Number.isFinite(x.o)?x.o:x.c;ctx.fillStyle=x.c>=open?'rgba(38,217,160,.55)':'rgba(255,101,122,.55)';ctx.fillRect(px-bodyW/2,base-(x.v/maxV)*volH,bodyW,(x.v/maxV)*volH);});}
  ctx.fillStyle='#f0eee8';ctx.font='bold 11px sans-serif';ctx.textAlign='right';ctx.fillText('آخر إغلاق: $'+money(rows[rows.length-1].c),w-8,14);
 }
-function formatTime(v){return v?new Date(v).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):'—';}
-function formatDateTime(v){return v?new Date(v).toLocaleString('ar-SA',{weekday:'long',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
+function formatTime(v){return v?new Date(v).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit',hour12:true}):'—';}
+function formatDateTime(v){return v?new Date(v).toLocaleString('ar-SA',{weekday:'long',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:true}):'—';}
 function formatSessionDate(v){return v?new Date(v+'T12:00:00Z').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'2-digit',day:'2-digit'}):'—';}
 function renderAccount(){
  const exp=me.expires_at||me.trial_expires; document.getElementById('accountCards').innerHTML='<div><small>الحالة</small><b>🟢 فعال</b></div><div><small>الباقة</small><b>'+escHtml(me.user?.plan||'SAS PRO')+'</b></div><div><small>الانتهاء</small><b>'+escHtml(exp?fmtDate(exp):'—')+'</b></div>';
@@ -2392,7 +2392,7 @@ async function loadDeployStatus(){
   const ok=d.conclusion==='success';
   const icon=running?'🟡':(ok?'🟢':'🔴');
   const label=running?'قيد التنفيذ':(ok?'تم النشر بنجاح':(d.conclusion==='failure'?'فشل النشر':'غير معروف'));
-  el.innerHTML='<div class="deploy-state"><b>'+icon+' '+label+'</b><span>Run #'+esc(d.run_number||'—')+' • محاولة '+esc(d.attempt||'—')+'</span><span>Commit: '+esc(d.sha||'—')+'</span><small>آخر تحديث: '+(d.updated_at?new Date(d.updated_at).toLocaleString('ar-SA'):'—')+'</small></div>';
+  el.innerHTML='<div class="deploy-state"><b>'+icon+' '+label+'</b><span>Run #'+esc(d.run_number||'—')+' • محاولة '+esc(d.attempt||'—')+'</span><span>Commit: '+esc(d.sha||'—')+'</span><small>آخر تحديث: '+(d.updated_at?new Date(d.updated_at).toLocaleString('ar-SA',{hour12:true}):'—')+'</small></div>';
  }catch(e){const el=document.getElementById('deployStatus');if(el)el.innerHTML='<div class="fatal">'+esc(e.message)+'</div>';}
 }
 function openDeployActions(){
@@ -2538,7 +2538,7 @@ async function loadAdminNewsPreview(){
   const items=Array.isArray(data)?data:(Array.isArray(data?.items)?data.items:[]);
   const valid=items.filter(n=>n&&safeNewsUrl(n.url)&&String(n.headline||'').trim()).sort((a,b)=>Number(b.datetime||0)-Number(a.datetime||0));
   box.innerHTML=renderNewsItems(valid,12);
-  if(status)status.textContent=valid.length+' خبر موثق • '+new Date().toLocaleTimeString('ar-SA',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit'})+' الرياض';
+  if(status)status.textContent=valid.length+' خبر موثق • '+new Date().toLocaleTimeString('ar-SA',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hour12:true})+' الرياض';
  }catch(e){
   box.innerHTML='<div class="empty-state">تعذر تحميل الأخبار: '+escHtml(e?.message||'خطأ غير معروف')+'</div>';
   if(status)status.textContent='تعذر التحديث';
@@ -2551,7 +2551,7 @@ function renderAdminHealth(items){
  if(!list||!summary)return;
  const bad=items.filter(x=>x.level==='error').length;
  const warn=items.filter(x=>x.level==='warn').length;
- updated.textContent='آخر فحص: '+new Date().toLocaleTimeString('ar-SA');
+ updated.textContent='آخر فحص: '+new Date().toLocaleTimeString('ar-SA',{hour12:true});
  const info=items.filter(x=>x.level==='info').length;
  if(!bad&&!warn){
   summary.innerHTML='<div class="admin-system-ok"><b>🟢 النظام سليم</b><small>'+(
@@ -2827,12 +2827,12 @@ async function loadStarsWallet(){
  try{
   const [b,t]=await Promise.all([api('/api/admin/stars/balance'),api('/api/admin/stars/transactions')]);
   document.getElementById('starsBalance').textContent=(Number(b.balance||0).toLocaleString('en-US'))+' ⭐';
-  document.getElementById('starsUpdated').textContent=new Date().toLocaleTimeString('ar-SA');
+  document.getElementById('starsUpdated').textContent=new Date().toLocaleTimeString('ar-SA',{hour12:true});
   const rows=t.transactions||[];
   document.getElementById('starsTransactions').innerHTML=rows.length?rows.map(x=>{
    const amount=Number(x.amount||0);
    const incoming=amount>=0;
-   const date=x.date?new Date(Number(x.date)*1000).toLocaleString('ar-SA'):'—';
+   const date=x.date?new Date(Number(x.date)*1000).toLocaleString('ar-SA',{hour12:true}):'—';
    const id=esc(x.id||'');
    const partner=incoming?(x.source?.type||'دفع/إيراد'):(x.receiver?.type||'سحب/مصروف');
    return '<div class="stars-row"><div><b>'+(incoming?'➕':'➖')+' '+Math.abs(amount).toLocaleString('en-US')+' ⭐</b><small>'+esc(partner)+' — '+date+'</small></div><code>'+id+'</code></div>';
@@ -2859,7 +2859,7 @@ async function loadAdminTerms(){
   if(summary)summary.innerHTML='<b>'+accepted.toLocaleString('en-US')+'</b><span>موافقون • الإجمالي: '+total.toLocaleString('en-US')+' • النسخة الحالية: '+esc(d.terms_version||'—')+'</span>';
   if(list)list.innerHTML=rows.length?rows.map(u=>{
    const name=[u.first_name,u.last_name].filter(Boolean).join(' ')||'بدون اسم';
-   const date=u.accepted_at?new Date(u.accepted_at).toLocaleString('ar-SA'):'—';
+   const date=u.accepted_at?new Date(u.accepted_at).toLocaleString('ar-SA',{hour12:true}):'—';
    const ver=u.terms_version||'—';
    return '<article class="terms-admin-row"><div class="terms-admin-avatar">✅</div><div class="terms-admin-main"><b>'+esc(name)+'</b><small>'+(u.username?'@'+esc(u.username)+' • ':'')+'Telegram ID: '+esc(u.telegram_id)+'</small><span class="terms-ok">موافق على الشروط</span><small>النسخة: '+esc(ver)+' • التاريخ: '+esc(date)+'</small></div></article>';
   }).join(''):'<div class="empty-state">لا توجد بيانات مستخدمين حتى الآن.</div>';
@@ -2951,7 +2951,7 @@ async function openSubscriberStatus(state){
 function renderSubscriberRow(u){
  const name=[u.first_name,u.last_name].filter(Boolean).join(' ')||'بدون اسم';
  const username=u.username?'@'+u.username:'بدون Username';
- const expires=u.expires_at?new Date(u.expires_at).toLocaleString('ar-SA'):'بدون انتهاء';
+ const expires=u.expires_at?new Date(u.expires_at).toLocaleString('ar-SA',{hour12:true}):'بدون انتهاء';
  const plan=u.plan||'—';
  return '<article class="subscriber-real-row">'+
   '<div class="subscriber-real-avatar">'+(u.source==='subscription'?'💎':u.source==='trial'?'🎁':u.source==='free'?'♾️':'⏳')+'</div>'+
@@ -3086,7 +3086,7 @@ async function loadSubscriptionAlerts(){
    const name=esc(u.name||u.username||u.telegram_id);
    const remaining=Number(u.days_left);
    const due=remaining<=1?'ينتهي اليوم أو خلال 24 ساعة':remaining+' أيام متبقية';
-   const expiry=u.expires_at?new Date(u.expires_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}):'—';
+   const expiry=u.expires_at?new Date(u.expires_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',hour12:true}):'—';
    return '<article class="subscriber-real-row"><div class="subscriber-real-avatar">⏰</div><div class="subscriber-real-main"><b>'+name+'</b><small>Telegram ID: '+Number(u.telegram_id)+' • '+esc(u.kind)+'</small><span>'+due+'</span><small>تاريخ الانتهاء: '+esc(expiry)+'</small></div><button class="subscriber-real-action" onclick="openSubscriberActions('+Number(u.telegram_id)+')">إدارة</button></article>';
   }).join(''):'<div class="empty-state">✅ لا توجد اشتراكات تنتهي خلال الأيام السبعة القادمة.</div>';
  }catch(e){panel.innerHTML='<div class="fatal">تعذر تحميل تنبيهات الانتهاء: '+esc(e.message)+'</div>';}
@@ -3185,10 +3185,17 @@ startSASMediaAutoRefresh();
    for(let n=0;n<12;n++){const d=new Date(base+n*86400000);const dow=d.getUTCDay();if(dow===0||dow===6||isHoliday(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()))continue;const target=zonedTimeToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),hour,minute);if(target>now.getTime())return target;}
    return now.getTime()+86400000;
  }
- function dur(ms){let s=Math.max(0,Math.floor(ms/1000));const days=Math.floor(s/86400);s%=86400;const hh=Math.floor(s/3600);s%=3600;const mm=Math.floor(s/60),ss=s%60;const pad=n=>String(n).padStart(2,'0');const clock=pad(hh)+':'+pad(mm)+':'+pad(ss);return (days?'<span class="sas-countdown-days">'+days+' '+(days===1?'يوم':'أيام')+'</span>':'')+'<span class="sas-countdown-clock" dir="ltr">'+clock+'</span>';}
+ // Time left in words: digits like 17:09:56 read as a 24-hour clock.
+ const unit=(n,one,two,few,many)=>n===1?one:n===2?two:n>=3&&n<=10?n+'\u00a0'+few:n+'\u00a0'+many;
+ function timeLeft(ms,after){
+   const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=after?'ين':'ان';
+   const days=d?unit(d,'يوم','يوم'+x,'أيام','يومًا'):'',hours=h?unit(h,'ساعة','ساعت'+x,'ساعات','ساعة'):'',minutes=m?unit(m,'دقيقة','دقيقت'+x,'دقائق','دقيقة'):'';
+   return {days,clock:[hours,minutes].filter(Boolean).join(' و')||(d?'':'أقل من دقيقة'),short:(d?[days,hours]:[hours,minutes]).filter(Boolean).join(' و')||'أقل من دقيقة'};
+ }
+ function dur(ms){const t=timeLeft(ms);return (t.days?'<span class="sas-countdown-days">'+t.days+'</span>':'')+(t.clock?'<span class="sas-countdown-clock" dir="rtl">'+t.clock+'</span>':'');}
  function arDate(ms){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));}
  function arTime(ms){return new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(ms));}
- function openingDateTime(ms){return '<span class="sas-opening-date" dir="rtl">'+arDate(ms)+'</span><span class="sas-opening-time"><bdi dir="ltr">'+arTime(ms)+'</bdi> • بتوقيت الرياض</span>';}
+ function openingDateTime(ms){return '<span class="sas-opening-date" dir="rtl">'+arDate(ms)+'</span><span class="sas-opening-time"><bdi dir="rtl">'+arTime(ms)+'</bdi> • بتوقيت الرياض</span>';}
  function marketPhase(now){
    const p=fmtParts(now),day=String(p.weekday||'').toLowerCase();
    const mins=Number(p.hour)*60+Number(p.minute);
@@ -3203,7 +3210,7 @@ startSASMediaAutoRefresh();
    const now=new Date(), pre=nextOpening(now,4,0), regular=nextOpening(now,9,30);
    const pe=document.getElementById('sasPreCountdown'),re=document.getElementById('sasRegularCountdown');
    if(!pe||!re)return;
-   pe.innerHTML=dur(pre-now.getTime());re.innerHTML=dur(regular-now.getTime());
+   pe.innerHTML=dur(pre-now.getTime());re.innerHTML=dur(regular-now.getTime());re.dataset.left=timeLeft(regular-now.getTime(),true).short;
    const pd=document.getElementById('sasPreCountdownLabel'),rd=document.getElementById('sasRegularCountdownLabel');
    if(pd)pd.textContent=pre-now.getTime()<1000?'بدأ وقت ما قبل الافتتاح':'متبقي على بداية ما قبل الافتتاح';
    if(rd)rd.textContent=regular-now.getTime()<1000?'بدأت الجلسة الرسمية':'متبقي على افتتاح الجلسة الرسمية';
@@ -3224,7 +3231,7 @@ startSASMediaAutoRefresh();
    if(strip){strip.classList.remove('is-open','is-pre','is-closed','is-after','is-night');strip.classList.add(phase==='open'?'is-open':phase==='pre'?'is-pre':phase==='after'?'is-after':phase==='night'?'is-night':'is-closed');strip.dataset.marketState=phase;}
    if(headline)headline.textContent=phase==='open'?'السوق الأمريكي مفتوح':phase==='pre'?'السوق الأمريكي قبل الافتتاح':phase==='after'?'التداول بعد الإغلاق':'السوق الأمريكي مغلق';
    const sub=document.getElementById('sasMarketSubline');
-   if(sub)sub.textContent=phase==='closed'?'السوق مغلق حاليًا • موعد ما قبل الافتتاح 04:00 نيويورك':phase==='pre'?'فترة ما قبل الافتتاح • بتوقيت نيويورك':phase==='night'?'التداول الليلي • خارج الجلسة الرسمية':'التوقيت حسب بورصة نيويورك • جميع المواعيد بتوقيت الرياض';
+   if(sub)sub.textContent=phase==='closed'?'السوق مغلق حاليًا • موعد ما قبل الافتتاح 4:00 ص بتوقيت نيويورك':phase==='pre'?'فترة ما قبل الافتتاح • بتوقيت نيويورك':phase==='night'?'التداول الليلي • خارج الجلسة الرسمية':'التوقيت حسب بورصة نيويورك • جميع المواعيد بتوقيت الرياض';
    const session=document.getElementById('sasSessionLabel');
    if(session)session.textContent=phase==='open'?'الجلسة الرسمية مفتوحة':phase==='pre'?'ما قبل الافتتاح':phase==='after'?'بعد الإغلاق':phase==='night'?'التداول الليلي':'مغلق — لا يوجد تداول';
    document.querySelectorAll('[data-countdown]').forEach(b=>{const active=b.dataset.countdown===selected;b.classList.toggle('is-selected',active);b.setAttribute('aria-pressed',String(active));});

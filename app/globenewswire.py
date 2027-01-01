@@ -17,7 +17,7 @@ from sqlalchemy import select
 from .config import settings
 from .db import SessionLocal, Setting
 from .telegram import send_message
-from .reporting import report_header, report_footer, riyadh_timestamp
+from .reporting import report_header, report_footer, riyadh_datetime, riyadh_timestamp
 
 logger = logging.getLogger(__name__)
 _LOCK = asyncio.Lock()
@@ -196,7 +196,7 @@ async def publish_globenewswire_news():
             )
             lines += ["🌐 رصد الأخبار الإيجابية والسلبية", ""]
             for item in fresh:
-                local_time = item["published"].astimezone(_RIYADH).strftime("%Y-%m-%d %H:%M") if item["published"] else "وقت النشر غير متاح"
+                local_time = riyadh_datetime(item["published"]) if item["published"] else "وقت النشر غير متاح"
                 icon = "🟢" if item["sentiment"] == "إيجابي محتمل" else "🔴" if item["sentiment"] == "سلبي / تحذيري" else "🟠"
                 symbol_line = f"\n🏷️ <b>الرمز:</b> {item['symbol']}" if item["symbol"] else ""
                 lines += [f"{icon} <b>{html.escape(item['sentiment'])}</b> | {html.escape(item['category'])}", f"<b>{html.escape(item['title'])}</b>{symbol_line}", f"🕐 {local_time} بتوقيت الرياض", f"🔗 <a href=\"{html.escape(item['url'], quote=True)}\">المصدر والتفاصيل</a>", ""]

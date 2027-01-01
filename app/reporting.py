@@ -28,6 +28,19 @@ def _number(value):
         return None
 
 
+def clock12(moment: datetime) -> str:
+    """12-hour time with the Arabic day half, e.g. ``5:40 م``."""
+    return f"{moment.hour % 12 or 12}:{moment:%M} {'ص' if moment.hour < 12 else 'م'}"
+
+
+def riyadh_datetime(moment: datetime) -> str:
+    """Riyadh date and 12-hour time. A stored time without a zone is UTC."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo("UTC"))
+    moment = moment.astimezone(RIYADH)
+    return f"{moment:%Y-%m-%d} {clock12(moment)}"
+
+
 def _format_market_timestamp(value) -> str:
     """Render provider epoch timestamps as readable Riyadh-local time."""
     if value in (None, ""):
@@ -38,13 +51,13 @@ def _format_market_timestamp(value) -> str:
         if math.isfinite(numeric):
             # Provider timestamps may be seconds or milliseconds.
             epoch = numeric / 1000.0 if abs(numeric) >= 1_000_000_000_000 else numeric
-            return datetime.fromtimestamp(epoch, RIYADH).strftime("%Y-%m-%d %H:%M") + " بتوقيت الرياض"
+            return riyadh_datetime(datetime.fromtimestamp(epoch, RIYADH)) + " بتوقيت الرياض"
     except (TypeError, ValueError, OverflowError, OSError):
         pass
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         if parsed.tzinfo is not None:
-            return parsed.astimezone(RIYADH).strftime("%Y-%m-%d %H:%M") + " بتوقيت الرياض"
+            return riyadh_datetime(parsed) + " بتوقيت الرياض"
     except (TypeError, ValueError, OverflowError):
         pass
     return raw
@@ -108,7 +121,7 @@ def stock_identity(symbol: str, *, strategy: str | None = None,
 
 
 def riyadh_timestamp() -> str:
-    return datetime.now(RIYADH).strftime("%Y-%m-%d %H:%M") + " بتوقيت الرياض"
+    return riyadh_datetime(datetime.now(RIYADH)) + " بتوقيت الرياض"
 
 
 def report_asset_header(title: str, *, as_of: str | None = None) -> list[str]:
@@ -128,8 +141,7 @@ def report_clock(value: datetime | None = None) -> str:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=ZoneInfo("UTC"))
     moment = moment.astimezone(RIYADH)
-    hour = moment.hour % 12 or 12
-    return f"{moment:%Y-%m-%d} • {hour}:{moment:%M} {'ص' if moment.hour < 12 else 'م'}"
+    return f"{moment:%Y-%m-%d} • {clock12(moment)}"
 
 
 def price_text(value) -> str:

@@ -9,7 +9,7 @@
   if(!v)return 'وقت التحديث غير متاح';
   // Only reformat values that carry a zone; anything else is shown exactly as received.
   const d=/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:?\d\d)$/.test(String(v))?new Date(v):null;
-  return d&&!isNaN(d)?new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(d):String(v);
+  return d&&!isNaN(d)?new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true}).format(d):String(v);
  };
  const score=x=>num(x.quality_score??x.opening_opportunity_score??x.classification?.score);
  const category=x=>{
@@ -54,7 +54,7 @@
   window.sasRadarCommandRefresh?.();
   const day=state()?.radarDay,title=root.querySelector('#sasRadarDayTitle'),label=dayLabel(day);
   if(title)title.textContent=label;
-  root.querySelector('#sasUnifiedRadarTotal').textContent=all.length.toLocaleString('ar-SA');
+  root.querySelector('#sasUnifiedRadarTotal').textContent=all.length.toLocaleString('ar-SA',{hour12:true});
   document.querySelectorAll('[data-sas-radar-filter]').forEach(b=>{const on=b.dataset.sasRadarFilter===active;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on));});
   const s=state(),last=s?.radarLifecycle||{active:[],history:[]};
   root.querySelector('#sasUnifiedRadarLifecycle').textContent='فرص متابعة: '+(last.active||[]).length+' • سجل سابق: '+(last.history||[]).length;
