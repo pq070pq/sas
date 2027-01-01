@@ -347,7 +347,8 @@ async def _finnhub_session_quote(client: httpx.AsyncClient, symbol: str) -> dict
             except (TypeError, ValueError, OverflowError, OSError):
                 continue
             if price and session_open and 0 <= quote_age_seconds <= 20 * 60:
-                return {"price": price, "session_open": session_open, "source": "Finnhub", "quote_fresh": True}
+                return {"price": price, "session_open": session_open, "source": "Finnhub", "quote_fresh": True,
+                        "previous_close": _number(payload.get("pc"))}
         except Exception as exc:
             logger.debug("SPECULATIVE_FINNHUB_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
     return None

@@ -1843,6 +1843,11 @@ async def stock_radar_cycle():
             await asyncio.wait_for(record_cycle(diagnostics, rows), timeout=25)
         except Exception:
             logger.exception("Recording rejected stocks failed; radar results are unaffected.")
+        try:
+            from .rejections import publish_alerts
+            await asyncio.wait_for(publish_alerts(), timeout=90)
+        except Exception:
+            logger.exception("Notices about refused risers failed; radar results are unaffected.")
         await finish_cycle(
             "success",
             diagnostics,
@@ -1971,7 +1976,7 @@ async def weekly_radar_report():
             f"• اجتازت الفلاتر: <b>{run_passed:,}</b> | الرسائل المرسلة: <b>{run_sent}</b>",
             f"• أخطاء الفحص: <b>{run_errors}</b>",
             "",
-            "🌊 <b>أبرز تحركات الزخم المسجلة</b>",
+            "🌊 <b>أقوى ما اجتاز شروط الرادار</b>",
         ]
         for row in week["moves"]:
             price_text = f" | السعر ${row['price']:g}" if row["price"] else ""
@@ -1979,6 +1984,13 @@ async def weekly_radar_report():
             lines.append(f"• <b>{html.escape(row['symbol'])}</b> | الحركة {row['change_pct']:+.2f}%{price_text}{rvol_text}")
         if not week["moves"]:
             lines.append("• لا توجد أسهم زخم مسجلة خلال هذه الفترة.")
+        from .rejections import strong_rejected
+        refused = await strong_rejected(db, start, end, limit=5)
+        if refused:
+            lines += ["", "🚫 <b>صعدت بقوة ولم تجتز الشروط</b>"] + [
+                f"• <b>{html.escape(item['symbol'])}</b> | أعلى صعود {item['change_pct']:+.1f}% | {html.escape(item['reason'])}"
+                for item in refused
+            ] + ["للتوضيح فقط، وليست توصية."]
         lines += [
             "",
             "📊 <b>نتائج الإشارات المنشورة</b>",

@@ -274,6 +274,7 @@ class RejectedCandidate(Base):
     rvol: Mapped[float | None] = mapped_column()
     rsi: Mapped[float | None] = mapped_column()
     reasons: Mapped[str] = mapped_column(Text, default="[]")
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     state: Mapped[str] = mapped_column(String(16), default="waiting", index=True)
     ref_price: Mapped[float | None] = mapped_column()
     high_pct: Mapped[float | None] = mapped_column()

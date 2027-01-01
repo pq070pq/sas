@@ -125,6 +125,39 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(r["symbol"], r["reason"]) for r in rows], [("WNW", rejections.REASONS["adr"])])
         self.assertEqual(set(rows[0]), {"symbol", "session_date", "price", "change_pct", "reason"})
 
+    async def _alerts(self, now=None, price=6.0, **quote):
+        send = AsyncMock(return_value={"message_id": 1})
+        live = {"price": price, "previous_close": 2.0, "quote_fresh": True, **quote}
+        with patch.object(rejections.settings, "telegram_channel_id", "c"), patch.object(rejections.settings, "telegram_bot_token", "t"), \
+                patch("app.telegram.send_message", send), \
+                patch("app.speculative_radar._finnhub_session_quote", AsyncMock(return_value=live)):
+            await rejections.publish_alerts(now or ny(4, 11))
+        return [call.args[1] for call in send.await_args_list]
+
+    async def test_notice_is_live_labelled_limited_and_sent_once(self):
+        async with self.sessions() as db:
+            for n in range(8):
+                db.add(RejectedCandidate(symbol=f"UP{n}", session_date="2027-01-04", first_seen_at=ny(4, 10), max_change_pct=60 + n, reasons='["adr"]'))
+            db.add(RejectedCandidate(symbol="SENT", session_date="2027-01-04", first_seen_at=ny(4, 10), max_change_pct=99, reasons='["adr"]'))
+            db.add(RadarSignal(symbol="SENT", session_date="2027-01-04", payload="{}", telegram_message_id=5))
+            await db.commit()
+        for blocked_case in (dict(now=ny(4, 9, 35)), dict(now=ny(4, 17)), dict(price=2.5), dict(quote_fresh=False), dict(previous_close=None)):
+            self.assertEqual(await self._alerts(**blocked_case), [])
+        texts = await self._alerts()
+        self.assertEqual(len(texts), rejections.ALERTS_PER_DAY)
+        self.assertIn("UP7", texts[0])
+        self.assertIn(rejections.REASONS["adr"], texts[0])
+        self.assertIn("ليست فرصة معتمدة", texts[0])
+        for level in ("الدخول:</b>", "الهدف:</b>", "الوقف:</b>"):
+            self.assertNotIn(level, texts[0])
+        self.assertFalse(any("SENT" in text for text in texts))
+        self.assertEqual(await self._alerts(), [])
+
+    async def test_stale_hours_are_not_recorded(self):
+        for moment in (ny(4, 7), ny(4, 9, 35), ny(4, 22), ny(1, 11), ny(2, 11)):
+            self.assertEqual(await self._record(moment, 40), 0)
+        self.assertEqual(await self._record(ny(4, 9, 50), 40), 1)
+
     async def test_report_is_for_the_owner(self):
         async with self.sessions() as db:
             with patch.object(main.settings, "owner_telegram_id", 1):

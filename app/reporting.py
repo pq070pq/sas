@@ -227,6 +227,25 @@ def opportunity_report(symbol, *, entry, targets=(), stop=None, target_basis=Non
     return "\n".join(lines + report_footer(kind="stock"))
 
 
+def rejected_mover_report(symbol, *, price, change_pct, reason, volume=None, rvol=None) -> str:
+    """A strong riser the radar did not accept: same layout as an opportunity, without any levels."""
+    lines = ["⚠️ <b>صعود قوي خارج شروط الرادار | SAS PRO</b>", "",
+             f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
+             f"💲 <b>السعر الآن:</b> {price_text(price)}",
+             f"📈 <b>الصعود اليوم:</b> {float(change_pct):+.1f}%",
+             f"🕒 <b>الوقت:</b> {report_clock()}", "",
+             f"🚫 <b>سبب عدم الاعتماد:</b> {_text(reason)}"]
+    facts = []
+    if amount_text(volume):
+        facts.append(f"📦 <b>حجم التداول:</b> {amount_text(volume)} سهم")
+    if _number(rvol) and _number(rvol) > 0:
+        facts.append(f"🔥 <b>الحجم النسبي:</b> {_number(rvol):.1f} ضعف المعتاد")
+    if facts:
+        lines += ["", *facts]
+    lines += ["", "ℹ️ للعلم فقط: ليست فرصة معتمدة، ولا يوجد لها دخول أو هدف أو وقف."]
+    return "\n".join(lines + report_footer(kind="stock"))
+
+
 def target_hit_report(symbol, *, entry, index, target, price, next_target=None) -> str:
     lines = [f"✅ <b>تحقق الهدف {_ordinal(index)} | SAS PRO</b>", "",
              f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",

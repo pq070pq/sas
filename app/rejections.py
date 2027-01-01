@@ -1,8 +1,8 @@
-"""Measure what the radar turned away, without changing any radar decision.
+"""Measure, and openly label, what the radar turned away without changing any radar decision.
 
 The first rejection of each stock per market day is stored with its reasons. After the next
 regular session closes, one-minute bars show what the price did afterwards. Nothing here feeds
-back into the scanner, the channel gate or Telegram.
+back into the scanner or the channel gate. Channel notices state the reason and give no levels.
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ import httpx
 from sqlalchemy import select
 
 from .config import settings
-from .db import RadarSignal, RejectedCandidate, SessionLocal
-from .market_calendar import early_close_time, us_market_holidays
+from .db import RadarSignal, RejectedCandidate, ScheduledReport, SessionLocal
+from .market_calendar import early_close_time, market_status, us_market_holidays
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,8 @@ MOVER_MIN_PCT = 20.0
 MOVER_MIN_VOLUME = 500_000
 MAX_EXTRA_MOVERS = 25
 UP_PCT, DOWN_PCT = 10.0, -7.0
+ALERT_MIN_PCT = 50.0
+ALERTS_PER_DAY = 5
 LOOP_SECONDS = 1800
 MAX_PER_LOOP = 120
 
@@ -188,10 +190,23 @@ async def _market_movers() -> list[dict]:
         return []
 
 
+def is_recordable(now: datetime) -> bool:
+    """Regular and after-hours scans only.
+
+    Before the open, and for the first minutes after it, the market list still carries the last
+    session's moves, and overnight there is no live quote. Both would record things that did not happen.
+    """
+    session = market_status(now).get("session")
+    local = now.astimezone(NY)
+    return session == "afterhours" or (session == "regular" and (local.hour, local.minute) >= (9, 45))
+
+
 async def record_cycle(diagnostics: dict, stocks: list[dict], now: datetime | None = None) -> int:
     """Store first rejections of this scan and keep the highest recorded move of known ones."""
     # SQLite keeps the clock but not the zone, so every stored time must be UTC.
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if not is_recordable(now):
+        return 0
     entries = collect(diagnostics or {}, stocks or [], await _market_movers())
     day = market_day(now).isoformat()
     added = 0
@@ -213,6 +228,61 @@ async def record_cycle(diagnostics: dict, stocks: list[dict], now: datetime | No
                 row.max_change_pct = change
         await db.commit()
     return added
+
+
+async def publish_alerts(now: datetime | None = None) -> int:
+    """Tell the channel about the strongest refused risers: once per stock, a few a day, live price only."""
+    from .reporting import rejected_mover_report
+    from .speculative_radar import _finnhub_session_quote, speculative_report_key
+    from .telegram import send_message
+
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if not settings.telegram_channel_id or not settings.telegram_bot_token:
+        return 0
+    if market_status(now).get("session") != "regular" or not is_recordable(now):
+        return 0
+    day = market_day(now).isoformat()
+    async with SessionLocal() as db:
+        rows = (await db.execute(select(RejectedCandidate).where(RejectedCandidate.session_date == day))).scalars().all()
+        published = {symbol for (symbol,) in (await db.execute(select(RadarSignal.symbol).where(
+            RadarSignal.session_date == day, RadarSignal.telegram_message_id.is_not(None),
+        ))).all()}
+        published |= {key for (key,) in (await db.execute(select(ScheduledReport.report_key).where(
+            ScheduledReport.report_key.like(f"spec:{day}:%"),
+        ))).all()}
+    left = ALERTS_PER_DAY - sum(row.alerted_at is not None for row in rows)
+    waiting = sorted((
+        row for row in rows
+        if row.alerted_at is None and (row.max_change_pct or 0) >= ALERT_MIN_PCT
+        and row.symbol not in published and speculative_report_key(row.symbol, day) not in published
+    ), key=lambda row: row.max_change_pct, reverse=True)
+    sent = 0
+    async with httpx.AsyncClient(timeout=8) as client:
+        for row in waiting[:10]:
+            if sent >= left:
+                break
+            quote = await _finnhub_session_quote(client, row.symbol)
+            previous = (quote or {}).get("previous_close")
+            if not quote or quote.get("quote_fresh") is not True or not previous:
+                continue
+            change = (quote["price"] / previous - 1) * 100
+            if change < ALERT_MIN_PCT:
+                continue
+            async with SessionLocal() as db:
+                stored = await db.get(RejectedCandidate, row.id)
+                if stored is None or stored.alerted_at is not None:
+                    continue
+                # Reserve first: a lost confirmation must not repeat a public message.
+                stored.alerted_at = now
+                await db.commit()
+            try:
+                await send_message(settings.telegram_channel_id, rejected_mover_report(
+                    row.symbol, price=quote["price"], change_pct=change, reason=REASONS[_codes(row)[0]], rvol=row.rvol,
+                ))
+                sent += 1
+            except Exception as exc:
+                logger.warning("REJECTED_ALERT_FAILED symbol=%s error=%s", row.symbol, type(exc).__name__)
+    return sent
 
 
 # ---------------------------------------------------------------- what happened next
