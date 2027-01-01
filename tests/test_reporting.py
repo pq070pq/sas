@@ -40,14 +40,43 @@ class UnifiedReportingTests(unittest.TestCase):
 
     def test_times_use_the_12_hour_clock(self):
         from datetime import datetime, timezone
-        from app.market_brief import _clock12_text
         from app.market_calendar import _riyadh_hm
         from app.reporting import riyadh_datetime
         at = lambda hour, minute=0: datetime(2027, 1, 4, hour, minute, tzinfo=timezone.utc)
         self.assertEqual([_riyadh_hm(at(h, m)) for h, m in ((14, 30), (21, 0), (9, 0), (1, 5))], ["5:30 م", "12:00 ص", "12:00 م", "4:05 ص"])
         self.assertEqual(riyadh_datetime(datetime(2027, 1, 4, 21, 5)), "2027-01-05 12:05 ص")
-        self.assertEqual(_clock12_text("2026-12-31 13:30:00"), "2026-12-31 1:30 م")
-        self.assertEqual(_clock12_text("8:30 AM"), "8:30 AM")
+
+    def _opening(self, **changes):
+        from app.reporting import opening_report
+        row = lambda label, price, change, note=None: {"label": label, "price": price, "change_pct": change, "note": note}
+        data = dict(
+            indices=[row("S&P 500", 7265.61, -0.9), row("ناسداك", 24493.17, -0.96), row("داو جونز", 49520.78, -0.88)],
+            vix=row("VIX", 17.69, 5.17), assets=[row("الذهب", 3577.63, None), row("البيتكوين", None, None)],
+            close_label="إغلاق الخميس 31 ديسمبر", minutes=60, opens_at="5:30 م",
+            news=[{"headline": "خبر <1>", "summary": "ملخص", "source": "Reuters", "url": "https://x.test/?a=1&b=2"}],
+        )
+        return opening_report(**{**data, **changes})
+
+    def test_opening_report_shows_vix_dates_and_real_values_only(self):
+        text = self._opening()
+        for part in ("7,265.61 | 🔴 انخفاض 0.90%", "VIX:</b> 17.69 | 🔺 ارتفاع 5.17%", "قلق معتاد", "إغلاق الخميس 31 ديسمبر",
+                     "أغلقت المؤشرات الثلاثة على انخفاض", "5:30 م بتوقيت الرياض", "خبر &lt;1&gt;", "a=1&amp;b=2"):
+            self.assertIn(part, text)
+        self.assertNotIn("البيتكوين:", text)
+        self.assertNotIn("غير متوفر", text)
+        self.assertLess(text.index("مؤشرات السوق"), text.index("مؤشر الخوف"))
+
+    def test_opening_report_handles_missing_and_late_values(self):
+        text = self._opening(vix=None, news=[], indices=[
+            {"label": "داو جونز", "price": 49962.51, "change_pct": None, "note": "رقم داو جونز: إغلاق الأربعاء 30 ديسمبر"}])
+        self.assertIn("⚠️ رقم داو جونز: إغلاق الأربعاء 30 ديسمبر", text)
+        self.assertNotIn("الخلاصة", text)
+        self.assertNotIn("مؤشر الخوف", text)
+        self.assertIn("لا يوجد خبر موثوق", text)
+
+    def test_opening_report_stays_within_the_telegram_limit(self):
+        item = {"headline": "&" * 400, "summary": "&" * 900, "source": "S", "url": "https://x.test"}
+        self.assertLess(len(self._opening(news=[item] * 3)), 4000)
 
     def test_footer_keeps_stock_and_informational_disclaimers_separate(self):
         stock = "\n".join(report_footer(kind="stock", shariah=True))

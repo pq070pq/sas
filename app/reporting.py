@@ -246,6 +246,91 @@ def rejected_mover_report(symbol, *, price, change_pct, reason, volume=None, rvo
     return "\n".join(lines + report_footer(kind="stock"))
 
 
+def move_text(change) -> str:
+    """Daily move in words with a colour, so a minus sign never flips in RTL text."""
+    change = _number(change)
+    if change is None:
+        return ""
+    if abs(change) < 0.005:
+        return "⚪ بدون تغير"
+    return f"{'🟢 ارتفاع' if change > 0 else '🔴 انخفاض'} {abs(change):.2f}%"
+
+
+def _vix_reading(level: float) -> str:
+    """Customary reading bands; a description of the level, not a forecast."""
+    if level < 15:
+        return "هدوء في السوق"
+    if level < 20:
+        return "قلق معتاد"
+    if level < 30:
+        return "قلق مرتفع"
+    return "خوف شديد"
+
+
+def _closing_summary(indices) -> str | None:
+    moves = [_number(row.get("change_pct")) for row in indices]
+    if len(moves) < 3 or any(move is None for move in moves):
+        return None
+    down, up = sum(move < 0 for move in moves), sum(move > 0 for move in moves)
+    if down == len(moves):
+        return "أغلقت المؤشرات الثلاثة على انخفاض"
+    if up == len(moves):
+        return "أغلقت المؤشرات الثلاثة على ارتفاع"
+    return "إغلاق متباين بين المؤشرات"
+
+
+def opening_report(*, indices, close_label, minutes, opens_at, vix=None, assets=(),
+                   news=(), summary=None, impact=None, events=(), as_of=None) -> str:
+    """Pre-open channel report. Rows without a real price are left out, never filled in."""
+    def value_line(row, unit=""):
+        line = f"<b>{_text(row['label'])}:</b> {_number(row['price']):,.2f}{unit}"
+        if move_text(row.get("change_pct")):
+            line += f" | {move_text(row['change_pct'])}"
+        return line + (f"\n⚠️ {_text(row['note'])}" if row.get("note") else "")
+
+    def build(details: bool) -> str:
+        lines = ["🔔 <b>تقرير ما قبل الافتتاح | SAS PRO</b>", "",
+                 f"🕒 <b>الوقت:</b> {report_clock(as_of)}",
+                 f"⏳ <b>الافتتاح:</b> {_text(opens_at)} بتوقيت الرياض | بعد {int(minutes)} دقيقة"]
+        shown = [row for row in indices if _number(row.get("price"))]
+        fear = vix if vix and _number(vix.get("price")) else None
+        if shown or fear:
+            lines += ["", "📊 <b>مؤشرات السوق</b>", f"🗓 {_text(close_label)}"]
+            lines += ["▫️ " + value_line(row) for row in shown]
+        reading = _closing_summary(shown)
+        if reading:
+            lines.append(f"🧭 <b>الخلاصة:</b> {reading}")
+        if fear:
+            # A rising VIX means more fear, so it must not look like good news in green.
+            line = value_line({**fear, "label": "مؤشر الخوف VIX"}).replace("🟢", "🔺").replace("🔴", "🔻")
+            lines += ["", "🌡 " + line, f"📍 القراءة: {_vix_reading(_number(fear['price']))}"]
+        others = [row for row in assets if _number(row.get("price"))]
+        if others:
+            lines += ["", "🌍 <b>الذهب والبيتكوين</b>"] + ["▫️ " + value_line(row, "$") for row in others]
+        lines += ["", "📰 <b>أهم الأخبار</b>"]
+        if summary:
+            lines.append(f"💡 {_text(summary)}")
+        if impact:
+            lines.append(f"🎯 <b>التأثير:</b> {_text(impact)}")
+        for index, item in enumerate(list(news)[:3], 1):
+            title = str(item["headline"])[:180]
+            if index > 1 or summary or impact:
+                lines.append("")
+            lines.append(f"{_KEYCAPS[index - 1]} <b>{_text(title)}</b>")
+            if details and item.get("summary"):
+                lines.append(_text(str(item["summary"])[:220]))
+            lines.append(f"🔗 <a href=\"{_text(item['url'])}\">{_text(item.get('source') or 'المصدر')}</a>")
+        if not news:
+            lines.append("لا يوجد خبر موثوق متاح الآن")
+        if events:
+            lines += ["", "📅 <b>بيانات اقتصادية اليوم</b>"] + [f"▫️ {_text(str(name)[:120])}" for name in list(events)[:5]]
+        return "\n".join(lines + report_footer(kind="market"))
+
+    text = build(True)
+    # Telegram refuses a message above 4096 characters.
+    return text if len(text) <= 3900 else build(False)
+
+
 def target_hit_report(symbol, *, entry, index, target, price, next_target=None) -> str:
     lines = [f"✅ <b>تحقق الهدف {_ordinal(index)} | SAS PRO</b>", "",
              f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
