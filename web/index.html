@@ -3,34 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a110f">
+<meta name="theme-color" content="#070c13">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
 <meta http-equiv="Pragma" content="no-cache">
 <title>SAS PRO — Market Terminal</title>
-<link rel="stylesheet" href="/assets/app-ticker-fix-20261015.css?v=20261104-floating-icon-nav-1&look=6">
-<link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2&look=6">
-<link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1&look=6">
+<link rel="stylesheet" href="/assets/app-ticker-fix-20261015.css?v=20261104-floating-icon-nav-1&look=7">
+<link rel="stylesheet" href="/assets/premium-interactive-navigation.css?v=20261116-short-pressure-single-row-2&look=7">
+<link rel="stylesheet" href="/assets/short-squeeze-radar.css?v=20261116-stock-assessment-1&look=7">
 <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
-<script src="/assets/unified-radar-ui.js?v=20261128-radar-1&look=6" defer></script>
-<script src="/assets/radar-command-center.js?v=20261128-1&look=6" defer></script>
+<script src="/assets/unified-radar-ui.js?v=20261128-radar-1&look=7" defer></script>
+<script src="/assets/radar-command-center.js?v=20261128-1&look=7" defer></script>
 
-<link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1&look=6">
-<link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9&look=6">
-<link rel="stylesheet" href="/assets/radar-card-layout.css?v=cache-bypass-20261022-9&look=6">
-<link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9&look=6">
-<link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1&look=6">
-<link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1&look=6">
-<link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1&look=6">
-<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-button-stack-2&look=6">
-<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1&look=6">
-<link rel="stylesheet" href="/assets/admin-command-center-20261128.css?v=20261128-admin-1&look=6">
-<link rel="stylesheet" href="/assets/admin-command-center-v2-20261128.css?v=20261128-admin-v2-1&look=6">
-<link rel="stylesheet" href="/assets/saspro-refresh-20270101.css?v=1&look=6">
-<link rel="stylesheet" href="/assets/saspro-look-20270102.css?v=5">
+<link rel="stylesheet" href="/assets/radar-cycle-20261020.css?v=20261110-market-status-ui-1&look=7">
+<link rel="stylesheet" href="/assets/speculative-radar-card.css?v=cache-bypass-20261022-9&look=7">
+<link rel="stylesheet" href="/assets/radar-card-layout.css?v=cache-bypass-20261022-9&look=7">
+<link rel="stylesheet" href="/assets/radar-card-candles-managed-icon.css?v=cache-bypass-20261022-9&look=7">
+<link rel="stylesheet" href="/assets/mobile-stability.css?v=20261116-mobile-stability-1&look=7">
+<link rel="stylesheet" href="/assets/saspro-unified-experience-20261117.css?v=20261117-six-direct-icons-1&look=7">
+<link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1&look=7">
+<link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-button-stack-2&look=7">
+<link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1&look=7">
+<link rel="stylesheet" href="/assets/admin-command-center-20261128.css?v=20261128-admin-1&look=7">
+<link rel="stylesheet" href="/assets/admin-command-center-v2-20261128.css?v=20261128-admin-v2-1&look=7">
+<link rel="stylesheet" href="/assets/saspro-refresh-20270101.css?v=1&look=7">
+<link rel="stylesheet" href="/assets/saspro-look-20270102.css?v=6">
 <script src="/assets/saspro-look-20270102.js?v=3" defer></script>
 <script src="/assets/stock-levels-20270103.js?v=1" defer></script>
-<script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9&look=6" defer></script>
-<script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11&look=6" defer></script>
+<script src="/assets/radar-card-candles-managed-icon.js?v=cache-bypass-20261022-9&look=7" defer></script>
+<script src="/assets/radar-cycle-20261020.js?v=news-arabic-fallback-20261025-11&look=7" defer></script>
 
 </head>
 <body>
@@ -101,7 +101,7 @@
       <div class="hero-shade"></div>
     </section>
     <header class="sas-topline">
-      <button id="adminBackBtn" class="secondary-btn admin-user-back" aria-label="العودة إلى الإدارة" title="العودة إلى الإدارة" hidden onclick="returnToAdminView()">↩</button>
+      <button id="adminBackBtn" class="secondary-btn admin-user-back" aria-label="العودة إلى الإدارة" title="العودة إلى الإدارة" hidden onclick="returnToAdminView()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span><span class="is-long">العودة إلى </span>الإدارة</span></button>
       <span class="sas-topline-name">SAS PRO</span>
       <button type="button" id="sasToplineMarket" class="sas-topline-market" data-state="closed"><i aria-hidden="true"></i><span><b id="sasToplineState">جارٍ التحقق من السوق</b><small id="sasToplineNext"></small></span></button>
     </header>
@@ -685,7 +685,7 @@
   },12000);
 })();
 </script>
-<script src="/assets/app-ticker-fix-20261015.js?v=20270101-session-times-1&look=6" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
+<script src="/assets/app-ticker-fix-20261015.js?v=20270101-session-times-1&look=7" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
 
 <script>
 /* Lightweight navigation/search helpers. All market data remains served by the existing SAS PRO APIs. */
@@ -865,7 +865,7 @@
 
 
 
-<script src="/assets/analysis-integrity-guard-20261117.js?v=2&look=6" defer></script>
-<script src="/assets/analyst-ratings.js?v=20261110-1&look=6" defer></script>
+<script src="/assets/analysis-integrity-guard-20261117.js?v=2&look=7" defer></script>
+<script src="/assets/analyst-ratings.js?v=20261110-1&look=7" defer></script>
 </body>
 </html>

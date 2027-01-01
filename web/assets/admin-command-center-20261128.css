@@ -1,7 +1,7 @@
 /* SAS PRO Admin Command Center — visual-only redesign.
    Scope: #adminPage only. Existing markup, IDs, API calls and permissions remain unchanged. */
 #adminPage{
-  --adm-bg:#0e1714;--adm-panel:rgba(18,29,25,.92);--adm-line:rgba(225,172,56,.18);
+  --adm-bg:#0a111a;--adm-panel:rgba(13,22,33,.92);--adm-line:rgba(225,172,56,.18);
   --adm-cyan:#e2af40;--adm-muted:#a8a496;--adm-green:#20d69a;
   max-width:1320px;padding:clamp(10px,2vw,24px) clamp(10px,2.2vw,28px) 100px;
   color:#f4f3ef;isolation:isolate;
@@ -11,7 +11,7 @@
   radial-gradient(ellipse at 90% 22%,rgba(120,88,18,.10),transparent 30%);}
 #adminPage .admin-header{
   min-height:74px;padding:13px 17px;border:1px solid var(--adm-line);border-radius:20px;
-  background:linear-gradient(120deg,rgba(21,34,29,.97),rgba(12,19,17,.96));
+  background:linear-gradient(120deg,rgba(15,25,38,.97),rgba(8,14,21,.96));
   box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035);
 }
 #adminPage .admin-brand-mark{width:46px;height:46px;border-radius:15px;font-size:23px;
@@ -24,32 +24,32 @@
 #adminPage .admin-nav{
   top:91px;z-index:25;display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;
   padding:7px;margin:12px 0 16px;border:1px solid var(--adm-line);border-radius:17px;
-  background:rgba(12,19,17,.94);box-shadow:0 10px 28px rgba(0,0,0,.25);
+  background:rgba(8,14,21,.94);box-shadow:0 10px 28px rgba(0,0,0,.25);
 }
 #adminPage .admin-nav button{
   flex:1 0 auto;min-width:94px;min-height:42px;padding:9px 13px;border-radius:12px;
   color:#b4b0a3;font-size:11px;white-space:nowrap;transition:background .18s,border-color .18s,color .18s;
 }
 #adminPage .admin-nav button.active{
-  color:#faf9f6;background:linear-gradient(135deg,rgba(226,175,64,.2),rgba(50,81,69,.13));
+  color:#faf9f6;background:linear-gradient(135deg,rgba(226,175,64,.2),rgba(35,60,91,.13));
   box-shadow:inset 0 0 0 1px rgba(226,175,64,.22),0 5px 16px rgba(0,0,0,.15);
 }
 #adminPage .admin-welcome{
   position:relative;overflow:hidden;min-height:132px;margin:0 0 13px;padding:22px;
   border:1px solid rgba(226,175,64,.2);border-radius:22px;
   background:radial-gradient(circle at 8% 0,rgba(226,175,64,.16),transparent 34%),
-  linear-gradient(120deg,rgba(22,36,31,.98),rgba(13,21,18,.98));
+  linear-gradient(120deg,rgba(15,27,41,.98),rgba(9,16,24,.98));
 }
 #adminPage .admin-welcome h1{font-size:clamp(20px,2.5vw,27px);margin:7px 0 5px}
 #adminPage .admin-welcome p{font-size:12px;line-height:1.8;color:#b6b2a4}
 #adminPage .admin-security{min-width:178px;padding:13px;border-radius:15px;
-  border-color:rgba(226,175,64,.22);background:rgba(10,17,15,.36)}
+  border-color:rgba(226,175,64,.22);background:rgba(7,12,19,.36)}
 #adminPage .admin-security b{font-size:13px}
 #adminPage .admin-security small{font-size:10px}
 #adminPage .admin-panel,#adminPage .owner-card{
   margin:12px 0!important;padding:18px!important;border-radius:19px!important;
   border:1px solid var(--adm-line)!important;
-  background:linear-gradient(145deg,rgba(20,33,28,.94),rgba(12,20,17,.97))!important;
+  background:linear-gradient(145deg,rgba(14,24,37,.94),rgba(8,15,22,.97))!important;
   box-shadow:0 12px 32px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.025)!important;
 }
 #adminPage .admin-panel:before{opacity:.55}
@@ -58,17 +58,17 @@
 #adminPage .section-head>b,#adminPage .section-head>div>b{font-size:14px;color:#f9f8f5}
 #adminPage .section-head small,#adminPage .section-head>span{font-size:10px;color:var(--adm-muted)}
 #adminPage .admin-alerts-panel{margin:0 0 13px;padding:16px;border-radius:18px;
-  border:1px solid rgba(226,175,64,.15);background:rgba(14,23,20,.8)}
+  border:1px solid rgba(226,175,64,.15);background:rgba(10,17,26,.8)}
 #adminPage .admin-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
 #adminPage .admin-stat-card{min-height:104px;padding:15px!important;border-radius:16px!important;
-  border:1px solid rgba(226,175,64,.15)!important;background:linear-gradient(145deg,rgba(22,36,31,.98),rgba(14,23,20,.98))!important}
+  border:1px solid rgba(226,175,64,.15)!important;background:linear-gradient(145deg,rgba(15,27,41,.98),rgba(10,17,26,.98))!important}
 #adminPage .admin-stat-card small{font-size:10px;color:#b7b3a5}
 #adminPage .admin-stat-card strong{font-size:25px;color:var(--adm-cyan)}
 #adminPage .admin-stat-card span{font-size:9px;color:#989383}
 #adminPage .subscriber-status-row,#adminPage .subscriber-real-row{
-  border-color:rgba(226,175,64,.11);border-radius:13px;background:rgba(11,18,16,.62)}
+  border-color:rgba(226,175,64,.11);border-radius:13px;background:rgba(8,13,20,.62)}
 #adminPage input:not([type=checkbox]):not([type=radio]),#adminPage select,#adminPage textarea{
-  border-radius:11px;border:1px solid rgba(226,175,64,.18);background:#101b17;color:#f7f6f2;
+  border-radius:11px;border:1px solid rgba(226,175,64,.18);background:#0b141e;color:#f7f6f2;
   min-height:40px;padding:10px 12px;
 }
 #adminPage button{transition:transform .16s ease,border-color .16s ease,background .16s ease}

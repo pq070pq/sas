@@ -9,7 +9,7 @@
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext('2d'); if (!ctx) return;
     ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-    ctx.fillStyle = '#111d18'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#0c1520'; ctx.fillRect(0,0,w,h);
     for(let i=0;i<=4;i++){const y=10+i*(h-20)/4;ctx.strokeStyle='rgba(174,165,133,.12)';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
     const rows = candles.map(c => ({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}))
       .filter(c => [c.o,c.h,c.l,c.c].every(Number.isFinite) && c.o>0 && c.h>0 && c.l>0 && c.c>0 && c.h>=Math.max(c.o,c.c) && c.l<=Math.min(c.o,c.c));

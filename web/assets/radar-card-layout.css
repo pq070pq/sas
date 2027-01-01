@@ -17,7 +17,7 @@
   padding: 9px 4px;
   border: 1px solid rgba(205,169,91, .22);
   border-radius: 12px;
-  background: linear-gradient(145deg, rgba(24,39,33, .86), rgba(14,23,20, .94));
+  background: linear-gradient(145deg, rgba(17,29,44, .86), rgba(10,17,26, .94));
   text-align: center;
   line-height: 1.25;
   font-size: clamp(11px, 2.8vw, 13px);

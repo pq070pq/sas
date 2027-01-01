@@ -1,6 +1,6 @@
 /* Session-aware radar refinements — mobile first */
 .sas-radar-visual{touch-action:manipulation}
-.sas-radar-live-countdown{position:absolute;z-index:5;inset:35%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(228,178,72,.25);border-radius:50%;background:rgba(13,21,18,.88);box-shadow:0 0 22px rgba(228,178,72,.15);pointer-events:none}
+.sas-radar-live-countdown{position:absolute;z-index:5;inset:35%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(228,178,72,.25);border-radius:50%;background:rgba(9,16,24,.88);box-shadow:0 0 22px rgba(228,178,72,.15);pointer-events:none}
 .sas-radar-live-countdown b{font-size:clamp(15px,3.2vw,21px);font-variant-numeric:tabular-nums;color:#f0eee7;text-shadow:0 0 10px rgba(228,178,72,.5)}
 .sas-radar-live-countdown small{font-size:9px;color:#b9b29b;white-space:nowrap}
 .sas-radar-auto-panel{display:flex;align-items:center;gap:10px}
@@ -16,7 +16,7 @@
 .sas-radar-visual.sas-radar-weekend-closed{border-color:rgba(235,91,111,.42);box-shadow:inset 0 0 26px rgba(235,91,111,.045),0 0 18px rgba(235,91,111,.07);cursor:pointer}
 .sas-radar-visual.sas-radar-weekend-closed .sas-radar-sweep{animation:none!important;opacity:0!important}
 .sas-radar-visual.sas-radar-weekend-closed .sas-radar-dot{animation:none!important;opacity:.45!important;box-shadow:0 0 5px rgba(112,244,200,.25)!important}
-.sas-radar-auto-panel[data-state="weekend"]{flex-wrap:wrap;align-items:center;gap:10px;border-color:rgba(235,91,111,.35);background:linear-gradient(120deg,rgba(45,13,26,.28),rgba(15,25,21,.82));padding:12px;box-sizing:border-box}
+.sas-radar-auto-panel[data-state="weekend"]{flex-wrap:wrap;align-items:center;gap:10px;border-color:rgba(235,91,111,.35);background:linear-gradient(120deg,rgba(45,13,26,.28),rgba(10,18,28,.82));padding:12px;box-sizing:border-box}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy b{display:block;line-height:1.6;white-space:normal}
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-auto-copy small{display:block;line-height:1.8;white-space:normal;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
 .sas-radar-auto-panel[data-state="weekend"] .sas-radar-gauge-progress{stroke-dashoffset:113.1!important;transition:none}
 
 /* Countdown-free radar status panel: preserve the scheduler, remove the distracting timer UI. */
-.sas-radar-status-panel{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;max-width:100%;padding:14px 16px;border:1px solid rgba(228,178,72,.2);border-radius:16px;background:linear-gradient(120deg,rgba(24,39,34,.68),rgba(14,23,20,.9));box-sizing:border-box;overflow-wrap:anywhere}
+.sas-radar-status-panel{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;max-width:100%;padding:14px 16px;border:1px solid rgba(228,178,72,.2);border-radius:16px;background:linear-gradient(120deg,rgba(17,29,44,.68),rgba(10,17,26,.9));box-sizing:border-box;overflow-wrap:anywhere}
 .sas-radar-status-panel .sas-radar-state-indicator{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:#d9aa43;box-shadow:0 0 12px rgba(217,170,67,.38)}
 .sas-radar-status-panel[data-state="weekend"] .sas-radar-state-indicator{background:#e76b83;box-shadow:0 0 10px rgba(231,107,131,.32)}
 .sas-radar-status-panel[data-state="scanning"] .sas-radar-state-indicator{background:#f3c66a;box-shadow:0 0 10px rgba(243,198,106,.3)}
@@ -36,7 +36,7 @@
 .sas-radar-auto-gauge{position:relative;flex:0 0 54px;width:54px;height:54px;display:flex;align-items:center;justify-content:center}
 .sas-radar-auto-gauge svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .sas-radar-gauge-track,.sas-radar-gauge-progress{fill:none;stroke-width:4}
-.sas-radar-gauge-track{stroke:rgba(108,144,126,.22)}
+.sas-radar-gauge-track{stroke:rgba(88,118,154,.22)}
 .sas-radar-gauge-progress{stroke:#e0a830;stroke-linecap:round;transition:stroke-dashoffset .8s linear}
 .sas-radar-auto-gauge>span{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;color:#e5e2d7;z-index:1;text-align:center}
 .sas-radar-status-panel{gap:12px}
@@ -80,12 +80,12 @@
 
 
 /* Live opportunity lifecycle panel */
-.radar-lifecycle{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid rgba(220,179,91,.22);border-radius:16px;background:linear-gradient(145deg,rgba(19,31,27,.96),rgba(13,21,18,.96));color:#f6f5f1}
+.radar-lifecycle{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid rgba(220,179,91,.22);border-radius:16px;background:linear-gradient(145deg,rgba(13,23,35,.96),rgba(9,16,24,.96));color:#f6f5f1}
 .radar-lifecycle-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .radar-lifecycle-head b{font-size:14px}.radar-lifecycle-head span,.radar-lifecycle small{color:#beb9a9;font-size:11px}
 .radar-lifecycle section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .radar-lifecycle section h3{grid-column:1/-1;margin:4px 0;font-size:12px}
-.radar-lifecycle-card{min-width:0;padding:11px;border:1px solid rgba(210,179,111,.18);border-radius:12px;background:rgba(25,40,35,.8);font-size:11px;line-height:1.8;overflow-wrap:anywhere}
+.radar-lifecycle-card{min-width:0;padding:11px;border:1px solid rgba(210,179,111,.18);border-radius:12px;background:rgba(18,30,45,.8);font-size:11px;line-height:1.8;overflow-wrap:anywhere}
 .radar-lifecycle-card header{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:13px}
 .radar-lifecycle-card header span{color:#74e0ae}.radar-lifecycle-targets{color:#e5bf6c}
 .radar-lifecycle-card>small{display:block;margin-top:4px}.radar-lifecycle-card>small:last-child{color:#e6b66b}
@@ -116,7 +116,7 @@
   border-radius:14px;
   text-align:right;
   box-sizing:border-box;
-  background:linear-gradient(115deg,rgba(22,36,31,.96),rgba(15,25,22,.98));
+  background:linear-gradient(115deg,rgba(15,27,41,.96),rgba(10,18,28,.98));
   border:1px solid rgba(205,166,82,.28);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.16);
 }

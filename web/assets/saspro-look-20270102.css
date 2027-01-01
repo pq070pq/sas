@@ -1,12 +1,19 @@
-/* SAS PRO look, 2027-01-02: palm green ground, Riyadh-sunset gold, no glow.
+/* SAS PRO look, 2027-01-02: colours taken from the home banner. Night blue from its
+   trading screens is the ground, sunset gold is the accent, logo cyan marks links.
    Loaded last. Presentation only. */
 :root{
-  --lk-ground:#0e1512;--lk-panel:#17211c;--lk-raise:#202d26;--lk-line:#2f4037;
-  --lk-gold:#eeb44c;--lk-text:#f6f1e4;--lk-soft:#b9bfae;--lk-up:#45cf8f;--lk-down:#ff7b6b;
+  --lk-ground:#050d19;--lk-panel:rgba(14,28,47,.8);--lk-raise:#182b43;--lk-line:#2b4663;
+  --lk-gold:#f0ad42;--lk-text:#f6f3ea;--lk-soft:#b4c1d0;--lk-cyan:#5fcdea;--lk-up:#45cf8f;--lk-down:#ff7b6b;
 }
-body{background:var(--lk-ground)!important;color:var(--lk-text)}
-body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage:after{display:none!important}
-.app,#terminalPage,#subscriptionPage{background:var(--lk-ground)!important}
+body{background:none!important;color:var(--lk-text)}
+body:after,.app:before,.app:after,#terminalPage:before,#terminalPage:after{display:none!important}
+.app,#terminalPage,#subscriptionPage{background:none!important}
+/* The banner's two halves, sunset on the left and blue screens on the right, light the whole page. */
+body:before{
+  content:""!important;display:block!important;position:fixed!important;inset:0!important;z-index:-1!important;pointer-events:none;opacity:1!important;filter:none!important;animation:none!important;
+  background:radial-gradient(75% 55% at 0 22%,rgba(206,112,28,.24),transparent 72%),radial-gradient(85% 60% at 100% 30%,rgba(22,104,186,.34),transparent 74%),radial-gradient(90% 40% at 60% 100%,rgba(16,70,130,.28),transparent 75%),var(--lk-ground)!important;
+}
+html{background:var(--lk-ground)}
 
 /* Top line */
 .sas-topline{
@@ -21,7 +28,6 @@ body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage
 .sas-topline-market span{display:grid;gap:1px}
 .sas-topline-market b{font-size:14px;font-weight:700}
 .sas-topline-market small{font-size:12px;color:var(--lk-soft);font-variant-numeric:tabular-nums}
-.sas-topline #adminBackBtn{flex:none;min-height:44px;width:44px!important;height:44px!important;border:1px solid var(--lk-line);background:var(--lk-panel);color:var(--lk-gold)}
 
 /* Navigation: a fixed bar on phones, a plain row on wide screens */
 #terminalPage nav.sas-primary-navigation.sas-six-icon-navigation{border:0!important;box-shadow:none!important;background:var(--lk-panel)!important}
@@ -56,38 +62,56 @@ body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage
 #tab-dashboard .sas-command-input-row input{border:0;border-radius:0;background:none;box-shadow:none;outline:0!important;color:var(--lk-text);font-size:20px}
 #tab-dashboard .sas-command-input-row button{border-radius:0;background:var(--lk-gold);color:#20170a;font-size:16px}
 
-/* Banner: first thing on the home tab, edge to edge. The picture is never cropped; a blurred
-   copy behind it carries its colours up under Telegram's buttons and down into the page. */
-:root{--lk-top:max(calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 6px),44px)}
+/* Banner: first thing on the home tab, edge to edge and never cropped. Mirrored, blurred copies
+   continue it up under Telegram's buttons and down behind the first panels, so it has no edge. */
+:root{--lk-top:max(calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 6px),40px)}
 :root[data-tg-full="no"]{--lk-top:0px}
+#terminalPage{isolation:isolate}
 #terminalPage .terminal-hero-banner{
-  position:relative;isolation:isolate;display:block;width:100%!important;max-width:1050px!important;height:auto!important;min-height:0!important;
-  margin:0 auto!important;padding:var(--lk-top) 0 64px!important;overflow:hidden!important;
+  position:relative;z-index:-1;display:block;width:100%!important;max-width:1050px!important;height:auto!important;min-height:0!important;
+  margin:0 auto!important;padding:var(--lk-top) 0 0!important;overflow:visible!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;
 }
-#terminalPage .terminal-hero-banner:before{
-  content:"";display:block!important;position:absolute;inset:-24px;z-index:-1;
-  background:var(--banner) center/100% 100% no-repeat;filter:blur(20px);opacity:.8;
-  -webkit-mask-image:linear-gradient(#000 0 62%,transparent 94%);mask-image:linear-gradient(#000 0 62%,transparent 94%);
+#terminalPage .terminal-hero-banner:before,#terminalPage .terminal-hero-banner:after{
+  content:"";display:block!important;position:absolute;left:0;right:0;inset-block:auto;pointer-events:none;
+  background:var(--banner) no-repeat;transform:scaleY(-1);border:0;box-shadow:none;
 }
-#terminalPage .terminal-hero-banner:after,#terminalPage .hero-shade{display:none!important}
+#terminalPage .terminal-hero-banner:before{
+  top:0;height:calc(var(--lk-top) + 2px);background-size:100% auto;background-position:top;filter:blur(3px);
+}
+:root[data-tg-full="no"] #terminalPage .terminal-hero-banner:before{display:none!important}
+#terminalPage .terminal-hero-banner:after{
+  top:calc(100% - 6px);height:auto;aspect-ratio:2/1.5;background-size:100% 100%;filter:blur(16px);opacity:.85;
+  /* flipped: the mask's bottom is the edge that touches the picture */
+  -webkit-mask-image:linear-gradient(transparent 5%,rgba(0,0,0,.35) 55%,#000 92%);mask-image:linear-gradient(transparent 5%,rgba(0,0,0,.35) 55%,#000 92%);
+}
+#terminalPage .hero-shade{display:none!important}
 #terminalPage .terminal-hero-banner>img{
-  position:static!important;display:block;width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;filter:none!important;transform:none!important;
-  -webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95.5%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95.5%,transparent);
+  position:relative!important;z-index:1;display:block;width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;filter:none!important;transform:none!important;
+  -webkit-mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);
 }
 #terminalPage[data-view="inner"] .terminal-hero-banner{display:none!important}
-#terminalPage[data-view="home"] .sas-topline{position:relative;z-index:2;height:0;padding-block:0;overflow:visible;align-items:flex-end}
-#terminalPage[data-view="home"] .sas-topline #adminBackBtn{margin-bottom:10px}
+#terminalPage[data-view="home"] .sas-topline{padding:0 14px}
 #terminalPage[data-view="home"] .sas-topline>:not(#adminBackBtn){display:none}
 #terminalPage[data-view="inner"] .sas-topline{padding-top:calc(var(--lk-top) + 10px)}
-#terminalPage[data-view="home"] .terminal-main{padding-top:0!important;margin-top:0!important}
+#terminalPage[data-view="home"] .terminal-main{padding-top:10px!important;margin-top:0!important}
+
+/* Return to admin: a slim bar like the caption plate inside the banner */
+.sas-topline #adminBackBtn.admin-user-back{
+  display:flex!important;align-items:center;justify-content:center;gap:8px;width:auto!important;min-width:0!important;height:44px!important;min-height:44px!important;padding:0 14px!important;
+  border:1px solid rgba(240,173,66,.45)!important;border-radius:8px!important;background:rgba(5,13,25,.72)!important;box-shadow:none!important;color:var(--lk-text)!important;font-size:14px!important;font-weight:700;
+}
+.sas-topline #adminBackBtn.admin-user-back[hidden]{display:none!important}
+.sas-topline #adminBackBtn svg{width:18px;height:18px;color:var(--lk-gold)}
+#terminalPage[data-view="home"] .sas-topline #adminBackBtn{flex:1;margin-top:8px}
+#terminalPage[data-view="inner"] .sas-topline #adminBackBtn .is-long{display:none}
 
 /* Radar: the dial becomes a control beside its own status */
 #tab-dashboard #sasRadarCommandCenter{padding:18px 16px;border:0;border-radius:18px;background:var(--lk-panel)}
 #sasRadarCommandCenter:before,#sasRadarCommandCenter .sas-rcc-topline{display:none}
 #tab-dashboard #sasRadarCommandCenter .sas-rcc-main{display:block;padding:0 0 18px}
 #sasRadarCommandCenter .sas-rcc-visual-column{display:flex;align-items:center;gap:14px}
-#sasRadarCommandCenter .sas-rcc-radar{flex:none;width:92px;border-color:var(--lk-gold);background:#121b17;box-shadow:none;color:var(--lk-gold)}
+#sasRadarCommandCenter .sas-rcc-radar{flex:none;width:92px;border-color:var(--lk-gold);background:#0a1a2c;box-shadow:none;color:var(--lk-gold)}
 #sasRadarCommandCenter .sas-rcc-ring{border-color:rgba(238,180,76,.35)}
 #sasRadarCommandCenter .sas-rcc-blip{display:none}
 #sasRadarCommandCenter .sas-rcc-center svg{width:24px;height:24px;filter:none}
@@ -107,7 +131,7 @@ body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage
 #sasRadarCommandCenter .sas-rcc-actions .sas-rcc-primary *{color:inherit!important}
 #sasRadarCommandCenter .sas-rcc-actions .sas-rcc-secondary{border:0;background:none;color:var(--lk-gold)}
 #sasRadarCommandCenter .sas-rcc-filters button{min-height:40px;border:0;border-radius:10px;background:var(--lk-raise);color:var(--lk-soft);font-size:13px}
-#sasRadarCommandCenter .sas-rcc-filters button.is-active{background:var(--lk-text);color:#17211c}
+#sasRadarCommandCenter .sas-rcc-filters button.is-active{background:var(--lk-text);color:#0a1626}
 #sasRadarCommandCenter .sas-rcc-filter-head b{font-size:15px;color:var(--lk-text)}
 #sasRadarCommandCenter .sas-rcc-how{border:0;background:none}
 #sasRadarCommandCenter .sas-rcc-how summary{padding-inline:0;min-height:44px;font-size:13px}
@@ -143,7 +167,7 @@ body:before,body:after,.app:before,.app:after,#terminalPage:before,#terminalPage
 #sasUnifiedRadarRoot .sas-ur-empty{border:0;background:var(--lk-raise)}
 #sasUnifiedRadarRoot .sas-ur-empty p{font-size:13px;color:var(--lk-soft)}
 #sasUnifiedRadarRoot .sas-ur-view button{min-height:40px;border:0;border-radius:10px;font-size:13px;background:var(--lk-raise);color:var(--lk-soft)}
-#sasUnifiedRadarRoot .sas-ur-view button.is-active{background:var(--lk-text);color:#17211c}
+#sasUnifiedRadarRoot .sas-ur-view button.is-active{background:var(--lk-text);color:#0a1626}
 :where(#terminalPage,#subscriptionPage) :where(button,a,input,select,summary):focus-visible{outline:3px solid var(--lk-gold);outline-offset:2px}
 
 /* A transform or filter on these wrappers would pin the fixed bar to the page instead of the screen */
@@ -247,3 +271,10 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #symbolResult .sas-ask .sas-ask-status{color:var(--lk-gold)}
 #symbolResult .sas-ask summary{display:flex;align-items:center;min-height:44px;color:var(--lk-gold);font-size:13px;cursor:pointer}
 #symbolResult .sas-ask textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--lk-line);border-radius:10px;background:var(--lk-ground);color:var(--lk-text);font:inherit;font-size:13px;line-height:1.8;resize:vertical}
+
+#terminalPage nav.sas-primary-navigation.sas-six-icon-navigation{background:rgba(6,16,30,.96)!important}
+#tab-dashboard .sas-command-input-row{background:rgba(6,16,30,.85)}
+#terminalPage :is(.sas-rcc-secondary,.sas-news-link,.sas-ask summary){color:var(--lk-cyan)!important}
+.sas-topline #adminBackBtn svg{flex:none}
+#terminalPage[data-view="inner"] .sas-topline #adminBackBtn{flex:0 0 auto;width:max-content!important}
+#terminalPage[data-view="inner"] .sas-topline #adminBackBtn:not([hidden])~.sas-topline-name{display:none}
