@@ -1,3 +1,5 @@
+import asyncio
+import copy
 import csv
 import math
 import io
@@ -517,9 +519,49 @@ async def technical_targets(symbol: str):
         "resistances": targets,
         "support": round(exit_level, 4) if exit_level is not None else None,
         "targets": targets,
+        # Every confirmed level, nearest first, for display. "resistances" above stays target-filtered.
+        "support_levels": [round(x, 4) for x in sorted(below, reverse=True)[:4]],
+        "resistance_levels": [round(x, 4) for x in resistances[:4]],
         "exit": round(exit_level, 4) if exit_level is not None else None,
         "method": "swing-resistance + ATR + volume confirmation",
     }
+
+
+_TARGETS_TTL_SECONDS = 60.0
+_targets_cache: dict[str, tuple[float, dict]] = {}
+_targets_inflight: dict[str, asyncio.Task] = {}
+
+
+async def shared_technical_targets(symbol: str) -> dict:
+    """technical_targets() with one upstream fetch shared by near-simultaneous callers.
+
+    The Mini App asks for levels and for the full analysis together; without this
+    each request would spend its own OHLCV provider call. Only "ok" results are kept.
+    """
+    key = symbol.upper().strip()
+    now = time.monotonic()
+    hit = _targets_cache.get(key)
+    if hit and now - hit[0] < _TARGETS_TTL_SECONDS:
+        return copy.deepcopy(hit[1])
+    task = _targets_inflight.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(technical_targets(key))
+        _targets_inflight[key] = task
+
+        def _finish(done: asyncio.Task) -> None:
+            if _targets_inflight.get(key) is done:
+                _targets_inflight.pop(key, None)
+            if done.cancelled() or done.exception() is not None:
+                return
+            value = done.result()
+            if isinstance(value, dict) and value.get("status") == "ok":
+                if len(_targets_cache) >= 256:
+                    _targets_cache.pop(min(_targets_cache, key=lambda k: _targets_cache[k][0]), None)
+                _targets_cache[key] = (time.monotonic(), copy.deepcopy(value))
+
+        task.add_done_callback(_finish)
+    # A caller that goes away must not cancel the fetch the other one is waiting for.
+    return copy.deepcopy(await asyncio.shield(task))
 
 
 async def gann_analysis(symbol: str):

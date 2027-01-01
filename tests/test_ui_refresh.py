@@ -46,6 +46,13 @@ class UiRefreshTests(unittest.TestCase):
         cycle = (ASSETS / "radar-cycle-20261020.js").read_text(encoding="utf-8")
         self.assertLess(cycle.index("sasIsMarketHoliday"), cycle.index("key:'open'"))
 
+    def test_ai_buttons_need_no_key_and_forbid_invented_levels(self):
+        script = (ASSETS / "stock-levels-20270103.js").read_text(encoding="utf-8")
+        for token in ("https://chatgpt.com/?q=", "https://www.google.com/search?udm=50&q=", "https://gemini.google.com/app", "ولا تخترع"):
+            self.assertIn(token, script)
+        for secret in ("api_key", "apiKey", "Authorization", "initDataUnsafe"):
+            self.assertNotIn(secret, script)
+
     def test_analysis_has_no_embedded_chart(self):
         script = BUNDLE.read_text(encoding="utf-8")
         for token in ("sasTerminalChart", "embed-widget-advanced-chart", "الشارت التفاعلي"):

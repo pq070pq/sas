@@ -25,7 +25,7 @@ from .config import settings
 from .db import SessionLocal, ShortSqueezeSnapshot, User, Subscription, Payment, StockAnalysis, RadarSignal, RadarRun, RadarOutcome, SpeculativeOpportunity, AccessRequest, Setting, Invite, AdminRole, get_session, init_db
 from .telegram import validate_init_data, send_message, bot_api
 from .market import quote, ticker
-from .panwatch import analyze, technical_targets, ohlcv
+from .panwatch import analyze, technical_targets, shared_technical_targets, ohlcv
 from .news import company_news, company_fundamentals, corporate_events, tipranks_analysis, market_news, _is_relevant_stock_market_news, _newsfilter_market_news
 from .globenewswire import fetch_market_ribbon_news
 from .news_translation import translate_stock_news, _mymemory_translate
@@ -4045,7 +4045,7 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
 
     results = await asyncio.gather(
         _optional_agent_analysis(),
-        technical_targets(symbol),
+        shared_technical_targets(symbol),
         _quote_for_current_session(symbol),
         return_exceptions=True,
     )
@@ -4431,6 +4431,29 @@ async def stock_analyze(symbol: str, user=Depends(require_pro), db: AsyncSession
         "mini_analysis": payload.get("mini_analysis") or {},
     })
     return payload
+
+@app.get("/api/stocks/{symbol}/levels")
+async def stock_levels(symbol: str, _: dict = Depends(require_pro)):
+    """Confirmed support/resistance only, so they can be shown before the full analysis."""
+    symbol = symbol.upper().strip()
+    if not re.fullmatch(r"[A-Z0-9.\-]{1,12}", symbol):
+        raise HTTPException(400, "رمز السهم غير صالح")
+    empty = {"ok": True, "symbol": symbol, "available": False, "support_levels": [], "resistance_levels": []}
+    if is_crypto_symbol(symbol):
+        return empty
+    try:
+        data = await asyncio.wait_for(shared_technical_targets(symbol), timeout=25.0)
+    except Exception as exc:
+        logger.warning("Stock levels unavailable symbol=%s error=%s", symbol, type(exc).__name__)
+        return empty
+    if not isinstance(data, dict) or data.get("status") != "ok":
+        return empty
+    return {
+        **empty, "available": True, "close": data.get("price"),
+        "support_levels": data.get("support_levels") or [],
+        "resistance_levels": data.get("resistance_levels") or [],
+    }
+
 
 @app.get("/api/stocks/{symbol}/mini-analysis")
 async def stock_mini_analysis(symbol: str, _: dict = Depends(require_pro)):
