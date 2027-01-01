@@ -2763,9 +2763,11 @@ async def radar_opportunities(_: dict = Depends(require_pro), db: AsyncSession =
 
 
 @app.get("/api/radar/performance")
-async def radar_performance(days: int = 90, _: dict = Depends(require_pro), db: AsyncSession = Depends(get_session)):
-    """Results of every signal published to the channel, losses included."""
+async def radar_performance(days: int = 90, user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
+    """Results of every signal published to the channel, losses included. Owner only, by the owner's choice."""
     from .performance import performance
+    if int(user["id"]) != int(settings.owner_telegram_id):
+        raise HTTPException(403, "هذه الصفحة للمالك فقط.")
     if days not in {30, 90, 180}:
         raise HTTPException(400, "الفترة غير مدعومة.")
     return await performance(db, datetime.now(ZoneInfo("America/New_York")).date(), days)
