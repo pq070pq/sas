@@ -62,8 +62,8 @@ html{background:var(--lk-ground)}
 #tab-dashboard .sas-command-input-row input{border:0;border-radius:0;background:none;box-shadow:none;outline:0!important;color:var(--lk-text);font-size:20px}
 #tab-dashboard .sas-command-input-row button{border-radius:0;background:var(--lk-gold);color:#20170a;font-size:16px}
 
-/* Banner: first thing on the home tab, edge to edge and never cropped. Mirrored, blurred copies
-   continue it up under Telegram's buttons and down behind the first panels, so it has no edge. */
+/* Banner: first thing on the home tab, edge to edge and never cropped. A blurred copy
+   carries its lower edge down behind the first panels. */
 :root{--lk-top:max(calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 6px),40px)}
 :root[data-tg-full="no"]{--lk-top:0px}
 #terminalPage{isolation:isolate}
@@ -72,14 +72,11 @@ html{background:var(--lk-ground)}
   margin:0 auto!important;padding:var(--lk-top) 0 0!important;overflow:visible!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;
 }
-#terminalPage .terminal-hero-banner:before,#terminalPage .terminal-hero-banner:after{
+#terminalPage .terminal-hero-banner:before{display:none!important}
+#terminalPage .terminal-hero-banner:after{
   content:"";display:block!important;position:absolute;left:0;right:0;inset-block:auto;pointer-events:none;
   background:var(--banner) no-repeat;transform:scaleY(-1);border:0;box-shadow:none;
 }
-#terminalPage .terminal-hero-banner:before{
-  top:0;height:calc(var(--lk-top) + 2px);background-size:100% auto;background-position:top;filter:blur(3px);
-}
-:root[data-tg-full="no"] #terminalPage .terminal-hero-banner:before{display:none!important}
 #terminalPage .terminal-hero-banner:after{
   top:calc(100% - 6px);height:auto;aspect-ratio:2/1.5;background-size:100% 100%;filter:blur(16px);opacity:.85;
   /* flipped: the mask's bottom is the edge that touches the picture */
@@ -249,9 +246,9 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard>.sas-market-strip[data-market-state][class]{border:0!important;box-shadow:none!important;animation:none!important}
 
 /* Price ladder: resistance above, live price in the middle, support below */
-#symbolResult :is(.sas-levels,.sas-ask){margin:0 0 12px;padding:16px;border-radius:16px;background:var(--lk-panel)}
-#symbolResult :is(.sas-levels,.sas-ask) h3{margin:0 0 12px;font-size:18px;font-weight:800;color:var(--lk-text)}
-#symbolResult :is(.sas-levels,.sas-ask) p{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--lk-soft)}
+#symbolResult .sas-levels{margin:0 0 12px;padding:16px;border-radius:16px;background:var(--lk-panel)}
+#symbolResult .sas-levels h3{margin:0 0 12px;font-size:18px;font-weight:800;color:var(--lk-text)}
+#symbolResult .sas-levels p{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--lk-soft)}
 #symbolResult .sas-levels ol{display:grid;gap:3px;margin:0;padding:0;list-style:none}
 #symbolResult .sas-levels li{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;background:var(--lk-raise);color:var(--lk-text);font-size:14px}
 #symbolResult .sas-levels li b{font-size:17px;text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
@@ -264,17 +261,24 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #symbolResult .sas-levels .is-price{grid-template-columns:minmax(0,1fr) auto;min-height:52px;background:var(--lk-gold);color:#20170a;font-weight:800}
 #symbolResult .sas-levels .is-price b{font-size:21px;color:#20170a}
 #symbolResult .sas-levels .is-none{display:flex;color:var(--lk-soft);font-size:13px}
-#symbolResult .sas-ask>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
-#symbolResult .sas-ask button{min-height:48px;padding:0 10px;border:0;border-radius:10px;background:var(--lk-raise);color:var(--lk-text);font-size:15px;font-weight:700;box-shadow:none}
-#symbolResult .sas-ask button:first-child{grid-column:1/-1;background:var(--lk-gold);color:#20170a}
-#symbolResult .sas-ask .sas-ask-status:empty{display:none}
-#symbolResult .sas-ask .sas-ask-status{color:var(--lk-gold)}
-#symbolResult .sas-ask summary{display:flex;align-items:center;min-height:44px;color:var(--lk-gold);font-size:13px;cursor:pointer}
-#symbolResult .sas-ask textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--lk-line);border-radius:10px;background:var(--lk-ground);color:var(--lk-text);font:inherit;font-size:13px;line-height:1.8;resize:vertical}
 
 #terminalPage nav.sas-primary-navigation.sas-six-icon-navigation{background:rgba(6,16,30,.96)!important}
 #tab-dashboard .sas-command-input-row{background:rgba(6,16,30,.85)}
-#terminalPage :is(.sas-rcc-secondary,.sas-news-link,.sas-ask summary){color:var(--lk-cyan)!important}
+#terminalPage :is(.sas-rcc-secondary,.sas-news-link){color:var(--lk-cyan)!important}
 .sas-topline #adminBackBtn svg{flex:none}
 #terminalPage[data-view="inner"] .sas-topline #adminBackBtn{flex:0 0 auto;width:max-content!important}
 #terminalPage[data-view="inner"] .sas-topline #adminBackBtn:not([hidden])~.sas-topline-name{display:none}
+
+/* A plain strip keeps scrolling content out from under Telegram's floating buttons */
+#terminalPage .sas-topline:before{
+  content:"";position:fixed;inset:0 0 auto 0;z-index:850;height:var(--lk-top);pointer-events:none;
+  background:linear-gradient(var(--lk-ground) 78%,transparent);
+}
+#symbolResult .sas-terminal-tabs a{justify-content:center;text-align:center}
+
+/* Travelling star: one light runs round a card's edge, and a tap sends it round the card you touched */
+.sas-star{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
+.sas-star i{position:absolute;top:0;left:0;width:5px;height:5px;margin:0;border-radius:50%;background:#ffe2a6;offset-rotate:0deg;offset-anchor:center}
+.sas-star i:first-child{width:15px;height:15px;border-radius:0;background:#fff3d6;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.sas-star-card{position:relative}
+@media(prefers-reduced-motion:reduce){.sas-star{display:none}}
