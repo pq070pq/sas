@@ -12,7 +12,7 @@
   background:
     radial-gradient(ellipse at 100% 0%, rgba(196,146,39, .16), transparent 46%),
     radial-gradient(ellipse at 0% 100%, rgba(232,190,100, .12), transparent 44%),
-    linear-gradient(145deg, rgba(20,33,28, .98), rgba(13,21,18, .99) 72%);
+    linear-gradient(145deg, rgba(14,24,37, .98), rgba(9,16,24, .99) 72%);
   box-shadow: 0 12px 34px rgba(0, 0, 0, .22), inset 0 1px rgba(255,255,255,.035);
 }
 .spec-radar-card::before {

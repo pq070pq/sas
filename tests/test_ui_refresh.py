@@ -53,6 +53,11 @@ class UiRefreshTests(unittest.TestCase):
         for secret in ("api_key", "apiKey", "Authorization", "initDataUnsafe"):
             self.assertNotIn(secret, script)
 
+    def test_empty_news_reply_is_not_reported_as_updated(self):
+        script = BUNDLE.read_text(encoding="utf-8")
+        guard = script.index("if(!valid.length&&track.querySelector('.sas-news-lane'))")
+        self.assertLess(guard, script.index("const key=valid.map("))
+
     def test_analysis_has_no_embedded_chart(self):
         script = BUNDLE.read_text(encoding="utf-8")
         for token in ("sasTerminalChart", "embed-widget-advanced-chart", "الشارت التفاعلي"):

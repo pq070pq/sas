@@ -1,18 +1,18 @@
-.sas-short-squeeze-action{border-color:rgba(228,178,72,.34)!important;background:linear-gradient(115deg,rgba(22,35,30,.96),rgba(12,20,17,.98))!important}
+.sas-short-squeeze-action{border-color:rgba(228,178,72,.34)!important;background:linear-gradient(115deg,rgba(16,26,39,.96),rgba(8,15,22,.98))!important}
 .sas-short-squeeze-action .sas-action-icon{color:#e7bb5c;text-shadow:0 0 16px rgba(228,178,72,.35)}
 .short-squeeze-page{display:grid;gap:14px;padding:clamp(12px,2.5vw,22px);color:#f9f8f5}
-.short-squeeze-header{padding:18px;border:1px solid rgba(228,178,72,.25);border-radius:20px;background:radial-gradient(circle at 85% 10%,rgba(150,109,22,.16),transparent 42%),linear-gradient(145deg,rgba(19,30,26,.96),rgba(10,17,15,.98));box-shadow:0 14px 35px rgba(0,0,0,.24)}
+.short-squeeze-header{padding:18px;border:1px solid rgba(228,178,72,.25);border-radius:20px;background:radial-gradient(circle at 85% 10%,rgba(150,109,22,.16),transparent 42%),linear-gradient(145deg,rgba(13,23,34,.96),rgba(7,12,19,.98));box-shadow:0 14px 35px rgba(0,0,0,.24)}
 .short-squeeze-kicker{font-size:10px;font-weight:900;letter-spacing:1.3px;color:#e6b959}
 .short-squeeze-header h2{margin:7px 0 5px;font-size:clamp(23px,5vw,32px);font-weight:1000}
 .short-squeeze-header p{margin:0;color:#b8b4a6;font-size:13px;line-height:1.8}
-.short-squeeze-search,.short-squeeze-status,.short-squeeze-card{border:1px solid rgba(228,178,72,.16);border-radius:16px;background:rgba(14,23,20,.9);padding:14px}
+.short-squeeze-search,.short-squeeze-status,.short-squeeze-card{border:1px solid rgba(228,178,72,.16);border-radius:16px;background:rgba(10,17,26,.9);padding:14px}
 .short-squeeze-search label{display:block;margin-bottom:8px;color:#d1cdbf;font-size:12px;font-weight:800}
 .short-squeeze-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
-.short-squeeze-search-row input,.short-squeeze-search-row select{min-width:0;width:100%;border:1px solid rgba(228,178,72,.22);border-radius:10px;background:#111d18;color:#f9f8f5;padding:11px;font-size:13px}
-.short-squeeze-search-row button{border:1px solid rgba(228,178,72,.45);border-radius:10px;background:linear-gradient(135deg,#785812,#2c483e);color:white;padding:0 18px;font-weight:900}
+.short-squeeze-search-row input,.short-squeeze-search-row select{min-width:0;width:100%;border:1px solid rgba(228,178,72,.22);border-radius:10px;background:#0c1520;color:#f9f8f5;padding:11px;font-size:13px}
+.short-squeeze-search-row button{border:1px solid rgba(228,178,72,.45);border-radius:10px;background:linear-gradient(135deg,#785812,#1e3551);color:white;padding:0 18px;font-weight:900}
 .short-squeeze-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.short-squeeze-modes button{border:1px solid rgba(228,178,72,.2);border-radius:12px;background:rgba(15,25,22,.9);color:#b8b4a6;padding:12px 8px;font-size:12px;font-weight:900}
-.short-squeeze-modes button.is-active{border-color:rgba(228,178,72,.75);background:linear-gradient(135deg,rgba(120,88,18,.38),rgba(22,35,30,.96));color:#f7f6f2;box-shadow:0 0 18px rgba(228,178,72,.1)}
+.short-squeeze-modes button{border:1px solid rgba(228,178,72,.2);border-radius:12px;background:rgba(10,18,28,.9);color:#b8b4a6;padding:12px 8px;font-size:12px;font-weight:900}
+.short-squeeze-modes button.is-active{border-color:rgba(228,178,72,.75);background:linear-gradient(135deg,rgba(120,88,18,.38),rgba(16,26,39,.96));color:#f7f6f2;box-shadow:0 0 18px rgba(228,178,72,.1)}
 .short-squeeze-status{color:#d3cfc2;font-size:12px;line-height:1.8}
 .short-squeeze-status.is-error{border-color:rgba(255,83,104,.4);color:#ffb5bf}
 .short-squeeze-results{display:grid;gap:12px}
@@ -21,7 +21,7 @@
 .short-squeeze-symbol strong{font-size:22px;font-weight:1000;letter-spacing:.5px}
 .short-squeeze-source-pill{font-size:10px;color:#e8bf65;border:1px solid rgba(228,178,72,.25);border-radius:30px;padding:5px 9px}
 .short-squeeze-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.short-squeeze-metric{padding:12px;border-radius:12px;background:rgba(10,16,14,.75);border:1px solid rgba(255,255,255,.055);min-width:0}
+.short-squeeze-metric{padding:12px;border-radius:12px;background:rgba(7,12,18,.75);border:1px solid rgba(255,255,255,.055);min-width:0}
 .short-squeeze-metric small{display:block;color:#aba697;font-size:10px;margin-bottom:5px}
 .short-squeeze-metric b{display:block;color:#f9f8f6;font-size:clamp(16px,4vw,22px);font-weight:1000;overflow-wrap:anywhere}
 .short-squeeze-metric.fee b{color:#e8bf65}
@@ -32,7 +32,7 @@
 .short-squeeze-history td{color:#d6d3c9}
 .short-squeeze-note{margin:10px 0 0;color:#aaa597;font-size:11px;line-height:1.7}
 .short-squeeze-tech-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.short-squeeze-tech-item{padding:12px;border:1px solid rgba(228,178,72,.13);border-radius:12px;background:rgba(10,16,14,.7)}
+.short-squeeze-tech-item{padding:12px;border:1px solid rgba(228,178,72,.13);border-radius:12px;background:rgba(7,12,18,.7)}
 .short-squeeze-tech-item small{display:block;color:#aaa597;font-size:10px;margin-bottom:5px}
 .short-squeeze-tech-item b{font-size:17px;color:#f9f8f5}
 .short-squeeze-disclaimer{margin:0;color:#9f9a8c;font-size:10px;line-height:1.8}
@@ -126,7 +126,7 @@
 }
 
 /* Clear, accessible stock assessment card */
-.short-squeeze-assessment{border:1px solid rgba(228,178,72,.28);border-radius:18px;padding:16px;background:linear-gradient(145deg,rgba(20,33,28,.96),rgba(11,18,16,.98));box-shadow:0 10px 28px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);min-width:0}
+.short-squeeze-assessment{border:1px solid rgba(228,178,72,.28);border-radius:18px;padding:16px;background:linear-gradient(145deg,rgba(14,24,37,.96),rgba(8,13,20,.98));box-shadow:0 10px 28px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);min-width:0}
 .short-squeeze-assessment-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .short-squeeze-assessment-top small{display:block;color:#d0b780;font-size:11px;font-weight:900}
 .short-squeeze-assessment-top h3{margin:5px 0 0;font-size:18px;color:#f9f8f5}
@@ -135,7 +135,7 @@
 .short-squeeze-score-track{height:8px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:13px}
 .short-squeeze-score-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#856114,#e7bd62);box-shadow:0 0 12px rgba(228,178,72,.3)}
 .short-squeeze-score-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.short-squeeze-score-breakdown span{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid rgba(228,178,72,.12);border-radius:11px;background:rgba(8,14,12,.42);color:#aea99a;font-size:10px;min-width:0}
+.short-squeeze-score-breakdown span{display:flex;flex-direction:column;gap:5px;padding:10px;border:1px solid rgba(228,178,72,.12);border-radius:11px;background:rgba(6,10,15,.42);color:#aea99a;font-size:10px;min-width:0}
 .short-squeeze-score-breakdown b{color:#f6f5f2;font-size:12px;overflow-wrap:anywhere}
 .short-squeeze-score-foot{display:block;margin-top:10px;color:#9c988a;font-size:10px;line-height:1.8}
 .short-squeeze-assessment.is-high{border-color:rgba(67,221,170,.4)}
@@ -148,9 +148,9 @@
 
 /* Short Squeeze Intelligence — independent dark trading workspace */
 .ssi-header-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
-.ssi-header-tags span{padding:7px 10px;border:1px solid rgba(224,174,67,.17);border-radius:30px;background:rgba(15,24,21,.7);color:#cdb683;font-size:10px;font-weight:800}
+.ssi-header-tags span{padding:7px 10px;border:1px solid rgba(224,174,67,.17);border-radius:30px;background:rgba(11,18,27,.7);color:#cdb683;font-size:10px;font-weight:800}
 .ssi-data-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.ssi-source-card,.ssi-history-panel,.ssi-filings-panel{min-width:0;border:1px solid rgba(228,178,72,.16);border-radius:16px;background:linear-gradient(145deg,rgba(16,26,22,.96),rgba(10,17,15,.98));padding:14px}
+.ssi-source-card,.ssi-history-panel,.ssi-filings-panel{min-width:0;border:1px solid rgba(228,178,72,.16);border-radius:16px;background:linear-gradient(145deg,rgba(11,19,29,.96),rgba(7,12,19,.98));padding:14px}
 .ssi-source-card span,.ssi-source-card small{display:block;color:#aca798;font-size:10px;line-height:1.7}
 .ssi-source-card b{display:block;margin:7px 0;color:#f6f5f2;font-size:clamp(16px,3vw,22px);overflow-wrap:anywhere}
 .ssi-source-card small{font-size:9px}
@@ -158,7 +158,7 @@
 .ssi-panel-heading b{display:block;color:#f7f6f2;font-size:14px}
 .ssi-panel-heading small,.ssi-panel-heading>span{display:block;margin-top:4px;color:#a5a08e;font-size:10px}
 .ssi-chart-placeholder{display:grid;place-items:center;min-height:130px;padding:18px;border:1px dashed rgba(228,178,72,.18);border-radius:12px;color:#989383;font-size:11px;text-align:center;line-height:1.9;background:repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(155,143,105,.055) 32px)}
-.ssi-filings-list{padding:12px;border-radius:11px;background:rgba(10,16,14,.7);color:#aca798;font-size:11px;line-height:1.8}
+.ssi-filings-list{padding:12px;border-radius:11px;background:rgba(7,12,18,.7);color:#aca798;font-size:11px;line-height:1.8}
 .terminal-tab-icon img{display:block;object-fit:contain;filter:drop-shadow(0 0 8px rgba(228,180,76,.32))}
 @media(max-width:640px){.ssi-data-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.ssi-source-card{padding:11px}.ssi-panel-heading{align-items:flex-start;flex-direction:column}}
 
