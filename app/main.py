@@ -336,6 +336,8 @@ async def startup():
     radar_health_task = asyncio.create_task(radar_health_monitor(), name="saspro-radar-health")
     from .watchlist import watchlist_loop
     app.state.watchlist_task = asyncio.create_task(watchlist_loop(), name="saspro-watchlist")
+    from .rejections import rejections_loop
+    app.state.rejections_task = asyncio.create_task(rejections_loop(), name="saspro-rejections")
     telegram_polling_task = asyncio.create_task(telegram_polling_loop(), name="saspro-telegram-polling")
     def _telegram_polling_done(task):
         try:
@@ -2775,7 +2777,20 @@ async def radar_performance(days: int = 90, _: dict = Depends(require_pro), db: 
 @app.get("/api/radar/weekly")
 async def radar_weekly(_: dict = Depends(require_pro), db: AsyncSession = Depends(get_session)):
     from .performance import last_week, weekly
-    return await weekly(db, *last_week(datetime.now(ZoneInfo("Asia/Riyadh")).date()))
+    from .rejections import strong_rejected
+    start, end = last_week(datetime.now(ZoneInfo("Asia/Riyadh")).date())
+    return {**await weekly(db, start, end), "rejected": await strong_rejected(db, start, end)}
+
+
+@app.get("/api/radar/rejections")
+async def radar_rejections(days: int = 14, user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
+    """What each radar rule turned away and how it moved afterwards. Owner only."""
+    from .rejections import rejection_report
+    if int(user["id"]) != int(settings.owner_telegram_id):
+        raise HTTPException(403, "هذه الصفحة للمالك فقط.")
+    if days not in {7, 14, 30}:
+        raise HTTPException(400, "الفترة غير مدعومة.")
+    return await rejection_report(db, days)
 
 
 @app.get("/api/stocks/{symbol}/insiders")
@@ -3605,7 +3620,10 @@ async def _radar_day(session_date: str) -> dict:
         stocks.sort(key=lambda x: (x["opportunity_status"] == "confirmed", x.get("quality_score") or 0), reverse=True)
         stocks = stocks[:60]
         attach_cached_filings(stocks)
-        return {"session_date": latest, "is_today": is_today, "stocks": stocks}
+        from .rejections import strong_rejected
+        async with SessionLocal() as db:
+            rejected = await strong_rejected(db, latest, max(latest, session_date))
+        return {"session_date": latest, "is_today": is_today, "stocks": stocks, "rejected": rejected}
     except Exception:
         logger.exception("Failed to load the radar day list")
         return empty

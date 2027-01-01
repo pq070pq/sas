@@ -331,3 +331,13 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 .ins-body :is(button,input):focus-visible,.ins-tabs button:focus-visible,.ins-links button:focus-visible,.ins-actions button:focus-visible{outline:3px solid var(--lk-cyan);outline-offset:-3px}
 @media(min-width:760px){.ins-links{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #sasOpenCountdown .sas-countdown-clock{direction:rtl;white-space:normal;font-size:18px;line-height:1.5}
+
+/* Stocks the radar turned away */
+[data-ins-owner][hidden]{display:none!important}
+.ins-links [data-ins-open=missed]{grid-column:1/-1}
+.ins-tabs:has([data-ins-view=missed]:not([hidden])){flex-wrap:wrap}.ins-tabs:has([data-ins-view=missed]:not([hidden])) button{flex:1 1 30%}
+.ins-rejected{margin-top:16px;border-radius:14px;background:var(--lk-raise)}
+.ins-rejected summary{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
+.ins-rejected summary b{color:var(--lk-gold)}
+.ins-rejected .ins-rows{margin:0;padding:0 16px}.ins-rejected .ins-note{margin:0;padding:12px 16px 16px}
+.ins-rows li>div:last-child small{white-space:normal}

@@ -261,6 +261,31 @@ class WatchlistItem(Base):
     __table_args__ = (UniqueConstraint("telegram_id", "symbol", name="uq_watchlist_user_symbol"),)
 
 
+class RejectedCandidate(Base):
+    """A stock the radar turned away and what its price did afterwards. Measurement only."""
+    __tablename__ = "rejected_candidates"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(24), index=True)
+    session_date: Mapped[str] = mapped_column(String(16), index=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    price: Mapped[float | None] = mapped_column()
+    change_pct: Mapped[float | None] = mapped_column()
+    max_change_pct: Mapped[float | None] = mapped_column()
+    rvol: Mapped[float | None] = mapped_column()
+    rsi: Mapped[float | None] = mapped_column()
+    reasons: Mapped[str] = mapped_column(Text, default="[]")
+    state: Mapped[str] = mapped_column(String(16), default="waiting", index=True)
+    ref_price: Mapped[float | None] = mapped_column()
+    high_pct: Mapped[float | None] = mapped_column()
+    low_pct: Mapped[float | None] = mapped_column()
+    end_pct: Mapped[float | None] = mapped_column()
+    first_move: Mapped[str | None] = mapped_column(String(8))
+    next_high_pct: Mapped[float | None] = mapped_column()
+    next_low_pct: Mapped[float | None] = mapped_column()
+    next_end_pct: Mapped[float | None] = mapped_column()
+    __table_args__ = (UniqueConstraint("symbol", "session_date", name="uq_rejected_symbol_session"),)
+
+
 class StockAnalysis(Base):
     __tablename__ = "stock_analyses"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

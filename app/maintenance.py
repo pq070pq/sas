@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 
 from .config import settings
 from .db import (
-    SessionLocal, RadarRun, RadarSignal, RadarOutcome, StockAnalysis,
+    SessionLocal, RadarRun, RadarSignal, RadarOutcome, RejectedCandidate, StockAnalysis,
     AuditLog, AccessRequest, Invite, ScheduledReport,
 )
 from .timeutil import utcnow
@@ -138,6 +138,9 @@ async def cleanup_old_data() -> dict:
             RadarOutcome.status != "active",
         ))
         stats["radar_outcomes"] = result.rowcount or 0
+
+        result = await db.execute(delete(RejectedCandidate).where(RejectedCandidate.first_seen_at < outcome_cutoff))
+        stats["rejected_candidates"] = result.rowcount or 0
 
         active_signal_ids = select(RadarOutcome.radar_signal_id).where(RadarOutcome.status == "active")
         result = await db.execute(delete(RadarSignal).where(

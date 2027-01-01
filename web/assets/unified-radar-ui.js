@@ -50,6 +50,9 @@
   let items=all.filter(x=>(active==='all'||category(x)===active)&&(!query||String(x.symbol).includes(query)));
   items.sort((a,b)=>sort==='change'?(num(b.live_change_pct??b.change_pct)||-Infinity)-(num(a.live_change_pct??a.change_pct)||-Infinity):sort==='volume'?(num(b.volume)||0)-(num(a.volume)||0):(score(b)||0)-(score(a)||0));
   const list=root.querySelector('#sasUnifiedRadarList');if(!list)return;
+  const turned=root.querySelector('#sasRadarRejected'),turnedHtml=window.sasRejectedToday?.(state()?.radarDay)||'';
+  // Rebuild only on change, so an open list does not close on refresh.
+  if(turned&&turned.dataset.html!==turnedHtml){turned.dataset.html=turnedHtml;turned.innerHTML=turnedHtml;}
   root.querySelector('#sasUnifiedRadarCount').textContent=items.length===1?'سهم واحد':items.length===2?'سهمان':items.length>=3&&items.length<=10?items.length+' أسهم':items.length+' سهمًا';
   window.sasRadarCommandRefresh?.();
   const day=state()?.radarDay,title=root.querySelector('#sasRadarDayTitle'),label=dayLabel(day);

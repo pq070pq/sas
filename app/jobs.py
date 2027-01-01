@@ -1838,6 +1838,11 @@ async def stock_radar_cycle():
             len(delivery_errors),
             gate_rejections,
         )
+        try:
+            from .rejections import record_cycle
+            await asyncio.wait_for(record_cycle(diagnostics, rows), timeout=25)
+        except Exception:
+            logger.exception("Recording rejected stocks failed; radar results are unaffected.")
         await finish_cycle(
             "success",
             diagnostics,
