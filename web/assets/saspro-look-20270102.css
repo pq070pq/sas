@@ -347,3 +347,28 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
   position:absolute;z-index:2;pointer-events:none;
   -webkit-mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);mask-image:linear-gradient(transparent,#000 5%,#000 96%,transparent);
 }
+
+/* Interactive chart under the market indicators */
+.idx-chart{margin:14px 12px 4px;padding:14px;border-radius:18px;background:var(--lk-raise)}
+.idx-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.idx-ranges{display:flex;gap:4px;margin-top:8px}
+.idx-chart button{min-height:40px;padding:0 6px;white-space:nowrap;border:0;border-radius:11px;background:none;color:var(--lk-soft);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.idx-chart button[aria-pressed="true"]{background:rgba(240,173,66,.16);color:var(--lk-gold)}
+.idx-chart button:focus-visible,.idx-plot:focus-visible{outline:2px solid var(--lk-cyan);outline-offset:-2px}
+.idx-ranges button{flex:1}
+.idx-head{min-height:62px;margin:12px 2px 6px}
+.idx-head>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+.idx-value{font-size:26px;font-weight:800;color:var(--lk-text)}
+.idx-move{font-size:13px;font-weight:600;color:var(--lk-soft)}.idx-move.up{color:var(--lk-up)}.idx-move.down{color:var(--lk-down)}
+.idx-when{display:block;margin-top:3px;font-size:12.5px;color:var(--lk-soft)}
+.idx-plot{direction:ltr;height:210px;border-radius:10px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.idx-plot svg{display:block;transition:opacity .2s}.is-loading .idx-plot svg{opacity:.35}
+.idx-grid{stroke:var(--lk-line);stroke-width:1;opacity:.55}
+.idx-line{fill:none;stroke:var(--lk-gold);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.idx-area{fill:var(--lk-gold);opacity:.1}
+.idx-dot{fill:var(--lk-gold);stroke:var(--lk-raise);stroke-width:2}
+.idx-rule{stroke:var(--lk-text);stroke-width:1;opacity:0}
+.idx-tick{fill:var(--lk-soft);font-size:11.5px;font-family:inherit}
+.idx-empty{display:grid;place-items:center;height:100%;margin:0;direction:rtl;color:var(--lk-soft);font-size:14px;text-align:center}
+.idx-foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 2px 0;font-size:12.5px;color:var(--lk-soft)}
+.idx-foot b{color:var(--lk-text);font-weight:600}.idx-foot small{margin-inline-start:auto;font-size:12px}

@@ -3180,6 +3180,14 @@ async def market_ticker(_: dict = Depends(require_pro)):
     return await ticker()
 
 
+@app.get("/api/market/index-chart")
+async def market_index_chart(symbol: str, range: str = "month", _: dict = Depends(require_pro)):
+    from .index_chart import RANGES, SYMBOLS, index_history
+    if symbol not in SYMBOLS or range not in RANGES:
+        raise HTTPException(status_code=422, detail="مؤشر أو فترة غير معروفة")
+    return await index_history(symbol, range)
+
+
 _MARKET_NEWS_RESPONSE_CACHE = {"at": 0.0, "session_key": "", "payload": None}
 
 

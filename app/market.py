@@ -322,8 +322,10 @@ async def _xaus_json(path: str, params: dict, ttl: float):
         logger.info("XAUS_FAILED path=%s error=%s", path, type(exc).__name__)
     if not isinstance(payload, dict):
         # Keep a failure for a minute only, so a busy page does not repeat it on every request.
-        _XAUS_CACHE[key] = (now - ttl + 60, None)
-        return None
+        # The last good reply stays usable: every value in it carries its own date.
+        payload = cached[1] if cached else None
+        _XAUS_CACHE[key] = (now - ttl + 60, payload)
+        return payload
     _XAUS_CACHE[key] = (now, payload)
     return payload
 
