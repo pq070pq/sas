@@ -57,6 +57,7 @@ async def _finnhub_quote(symbol: str):
                     params={"symbol": mapped, "token": key},
                 )
                 if response.status_code in (401, 403, 429):
+                    logger.info("FINNHUB_QUOTE_FAILED symbol=%s status=%s", symbol, response.status_code)
                     retry = response.headers.get("Retry-After")
                     await pool.mark_failure(key, retry_after=int(retry) if retry and retry.isdigit() else None)
                     continue
@@ -64,8 +65,11 @@ async def _finnhub_quote(symbol: str):
                 data = response.json()
                 price = data.get("c")
                 if not _valid_price(price):
-                    await pool.mark_failure(key)
-                    continue
+                    # The key worked; Finnhub simply has no price for this symbol. Blocking the key
+                    # here would take Finnhub away from every other stock.
+                    await pool.mark_success(key)
+                    logger.info("FINNHUB_QUOTE_EMPTY symbol=%s", symbol)
+                    return None
                 await pool.mark_success(key)
                 return {
                     "symbol": symbol,
@@ -75,7 +79,8 @@ async def _finnhub_quote(symbol: str):
                     "is_extended_hours": False,
                     "datetime": data.get("t"),
                 }
-            except Exception:
+            except Exception as exc:
+                logger.info("FINNHUB_QUOTE_FAILED symbol=%s error=%s", symbol, type(exc).__name__)
                 await pool.mark_failure(key)
     return None
 
@@ -183,6 +188,10 @@ async def _fmp_quote(symbol: str):
                     if r.status_code >= 500:
                         key_failed = True
                         break
+                    if r.status_code in (400, 402, 404):
+                        # Symbol outside this plan or unknown: the credential itself is fine.
+                        logger.info("FMP_QUOTE_NOT_COVERED symbol=%s status=%s", mapped, r.status_code)
+                        continue
                     r.raise_for_status()
                     data = r.json()
                     row = data[0] if isinstance(data, list) and data else None
@@ -213,6 +222,8 @@ async def _fmp_quote(symbol: str):
                 if not failure_marked:
                     await pool.mark_failure(key)
                 continue
+            # The key answered but has no price for this symbol; other keys would say the same.
+            return None
     return None
 
 

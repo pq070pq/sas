@@ -5,6 +5,7 @@ import html
 import json
 import logging
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -87,6 +88,59 @@ def _parse_feed(xml_text, category):
         rows.append({"key": key, "title": title, "url": link, "published": dt, "category": category, "symbol": symbol, "sentiment": sentiment})
     return rows
 
+# Every caller (channel digest, site ribbon, single-stock lookup) reads the same copy of a feed,
+# so one analysis no longer costs nine requests. A refusal pauses all requests to the site.
+_FEED_HEADERS = {
+    "User-Agent": "SAS-PRO-NewsRadar/1.0 (+https://github.com/pq070pq/sas)",
+    "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5",
+}
+_FEED_TTL = 300
+_FEED_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_FEED_LOCK = asyncio.Lock()
+_FEED_STATE = {"paused_until": 0.0, "refusals": 0}
+
+
+async def read_feeds(categories=None) -> list[dict]:
+    """Return releases for the requested categories, fetching stale feeds one at a time."""
+    wanted = [name for name in _FEEDS if categories is None or name in categories]
+
+    def stale():
+        now = time.monotonic()
+        return [name for name in wanted if name not in _FEED_CACHE or now - _FEED_CACHE[name][0] >= _FEED_TTL]
+
+    if stale() and time.monotonic() >= _FEED_STATE["paused_until"]:
+        async with _FEED_LOCK:
+            pending = stale()
+            if pending and time.monotonic() >= _FEED_STATE["paused_until"]:
+                async with httpx.AsyncClient(timeout=10, follow_redirects=True, headers=_FEED_HEADERS) as client:
+                    for position, name in enumerate(pending):
+                        if position:
+                            await asyncio.sleep(0.25)
+                        status = None
+                        try:
+                            response = await client.get(_FEEDS[name])
+                            status = response.status_code
+                            response.raise_for_status()
+                            _FEED_CACHE[name] = (time.monotonic(), _parse_feed(response.text, name))
+                            _FEED_STATE["refusals"] = 0
+                        except Exception as exc:
+                            logger.warning(
+                                "GlobeNewswire feed failed category=%s status=%s error=%s", name, status, type(exc).__name__,
+                            )
+                            if status in {401, 403, 406, 429, 503}:
+                                _FEED_STATE["refusals"] += 1
+                                retry = response.headers.get("Retry-After", "")
+                                pause = max(60, int(retry)) if retry.isdigit() else min(6 * 3600, 900 * 2 ** (_FEED_STATE["refusals"] - 1))
+                                _FEED_STATE["paused_until"] = time.monotonic() + pause
+                                logger.warning("GlobeNewswire paused seconds=%s status=%s", pause, status)
+                                break
+                            if status is None:
+                                # Unreachable: do not make callers wait for the same timeout on every feed.
+                                _FEED_STATE["paused_until"] = time.monotonic() + 300
+                                break
+    return [dict(item) for name in wanted if name in _FEED_CACHE for item in _FEED_CACHE[name][1]]
+
+
 async def _load_seen(db):
     row = await db.get(Setting, "globenewswire_seen")
     if not row:
@@ -113,22 +167,12 @@ async def publish_globenewswire_news():
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return {"sent": False, "reason": "Telegram not configured"}
     async with _LOCK:
-        import time
         now_mono = time.monotonic()
         interval = max(60, int(getattr(settings, "globenewswire_interval_seconds", 180)))
         if _LAST_RUN and now_mono - _LAST_RUN < interval:
             return {"sent": False, "reason": "interval not reached"}
         _LAST_RUN = now_mono
-        collected = []
-        headers = {"User-Agent": "SAS-PRO-NewsRadar/1.0 (+https://github.com/pq070pq/sas)", "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"}
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True, headers=headers) as client:
-            for category, url in _FEEDS.items():
-                try:
-                    response = await client.get(url)
-                    response.raise_for_status()
-                    collected.extend(_parse_feed(response.text, category))
-                except Exception as exc:
-                    logger.warning("GlobeNewswire feed failed category=%s error=%s", category, type(exc).__name__)
+        collected = await read_feeds()
         if not collected:
             return {"sent": False, "reason": "no feed items"}
         collected.sort(key=lambda x: x["published"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
@@ -173,8 +217,6 @@ async def find_recent_news_for_symbol(symbol: str, max_age_hours: int = 72) -> d
     Only explicit ticker matches are accepted; company-name guesses are avoided.
     Missing feeds or unmatched tickers return None and never block the radar.
     """
-    import time
-
     ticker = str(symbol or "").strip().upper()
     if not ticker:
         return None
@@ -182,10 +224,6 @@ async def find_recent_news_for_symbol(symbol: str, max_age_hours: int = 72) -> d
     if cached and time.monotonic() - cached[0] < 300:
         return cached[1]
 
-    headers = {
-        "User-Agent": "SAS-PRO-NewsRadar/1.0 (+https://github.com/pq070pq/sas)",
-        "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml",
-    }
     # Relevant corporate catalyst and risk feeds; keep the lookup bounded.
     selected = {
         key: value for key, value in _FEEDS.items()
@@ -195,16 +233,7 @@ async def find_recent_news_for_symbol(symbol: str, max_age_hours: int = 72) -> d
     }
     found = []
     try:
-        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers=headers) as client:
-            async def load(category, url):
-                try:
-                    response = await client.get(url)
-                    response.raise_for_status()
-                    return _parse_feed(response.text, category)
-                except Exception as exc:
-                    logger.debug("GlobeNewswire symbol lookup failed category=%s error=%s", category, type(exc).__name__)
-                    return []
-            batches = await asyncio.gather(*(load(category, url) for category, url in selected.items()))
+        batches = [await read_feeds(selected)]
         cutoff = datetime.now(timezone.utc).timestamp() - max(1, int(max_age_hours)) * 3600
         for batch in batches:
             for item in batch:
@@ -237,8 +266,6 @@ _MARKET_RIBBON_TTL = 180
 
 async def fetch_market_ribbon_news(limit: int = 12, max_age_hours: int = 72) -> list[dict]:
     """Return recent GlobeNewswire releases in the website market-ribbon schema."""
-    import time
-
     now_mono = time.monotonic()
     cached_items = _MARKET_RIBBON_CACHE.get("items")
     if isinstance(cached_items, list) and now_mono - float(_MARKET_RIBBON_CACHE.get("at") or 0) < _MARKET_RIBBON_TTL:
@@ -252,26 +279,9 @@ async def fetch_market_ribbon_news(limit: int = 12, max_age_hours: int = 72) -> 
             "الإفصاحات التنظيمية", "التمويل", "الإفلاس",
         }
     }
-    headers = {
-        "User-Agent": "SAS-PRO-MarketRibbon/1.0 (+https://github.com/pq070pq/sas)",
-        "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
-    }
-
-    async def load_feed(client, category, url):
-        try:
-            response = await client.get(url)
-            response.raise_for_status()
-            return _parse_feed(response.text, category)
-        except Exception as exc:
-            logger.debug("GlobeNewswire ribbon feed failed category=%s error=%s", category, type(exc).__name__)
-            return []
-
     collected = []
     try:
-        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers=headers) as client:
-            batches = await asyncio.gather(
-                *(load_feed(client, category, url) for category, url in selected.items())
-            )
+        batches = [await read_feeds(selected)]
         cutoff = datetime.now(timezone.utc).timestamp() - max(1, int(max_age_hours)) * 3600
         seen = set()
         for batch in batches:
