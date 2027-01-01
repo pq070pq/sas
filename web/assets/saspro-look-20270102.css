@@ -341,3 +341,7 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 .ins-rejected summary b{color:var(--lk-gold)}
 .ins-rejected .ins-rows{margin:0;padding:0 16px}.ins-rejected .ins-note{margin:0;padding:12px 16px 16px}
 .ins-rows li>div:last-child small{white-space:normal}
+
+/* Falcon of starlight over the banner */
+.terminal-hero-banner{position:relative}
+.sas-falcon{position:absolute;z-index:2;pointer-events:none}
