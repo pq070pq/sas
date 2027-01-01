@@ -75,6 +75,10 @@ _finviz_speculative_cache = SmartMemory(300, max_items=1)
 _finviz_speculative_diagnostics = {"status": "not_run", "http_status": None, "rows_received": 0, "rows_accepted": 0, "error": None}
 
 
+_FINVIZ_RETRY_SECONDS = 6 * 3600
+_finviz_retry = {"at": 0.0}
+
+
 async def _discover_finviz_speculative(client):
     """Discover high-RVOL, low-float speculative names and retain source diagnostics."""
     global _finviz_speculative_diagnostics
@@ -82,6 +86,11 @@ async def _discover_finviz_speculative(client):
     if cached is not None:
         _finviz_speculative_diagnostics = {**_finviz_speculative_diagnostics, "status": "cache", "rows_accepted": len(cached), "error": None}
         return [dict(row) for row in cached]
+    # Finviz serves CSV export to Elite subscribers only and answers everyone else with a web page.
+    # Ask again occasionally instead of on every scan.
+    if time.monotonic() < _finviz_retry["at"]:
+        _finviz_speculative_diagnostics = {**_finviz_speculative_diagnostics, "status": "requires_subscription"}
+        return []
     url = "https://finviz.com/export"
     params = {"v": "111", "f": "sh_avgvol_o500,sh_float_u20,sh_price_u7,sh_relvol_o2,ta_change_u5", "o": "-change"}
     try:
@@ -89,11 +98,14 @@ async def _discover_finviz_speculative(client):
             "User-Agent": "Mozilla/5.0 (compatible; SASPRO-Radar/1.0; +https://github.com/pq070pq/sas)",
             "Accept": "text/csv,text/plain,*/*",
         }, timeout=10, follow_redirects=True)
+        if response.status_code in (401, 402, 403):
+            _finviz_retry["at"] = time.monotonic() + _FINVIZ_RETRY_SECONDS
         response.raise_for_status()
         body = response.text.lstrip("\ufeff")
         if not body.strip():
             raise ValueError("Finviz returned an empty response")
         if "<html" in body[:500].lower() or "<!doctype" in body[:500].lower():
+            _finviz_retry["at"] = time.monotonic() + _FINVIZ_RETRY_SECONDS
             raise ValueError("Finviz returned HTML instead of CSV")
         reader = csv.DictReader(io.StringIO(body))
         headers = [str(value or "").strip().lower().lstrip("\ufeff") for value in (reader.fieldnames or [])]
@@ -763,40 +775,76 @@ async def _discover_licensed_market_data(client, price_min=MIN_PRICE, price_max=
         out.append({**candidate, "exchange": exchange, "source": "Licensed Market Data"})
     return out
 
+class NasdaqListingUnavailable(RuntimeError):
+    """The exchange list could not be read and no recent copy exists."""
+
+
+_NASDAQ_FRESH_SECONDS = 300
+_NASDAQ_MAX_AGE_SECONDS = 900  # older prices must not seed a live scan
+_NASDAQ_RETRY_SECONDS = 300
+_NASDAQ_WAIT_SECONDS = 8.0
+_nasdaq_state = {"rows": {}, "task": None, "retry_at": 0.0, "error": None}
+
+
+async def _refresh_nasdaq_listing():
+    """Read the three exchange lists one after another; each is several megabytes."""
+    failed = None
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=8.0)) as client:
+        for exchange in ("NASDAQ", "NYSE", "AMEX"):
+            status = None
+            try:
+                response = await client.get(
+                    "https://api.nasdaq.com/api/screener/stocks",
+                    params={"tableonly": "true", "limit": 5000, "offset": 0, "exchange": exchange, "download": "true"},
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/146.0.0.0 Safari/537.36",
+                        "Accept": "application/json,text/plain,*/*",
+                        "Accept-Language": "en-US,en;q=0.9",
+                        "Origin": "https://www.nasdaq.com",
+                        "Referer": "https://www.nasdaq.com/market-activity/stocks/screener",
+                    },
+                )
+                status = response.status_code
+                response.raise_for_status()
+                rows = ((response.json().get("data") or {}).get("rows") or [])
+                if not rows:
+                    raise ValueError("empty list")
+                _nasdaq_state["rows"][exchange] = (time.monotonic(), rows)
+            except Exception as exc:
+                failed = type(exc).__name__
+                logger.warning("PUBLIC_SCREENER_FAILED exchange=%s status=%s error=%s", exchange, status, failed)
+                # The other two lists come from the same host; do not wait for each to time out.
+                break
+    _nasdaq_state["error"] = failed
+    _nasdaq_state["retry_at"] = time.monotonic() + (_NASDAQ_RETRY_SECONDS if failed else 0)
+
+
+async def _nasdaq_listing():
+    """Rows per exchange from a shared copy. A slow refresh continues in the background for the next scan."""
+    now = time.monotonic()
+    rows = _nasdaq_state["rows"]
+    fresh = len(rows) == 3 and all(now - stamp < _NASDAQ_FRESH_SECONDS for stamp, _ in rows.values())
+    task = _nasdaq_state["task"]
+    if not fresh and (task is None or task.done()) and now >= _nasdaq_state["retry_at"]:
+        task = _nasdaq_state["task"] = asyncio.create_task(_refresh_nasdaq_listing(), name="nasdaq-listing")
+    if not fresh and task is not None and not task.done():
+        await asyncio.wait({task}, timeout=_NASDAQ_WAIT_SECONDS)
+    now = time.monotonic()
+    usable = {name: items for name, (stamp, items) in _nasdaq_state["rows"].items() if now - stamp < _NASDAQ_MAX_AGE_SECONDS}
+    if not usable:
+        raise NasdaqListingUnavailable(_nasdaq_state["error"] or "still loading")
+    return usable
+
+
 async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
-    """Public exchange screener; query exchanges concurrently with bounded timeouts."""
+    """Public exchange screener, filtered from the shared exchange lists."""
     excluded_words = (
         "WARRANT", "RIGHT", "UNIT", "PREFERRED", "ETF",
         "NOTE", "DEPOSITARY", "TRUST", "FUND",
     )
 
-    async def fetch_exchange(exchange):
+    def select_rows(exchange, rows):
         out = []
-        try:
-            r = await client.get(
-                "https://api.nasdaq.com/api/screener/stocks",
-                params={
-                    "tableonly": "true",
-                    "limit": 5000,
-                    "offset": 0,
-                    "exchange": exchange,
-                    "download": "true",
-                },
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/146.0.0.0 Safari/537.36",
-                    "Accept": "application/json,text/plain,*/*",
-                    "Origin": "https://www.nasdaq.com",
-                    "Referer": "https://www.nasdaq.com/market-activity/stocks/screener",
-                },
-                timeout=8.0,
-            )
-            r.raise_for_status()
-            payload = r.json()
-            rows = ((payload.get("data") or {}).get("rows") or [])
-        except Exception as exc:
-            logger.warning("PUBLIC_SCREENER_FAILED exchange=%s error=%s", exchange, type(exc).__name__)
-            return out
-
         for row in rows:
             symbol = str(row.get("symbol") or "").upper().strip()
             name = str(row.get("name") or "").strip()
@@ -819,12 +867,8 @@ async def _discover_us_exchanges(client, price_min=MIN_PRICE, price_max=MAX_PRIC
             out.append({**candidate, "source": "Public US Exchange Screener"})
         return out
 
-    # One slow exchange must not block the other two for 15 seconds each.
-    groups = await asyncio.gather(
-        *(fetch_exchange(exchange) for exchange in ("NASDAQ", "NYSE", "AMEX")),
-        return_exceptions=True,
-    )
-    return [row for group in groups if isinstance(group, list) for row in group]
+    listing = await _nasdaq_listing()
+    return [row for exchange, rows in listing.items() for row in select_rows(exchange, rows)]
 
 async def _discover_openterminal(client, price_min=MIN_PRICE, price_max=MAX_PRICE):
     """Secondary live screener source from the bundled OpenTerminal service."""
