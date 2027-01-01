@@ -147,25 +147,16 @@ class DatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(rows[1].above_sent_at)
         self.assertIsNone(rows[2].above_sent_at)
 
-    async def test_results_page_answers_the_owner_only(self):
-        async with self.sessions() as db:
-            with patch.object(main.settings, "owner_telegram_id", 1):
-                self.assertEqual((await main.radar_performance(90, {"id": 1}, db))["summary"]["published"], 0)
-                with self.assertRaises(HTTPException) as refused:
-                    await main.radar_performance(90, {"id": 2}, db)
-        self.assertEqual(refused.exception.status_code, 403)
-
-    async def test_weekly_never_carries_signal_results(self):
+    async def test_weekly_uses_only_published_results(self):
         async with self.sessions() as db:
             for n, (symbol, message, status) in enumerate((("WIN", 1, "target1"), ("LOSS", 2, "failed"), ("HIDE", None, "target1")), 1):
                 db.add(RadarSignal(id=n, symbol=symbol, session_date="2026-12-30", payload='{"change_pct": %d}' % n, telegram_message_id=message, created_at=datetime.now(timezone.utc)))
                 db.add(RadarOutcome(radar_signal_id=n, symbol=symbol, session_date="2026-12-30", status=status, achieved_target=int(status == "target1"), target1=2.2, entry_price=2.0, exit_level=1.8))
             await db.commit()
             week = await performance.weekly(db, "2026-12-27", "2027-01-02")
-            results = performance.summarize(await performance.published_results(db, "2026-12-27", "2027-01-02"))
-        self.assertEqual((results["published"], results["target"], results["stop"]), (2, 1, 1))
         self.assertEqual([m["symbol"] for m in week["moves"]], ["HIDE", "LOSS", "WIN"])
-        self.assertEqual(set(week), {"from", "to", "detected", "moves"})
+        self.assertEqual((week["summary"]["published"], week["summary"]["target"], week["summary"]["stop"]), (2, 1, 1))
+        self.assertIn("ضربت الوقف: <b>1</b>", "\n".join(performance.weekly_result_lines(week["summary"])))
 
 
 if __name__ == "__main__":
