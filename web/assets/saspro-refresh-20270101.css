@@ -34,7 +34,7 @@
 
 /* Everything else is quieter than the search panel. */
 #tab-dashboard #sasRadarCommandCenter,
-#tab-dashboard #sasMarketPulse>section,
+#tab-dashboard :is(#sasMarketPulse,#sasHomeIndices)>section,
 #tab-dashboard .sas-insight-panel{box-shadow:none;border-color:var(--rf-line)}
 #tab-dashboard #sasRadarCommandCenter{scroll-margin-top:12px}
 #tab-dashboard :where(.sas-rcc-kicker,.sas-rcc-eyebrow,.sas-rcc-scope){display:none}
@@ -60,4 +60,4 @@
   #tab-dashboard .sas-command-input-row button{min-width:104px;padding-inline:10px}
   #tab-dashboard .sas-command-input-row button span{display:none}
 }
-#tab-dashboard #sasMarketPulse{width:auto;max-width:none;margin:0 0 16px;padding:0}
+#tab-dashboard :is(#sasMarketPulse,#sasHomeIndices){width:auto;max-width:none;margin:0 0 16px;padding:0}

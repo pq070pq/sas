@@ -28,6 +28,12 @@ class UiRefreshTests(unittest.TestCase):
         self.assertLess(html.index('id="adminBackBtn"'), html.index('id="tab-dashboard"'))
         self.assertIn("/assets/saspro-look-20270102.css", html)
 
+    def test_indices_keep_their_styles_outside_the_news_section(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('id="sasHomeIndices"'), 1)
+        css = (ASSETS / "app-ticker-fix-20261015.css").read_text(encoding="utf-8")
+        self.assertIn(":is(#sasMarketPulse,#sasHomeIndices) .sas-index-viewport", css)
+
     def test_analysis_has_no_embedded_chart(self):
         script = BUNDLE.read_text(encoding="utf-8")
         for token in ("sasTerminalChart", "embed-widget-advanced-chart", "الشارت التفاعلي"):

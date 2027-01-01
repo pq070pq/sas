@@ -144,7 +144,7 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard .sas-dashboard-hero{border:0!important;background:none!important;padding:8px 0!important}
 #tab-dashboard .sas-dashboard-hero:before,#tab-dashboard .sas-dashboard-hero:after,#tab-dashboard .sas-dashboard-hero .eyebrow{display:none!important}
 #tab-dashboard .sas-action-card{border:0!important;background:var(--lk-panel)!important;box-shadow:none!important}
-#tab-dashboard #sasMarketPulse>section,#tab-dashboard .sas-insight-panel{border:0!important;background:var(--lk-panel)!important}
+#tab-dashboard :is(#sasMarketPulse,#sasHomeIndices)>section,#tab-dashboard .sas-insight-panel{border:0!important;background:var(--lk-panel)!important}
 
 /* Analysis and account */
 #tab-search .search-terminal{border:0!important;background:none!important;padding:0!important}
@@ -177,7 +177,7 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard .sas-news-card{border:0!important;border-radius:12px!important;background:var(--lk-raise)!important;box-shadow:none!important}
 #tab-dashboard .sas-news-original-title{display:none!important}
 #tab-dashboard .sas-news-footer{border:0!important;padding:8px 14px 12px!important;background:none!important}
-#tab-dashboard .sas-market-indices .sas-index-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#tab-dashboard .sas-home-indices .sas-index-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 
 /* Stock analysis: the same flat panels, price first */
 #symbolResult .sas-stock-terminal *{text-shadow:none!important}
@@ -192,3 +192,4 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #symbolResult .analyst-consensus-head span{font-size:13px;color:var(--lk-soft)}
 #tab-dashboard .sas-news-card{min-height:118px!important;height:auto!important}
 #tab-dashboard .sas-news-card :is(b,strong,.sas-news-headline){font-size:14px!important;line-height:1.6!important}
+#tab-dashboard .sas-home-indices .sas-index-card{border:0!important;background:var(--lk-raise)!important;box-shadow:none!important}
