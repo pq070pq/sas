@@ -4,7 +4,7 @@
 let tg=window.Telegram&&window.Telegram.WebApp;
 function refreshTelegramWebApp(){
  tg=window.Telegram&&window.Telegram.WebApp||tg;
- if(tg){try{tg.ready();tg.expand();tg.setHeaderColor('#020912');tg.setBackgroundColor('#020912');}catch(e){}}
+ if(tg){try{tg.ready();tg.expand();tg.setHeaderColor('#0a110f');tg.setBackgroundColor('#0a110f');}catch(e){}}
  return tg;
 }
 refreshTelegramWebApp();
@@ -141,7 +141,7 @@ function showSASWelcome(){
  if(greeting)greeting.hidden=false;
  if(join)join.hidden=true;
  field.replaceChildren();
- const colors=['#ff405d','#ffd166','#4de4f0','#b69cff','#ffffff','#ff9f43'];
+ const colors=['#ff405d','#ffd166','#e6b957','#e8c068','#ffffff','#ff9f43'];
  const launch=(x,y)=>{
   const burst=document.createElement('span');burst.className='sas-firework-burst';burst.style.left=x+'%';burst.style.top=y+'%';
   const count=42+Math.floor(Math.random()*20);
@@ -950,7 +950,7 @@ async function runRadar(show=true){
   progress.className='radar-scan-progress';
   progress.setAttribute('role','status');
   progress.setAttribute('aria-live','polite');
-  progress.innerHTML='<b>⟳ جارٍ مسح الأسهم الآن</b><small class="radar-scan-existing-note" style="display:block;color:#9bcbd4;margin:6px 0 10px">الفرص الحالية محفوظة وتبقى ظاهرة أثناء تحديث النتائج بالخلفية.</small><div class="radar-scan-progress-track"><i></i></div><small>نراجع الحركة والسيولة والشروط الفنية. لن تظهر إلا الأسهم التي اجتازت شروط الرادار.</small><span class="radar-scan-stage">نبحث عن الأسهم النشطة…</span><span class="radar-scan-elapsed">⏱️ 0 ث</span>';
+  progress.innerHTML='<b>⟳ جارٍ مسح الأسهم الآن</b><small class="radar-scan-existing-note" style="display:block;color:#c6bfa9;margin:6px 0 10px">الفرص الحالية محفوظة وتبقى ظاهرة أثناء تحديث النتائج بالخلفية.</small><div class="radar-scan-progress-track"><i></i></div><small>نراجع الحركة والسيولة والشروط الفنية. لن تظهر إلا الأسهم التي اجتازت شروط الرادار.</small><span class="radar-scan-stage">نبحث عن الأسهم النشطة…</span><span class="radar-scan-elapsed">⏱️ 0 ث</span>';
   if(show){
    const diagnostics=document.getElementById('radarDiagnostics');
    if(diagnostics)diagnostics.prepend(progress);
@@ -1284,7 +1284,7 @@ function renderCards(el,rows){
   const items=grouped.get(label)||[];
   const meta=categoryMeta[label]||{icon:'🔎',description:'أسهم مصنفة حسب بيانات الرادار المتاحة.'};
   const cards=items.map(x=>'<div class="sas-radar-swipe-card" style="flex:0 0 min(88%,360px);width:min(88%,360px);min-width:0;max-width:100%;scroll-snap-align:start">'+stockCard({...x,_radarDisplayStatus:radarDisplayStatus(x)})+'</div>').join('');
-  return '<section class="radar-category sas-radar-carousel" aria-label="'+escHtml(label)+'" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:0 0 18px;width:100%;min-width:0;box-sizing:border-box">'+heading(meta.icon+' '+escHtml(label),items.length,meta.description)+'<div class="sas-radar-swipe-track" role="region" aria-label="بطاقات تصنيف '+escHtml(label)+'" tabindex="0" style="display:flex;flex:0 0 100%;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:4px 2px 14px;box-sizing:border-box">'+cards+'</div><div class="sas-radar-swipe-hint" style="flex:0 0 100%;font-size:11px;color:#8ebfc9;text-align:center">اسحب أفقيًا لاستعراض بقية الأسهم ←</div></section>';
+  return '<section class="radar-category sas-radar-carousel" aria-label="'+escHtml(label)+'" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:0 0 18px;width:100%;min-width:0;box-sizing:border-box">'+heading(meta.icon+' '+escHtml(label),items.length,meta.description)+'<div class="sas-radar-swipe-track" role="region" aria-label="بطاقات تصنيف '+escHtml(label)+'" tabindex="0" style="display:flex;flex:0 0 100%;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:4px 2px 14px;box-sizing:border-box">'+cards+'</div><div class="sas-radar-swipe-hint" style="flex:0 0 100%;font-size:11px;color:#bab39d;text-align:center">اسحب أفقيًا لاستعراض بقية الأسهم ←</div></section>';
  }).join('');
  el.innerHTML=sections||empty;
 }
@@ -1302,14 +1302,14 @@ function installSasMobileChartPolish(){
  const style=document.createElement('style');
  style.id='sas-mobile-chart-polish';
  style.textContent=`
- .sas-radar-swipe-track{align-items:stretch;scroll-padding-inline:8px;scrollbar-color:rgba(70,205,220,.45) transparent}
+ .sas-radar-swipe-track{align-items:stretch;scroll-padding-inline:8px;scrollbar-color:rgba(220,172,70,.45) transparent}
  .sas-radar-swipe-card{display:flex;flex-direction:column;min-width:0;box-sizing:border-box;transition:transform .22s ease,filter .22s ease}
  .sas-radar-swipe-card>*,.sas-radar-swipe-card .stock-card{min-width:0;max-width:100%;box-sizing:border-box}
- .sas-card-chart-wrap{position:relative;width:100%;min-width:0;overflow:hidden;border-radius:10px;background:linear-gradient(180deg,rgba(4,28,40,.5),rgba(2,14,23,.25));}
+ .sas-card-chart-wrap{position:relative;width:100%;min-width:0;overflow:hidden;border-radius:10px;background:linear-gradient(180deg,rgba(19,31,26,.5),rgba(12,20,17,.25));}
  .sas-candlestick-chart{display:block;width:100%;height:clamp(76px,20vw,104px);overflow:visible;touch-action:pan-y}
  .sas-candlestick-chart .sas-candle{transform-box:fill-box;transform-origin:center bottom;animation:sasCandleReveal .45s cubic-bezier(.2,.7,.2,1) both}
- .sas-candlestick-chart:focus-visible{outline:2px solid #42d9e9;outline-offset:3px;border-radius:6px}
- .sas-chart-caption{display:block;padding:4px 8px 7px;font-size:10px;line-height:1.4;color:#82aebd;text-align:start;white-space:normal}
+ .sas-candlestick-chart:focus-visible{outline:2px solid #e4b247;outline-offset:3px;border-radius:6px}
+ .sas-chart-caption{display:block;padding:4px 8px 7px;font-size:10px;line-height:1.4;color:#aea791;text-align:start;white-space:normal}
  .sas-radar-swipe-card .sas-card-uptrend{max-width:100%}
  .sas-radar-swipe-track>*{scroll-snap-align:start}
  @keyframes sasCandleReveal{from{opacity:.15;transform:scaleY(.35)}to{opacity:1;transform:scaleY(1)}}
@@ -1336,9 +1336,9 @@ function sasCandlestickMiniChart(x){
  const W=240,H=88,pad=7;
  const safeId=String(x?.symbol||'stock').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'stock';
  const gridId='sasChartGrid-'+safeId;
- const grid='<defs><pattern id="'+gridId+'" width="24" height="17.6" patternUnits="userSpaceOnUse"><path d="M24 0H0V17.6" fill="none" stroke="rgba(133,190,207,.13)" stroke-width=".7"/></pattern></defs><rect width="'+W+'" height="'+H+'" fill="url(#'+gridId+')"/>';
+ const grid='<defs><pattern id="'+gridId+'" width="24" height="17.6" patternUnits="userSpaceOnUse"><path d="M24 0H0V17.6" fill="none" stroke="rgba(206,182,131,.13)" stroke-width=".7"/></pattern></defs><rect width="'+W+'" height="'+H+'" fill="url(#'+gridId+')"/>';
  if(!actual){
-  return '<div class="sas-card-chart-wrap sas-chart-no-data" data-sas-chart-symbol="'+escHtml(safeId.toUpperCase())+'"><svg class="sas-card-uptrend sas-candlestick-chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="لا تتوفر بيانات شموع تاريخية لهذا السهم">'+grid+'<line x1="8" y1="44" x2="232" y2="44" stroke="rgba(126,177,195,.35)" stroke-dasharray="4 4"/><circle cx="120" cy="44" r="3" fill="#86a9b7"/><text x="120" y="32" text-anchor="middle" fill="#8fbac6" font-size="9">بانتظار بيانات OHLC</text></svg><span class="sas-chart-caption">لا توجد شموع تاريخية كافية — لا نعرض مسارًا تخيليًا</span></div>';
+  return '<div class="sas-card-chart-wrap sas-chart-no-data" data-sas-chart-symbol="'+escHtml(safeId.toUpperCase())+'"><svg class="sas-card-uptrend sas-candlestick-chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="لا تتوفر بيانات شموع تاريخية لهذا السهم">'+grid+'<line x1="8" y1="44" x2="232" y2="44" stroke="rgba(178,170,143,.35)" stroke-dasharray="4 4"/><circle cx="120" cy="44" r="3" fill="#aba592"/><text x="120" y="32" text-anchor="middle" fill="#b8b29d" font-size="9">بانتظار بيانات OHLC</text></svg><span class="sas-chart-caption">لا توجد شموع تاريخية كافية — لا نعرض مسارًا تخيليًا</span></div>';
  }
  const lo=Math.min(...points.map(p=>p.l)),hi=Math.max(...points.map(p=>p.h)),span=Math.max(hi-lo,Math.abs(hi)*.0001,.00001),step=(W-pad*2)/points.length,bw=Math.max(3,Math.min(7,step*.56));
  const y=v=>H-7-((v-lo)/span)*(H-16);
@@ -1349,7 +1349,7 @@ function sasCandlestickMiniChart(x){
   return '<g class="sas-candle '+(up?'is-up':'is-down')+'" tabindex="0" role="img" aria-label="'+escHtml(title)+'" style="animation-delay:'+(i*16)+'ms"><title>'+escHtml(title)+'</title><line x1="'+cx.toFixed(2)+'" y1="'+y(p.h).toFixed(2)+'" x2="'+cx.toFixed(2)+'" y2="'+y(p.l).toFixed(2)+'" stroke="'+color+'" stroke-width="1.25" stroke-linecap="round"/><rect x="'+(cx-bw/2).toFixed(2)+'" y="'+top.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+body.toFixed(2)+'" rx=".55" fill="'+color+'" stroke="'+color+'" stroke-width=".35"/></g>';
  }).join('');
  const last=points[points.length-1],lastY=y(last.c);
- return '<div class="sas-card-chart-wrap"><svg class="sas-card-uptrend sas-candlestick-chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="شموع يابانية من بيانات OHLC الحقيقية" tabindex="0">'+grid+candles+'<line x1="8" y1="'+lastY.toFixed(2)+'" x2="232" y2="'+lastY.toFixed(2)+'" stroke="#53d9ee" stroke-dasharray="3 3" stroke-opacity=".7"/><circle cx="'+(pad+step*(points.length-.5)).toFixed(2)+'" cy="'+lastY.toFixed(2)+'" r="2.5" fill="#53d9ee"/></svg><span class="sas-chart-caption">شموع يابانية • بيانات OHLC • آخر إغلاق: $'+money(last.c)+'</span></div>';
+ return '<div class="sas-card-chart-wrap"><svg class="sas-card-uptrend sas-candlestick-chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="شموع يابانية من بيانات OHLC الحقيقية" tabindex="0">'+grid+candles+'<line x1="8" y1="'+lastY.toFixed(2)+'" x2="232" y2="'+lastY.toFixed(2)+'" stroke="#e6ba5b" stroke-dasharray="3 3" stroke-opacity=".7"/><circle cx="'+(pad+step*(points.length-.5)).toFixed(2)+'" cy="'+lastY.toFixed(2)+'" r="2.5" fill="#e6ba5b"/></svg><span class="sas-chart-caption">شموع يابانية • بيانات OHLC • آخر إغلاق: $'+money(last.c)+'</span></div>';
 }
 /* Fetch genuine OHLC candles for radar cards that arrive without embedded history. */
 window.__sasCandleCache=window.__sasCandleCache||Object.create(null);
@@ -1433,7 +1433,7 @@ function stockCard(x){
   '</div>'+(me?.admin ? '<a href="'+escHtml(safeNewsUrl(perp.url)||'https://perpequities.com/ar')+'" target="_blank" rel="noopener noreferrer">تفاصيل العقود والمنصات ↗</a>' : '')+'</div>'
  ].join(''):'';
  const statusBadge=displayStatus==='confirmed'?'<i class="radar-stock-status is-confirmed">فرصة مؤكدة</i>':(displayStatus==='preliminary'?'<i class="radar-stock-status is-watch">مرشح مبدئي</i>':'<i class="radar-stock-status is-watch">تحت المراقبة</i>');
- const classificationRow='<div class="sas-radar-classification" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid rgba(37,203,231,.22);border-radius:10px;background:rgba(5,65,83,.22);font-size:12px"><span style="color:#8fbac6">تصنيف الرصد:</span><b style="color:#52dff5">'+(momentumLabel?escHtml(momentumLabel):'قيد التحديد')+'</b><span style="margin-inline-start:auto;color:#b8dce4">'+(displayStatus==='confirmed'?'اجتاز شروط التأكيد':displayStatus==='preliminary'?'قيد التحقق الفني':'تحت المراقبة')+'</span></div>';
+ const classificationRow='<div class="sas-radar-classification" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid rgba(224,167,44,.22);border-radius:10px;background:rgba(34,56,48,.22);font-size:12px"><span style="color:#b8b29d">تصنيف الرصد:</span><b style="color:#e7bc60">'+(momentumLabel?escHtml(momentumLabel):'قيد التحديد')+'</b><span style="margin-inline-start:auto;color:#cfb781">'+(displayStatus==='confirmed'?'اجتاز شروط التأكيد':displayStatus==='preliminary'?'قيد التحقق الفني':'تحت المراقبة')+'</span></div>';
   return '<article class="stock-card '+(displayStatus==='watch'?'radar-watch-card':'radar-confirmed-card')+'"><div class="stock-head"><div class="stock-title-price"><b>'+s+'</b><strong class="stock-head-price">$'+money(price)+'</strong><small>'+statusBadge+' '+(section==='large'?'سهم كبير / متوسط':'سهم صغير')+(x.created_at?' • '+formatTime(x.created_at):'')+'</small></div><span class="'+(Number(change)>=0?'up':'down')+'">'+pct(change)+'</span></div>'+classificationRow+
    '<div class="sas-card-price-trend">'+sasCandlestickMiniChart(x)+'</div>'+
  '<div class="stock-levels"><span>دخول <b>$'+money(price)+'</b></span><span>وقف <b>$'+money(stop)+'</b></span><span>هدف 1 <b>$'+money(target)+'</b></span></div>'+
@@ -1521,23 +1521,23 @@ async function shareOpportunityCard(card,symbol,downloadOnly=false){
  try{
   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز صورة البطاقة.');
-  const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#061d2d');bg.addColorStop(.58,'#03111d');bg.addColorStop(1,'#061a29');ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
-  ctx.strokeStyle='rgba(66,210,245,.55)';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(28,28,1024,1294,38);ctx.stroke();
-  const glow=ctx.createRadialGradient(920,120,10,920,120,420);glow.addColorStop(0,'rgba(0,183,230,.18)');glow.addColorStop(1,'rgba(0,183,230,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,1080,600);
+  const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#15231e');bg.addColorStop(.58,'#0f1815');bg.addColorStop(1,'#14211c');ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
+  ctx.strokeStyle='rgba(229,182,82,.55)';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(28,28,1024,1294,38);ctx.stroke();
+  const glow=ctx.createRadialGradient(920,120,10,920,120,420);glow.addColorStop(0,'rgba(200,146,30,.18)');glow.addColorStop(1,'rgba(200,146,30,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,1080,600);
   const rtl=(text,x,y,size,color,weight='500')=>{ctx.font=weight+' '+size+'px Arial, sans-serif';ctx.fillStyle=color;ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(String(text||''),x,y,920);};
   const ltr=(text,x,y,size,color,weight='700')=>{ctx.font=weight+' '+size+'px Arial, sans-serif';ctx.fillStyle=color;ctx.textAlign='left';ctx.direction='ltr';ctx.fillText(String(text||''),x,y,920);};
-  ltr('SAS PRO RADAR',72,100,29,'#55dffb','700');rtl('بطاقة فرصة مرصودة',1000,165,43,'#eaf8ff','700');ltr(symbol,72,230,52,'#f2fbff','700');
+  ltr('SAS PRO RADAR',72,100,29,'#e8c068','700');rtl('بطاقة فرصة مرصودة',1000,165,43,'#f7f6f2','700');ltr(symbol,72,230,52,'#faf9f7','700');
   const status=card.querySelector('.radar-stock-status')?.textContent||'تحت المراقبة';rtl(status,1000,230,27,status.includes('مؤكدة')?'#65e9b5':'#ffd27b','700');
   const price=card.querySelector(':scope > strong')?.textContent||'السعر غير متاح';ltr(price,72,325,58,'#66e4b8','700');
   const change=card.querySelector('.stock-head > span')?.textContent||'';ltr(change,72,380,30,change.includes('-')?'#ff7d91':'#67e6b8','700');
   const levelEls=[...card.querySelectorAll('.stock-levels span')].map(e=>e.innerText.replace(/\s+/g,' ').trim());
-  const box=(x,y,w,h,label,value)=>{ctx.fillStyle='rgba(3,15,26,.86)';ctx.strokeStyle='rgba(65,151,183,.28)';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,22);ctx.fill();ctx.stroke();ctx.textAlign='center';ctx.direction='rtl';ctx.fillStyle='#91adbf';ctx.font='500 25px Arial';ctx.fillText(label,x+w/2,y+42);ctx.fillStyle='#f0fbff';ctx.font='700 31px Arial';ctx.direction='ltr';ctx.fillText(value,x+w/2,y+91);};
+  const box=(x,y,w,h,label,value)=>{ctx.fillStyle='rgba(14,22,19,.86)';ctx.strokeStyle='rgba(183,146,65,.28)';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,22);ctx.fill();ctx.stroke();ctx.textAlign='center';ctx.direction='rtl';ctx.fillStyle='#b3ae9c';ctx.font='500 25px Arial';ctx.fillText(label,x+w/2,y+42);ctx.fillStyle='#f9f8f6';ctx.font='700 31px Arial';ctx.direction='ltr';ctx.fillText(value,x+w/2,y+91);};
   [['دخول',levelEls.find(x=>x.includes('دخول'))],['وقف',levelEls.find(x=>x.includes('وقف'))],['الهدف',levelEls.find(x=>x.includes('هدف'))]].forEach((a,i)=>box(65+i*320,420,290,118,a[0],(a[1]||'—').split(' ').slice(-1)[0]));
-  const meta=[...card.querySelectorAll('.stock-meta span')].map(e=>e.innerText.replace(/\s+/g,' ').trim());rtl(meta.join('     •     '),1000,600,26,'#b3cbd9','500');
+  const meta=[...card.querySelectorAll('.stock-meta span')].map(e=>e.innerText.replace(/\s+/g,' ').trim());rtl(meta.join('     •     '),1000,600,26,'#d0cbbc','500');
   const sh=card.querySelector('.stock-shariah');ctx.fillStyle='rgba(52,42,16,.35)';ctx.strokeStyle='rgba(227,190,94,.82)';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(65,650,950,105,20);ctx.fill();ctx.stroke();rtl('🕌 تحقق من الشرعية',980,692,28,'#f1d58b','700');rtl(sh?.innerText?.replace(/\s+/g,' ').trim()||'غير واضح / يحتاج تحقق — تحقق داخل SAS PRO',980,735,23,'#f5d989','500');
   const gates=[...card.querySelectorAll('.stock-gates i')].map(e=>e.innerText.replace(/\s+/g,' ').trim());rtl(gates.join('     •     '),1000,825,25,'#82e8c1','500');
-  const summary=card.querySelector('.stock-ai')?.innerText||'';rtl(summary,1000,920,27,'#c6d8e5','500');
-  ctx.strokeStyle='rgba(55,177,207,.25)';ctx.beginPath();ctx.moveTo(65,1132);ctx.lineTo(1015,1132);ctx.stroke();rtl('SAS PRO • رادار الأسهم الأمريكية',1000,1180,26,'#5cddf8','700');rtl('© جميع الحقوق محفوظة',1000,1223,22,'#9ab1c1','500');rtl('معلومات تعليمية وليست توصية شراء أو بيع',1000,1262,20,'#9ab1c1','500');
+  const summary=card.querySelector('.stock-ai')?.innerText||'';rtl(summary,1000,920,27,'#dddace','500');
+  ctx.strokeStyle='rgba(207,159,55,.25)';ctx.beginPath();ctx.moveTo(65,1132);ctx.lineTo(1015,1132);ctx.stroke();rtl('SAS PRO • رادار الأسهم الأمريكية',1000,1180,26,'#e8c068','700');rtl('© جميع الحقوق محفوظة',1000,1223,22,'#b7b3a4','500');rtl('معلومات تعليمية وليست توصية شراء أو بيع',1000,1262,20,'#b7b3a4','500');
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('تعذر إنشاء صورة البطاقة.')),'image/png'));
   const file=new File([blob],'SAS-PRO-'+symbol+'.png',{type:'image/png'});
   showOpportunityCardModal(blob,file,symbol);
@@ -2131,21 +2131,21 @@ function drawChart(candles,attempt=0){
  const dpr=Math.max(1,window.devicePixelRatio||1),w=actualWidth,h=260;
  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#071a2a');bg.addColorStop(1,'#020b14');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
- if(!Array.isArray(candles)||!candles.length){ctx.fillStyle='#a9c1cf';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('لا توجد بيانات شموع متاحة',w/2,42);return;}
+ const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#15221d');bg.addColorStop(1,'#0b1210');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ if(!Array.isArray(candles)||!candles.length){ctx.fillStyle='#c6c1b2';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('لا توجد بيانات شموع متاحة',w/2,42);return;}
  const rows=candles.map(x=>({o:Number(x.open),h:Number(x.high),l:Number(x.low),c:Number(x.close),v:Number(x.volume)})).filter(x=>Number.isFinite(x.c)&&x.c>0);
- if(!rows.length){ctx.fillStyle='#a9c1cf';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('لا توجد أسعار صالحة للرسم',w/2,42);return;}
+ if(!rows.length){ctx.fillStyle='#c6c1b2';ctx.font='14px sans-serif';ctx.textAlign='center';ctx.fillText('لا توجد أسعار صالحة للرسم',w/2,42);return;}
  const hasOHLC=rows.some(x=>Number.isFinite(x.o)&&Number.isFinite(x.h)&&Number.isFinite(x.l));
  const highs=rows.map(x=>Number.isFinite(x.h)?x.h:x.c),lows=rows.map(x=>Number.isFinite(x.l)?x.l:x.c);
  const min=Math.min(...lows),max=Math.max(...highs),range=max-min||Math.max(max*.02,.01),pad=range*.08;
  const top=24,bottom=hasOHLC?h-48:h-22,plotH=bottom-top,y=v=>bottom-((v-(min-pad))/(range+2*pad))*plotH;
- ctx.strokeStyle='rgba(91,211,255,.13)';ctx.lineWidth=1;
- for(let g=0;g<=4;g++){const yy=top+g*plotH/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke();const price=max+pad-(range+2*pad)*g/4;ctx.fillStyle='#8ba8b8';ctx.font='10px sans-serif';ctx.textAlign='left';ctx.fillText('$'+money(price),5,Math.max(11,yy-3));}
+ ctx.strokeStyle='rgba(232,192,104,.13)';ctx.lineWidth=1;
+ for(let g=0;g<=4;g++){const yy=top+g*plotH/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke();const price=max+pad-(range+2*pad)*g/4;ctx.fillStyle='#ada896';ctx.font='10px sans-serif';ctx.textAlign='left';ctx.fillText('$'+money(price),5,Math.max(11,yy-3));}
  const step=(w-24)/rows.length,bodyW=Math.max(2,Math.min(9,step*.62));
  if(hasOHLC){rows.forEach((x,i)=>{const px=12+i*step+step/2,open=Number.isFinite(x.o)?x.o:x.c,high=Number.isFinite(x.h)?x.h:Math.max(open,x.c),low=Number.isFinite(x.l)?x.l:Math.min(open,x.c),up=x.c>=open,color=up?'#26d9a0':'#ff657a';ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,y(high));ctx.lineTo(px,y(low));ctx.stroke();ctx.fillStyle=color;ctx.fillRect(px-bodyW/2,Math.min(y(open),y(x.c)),bodyW,Math.max(1.5,Math.abs(y(open)-y(x.c))));});}
- else{const points=rows.map((x,i)=>[12+i*step+step/2,y(x.c)]);ctx.strokeStyle='#36d9ff';ctx.lineWidth=2;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
+ else{const points=rows.map((x,i)=>[12+i*step+step/2,y(x.c)]);ctx.strokeStyle='#e5b650';ctx.lineWidth=2;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
  if(hasOHLC&&rows.some(x=>Number.isFinite(x.v)&&x.v>0)){const maxV=Math.max(...rows.map(x=>Number.isFinite(x.v)?x.v:0)),base=h-8,volH=23;rows.forEach((x,i)=>{if(!Number.isFinite(x.v)||x.v<=0)return;const px=12+i*step+step/2,open=Number.isFinite(x.o)?x.o:x.c;ctx.fillStyle=x.c>=open?'rgba(38,217,160,.55)':'rgba(255,101,122,.55)';ctx.fillRect(px-bodyW/2,base-(x.v/maxV)*volH,bodyW,(x.v/maxV)*volH);});}
- ctx.fillStyle='#d9f5ff';ctx.font='bold 11px sans-serif';ctx.textAlign='right';ctx.fillText('آخر إغلاق: $'+money(rows[rows.length-1].c),w-8,14);
+ ctx.fillStyle='#f0eee8';ctx.font='bold 11px sans-serif';ctx.textAlign='right';ctx.fillText('آخر إغلاق: $'+money(rows[rows.length-1].c),w-8,14);
 }
 function formatTime(v){return v?new Date(v).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'}):'—';}
 function formatDateTime(v){return v?new Date(v).toLocaleString('ar-SA',{weekday:'long',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
@@ -2760,11 +2760,11 @@ async function loadAnalysisDiagnostics(){
   const d=await api('/api/admin/analysis-diagnostics?symbol='+encodeURIComponent(symbol),{timeoutMs:25000,retries:0});
   const rows=Array.isArray(d.providers)?d.providers:[];
   const escText=v=>String(v??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-  const statusColor=s=>s==='نجح'?'#37d6a0':s==='تعذر'?'#ff7187':s==='غير مهيأ'?'#aab4c4':'#e8bd65';
+  const statusColor=s=>s==='نجح'?'#37d6a0':s==='تعذر'?'#ff7187':s==='غير مهيأ'?'#bebab0':'#e8bd65';
   result.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0">'+
    '<div class="admin-stat-card"><small>الشموع المستلمة</small><b>'+Number(d.candle_count||0)+' / '+Number(d.required_candles||60)+'</b></div>'+
    '<div class="admin-stat-card"><small>المصدر المستخدم</small><b>'+escText(d.source||'غير متاح')+'</b></div></div>'+
-   '<div style="display:grid;gap:7px">'+rows.map(x=>'<div style="padding:10px;border:1px solid rgba(130,170,200,.18);border-radius:10px;background:rgba(5,20,32,.5)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+escText(x.provider)+'</b><b style="color:'+statusColor(x.status)+'">'+escText(x.status)+'</b></div><small>'+escText(x.detail)+'</small></div>').join('')+'</div>'+
+   '<div style="display:grid;gap:7px">'+rows.map(x=>'<div style="padding:10px;border:1px solid rgba(182,174,147,.18);border-radius:10px;background:rgba(16,27,23,.5)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+escText(x.provider)+'</b><b style="color:'+statusColor(x.status)+'">'+escText(x.status)+'</b></div><small>'+escText(x.detail)+'</small></div>').join('')+'</div>'+
    (Array.isArray(d.diagnostic)&&d.diagnostic.length?'<details style="margin-top:10px"><summary>تفاصيل محاولات الاتصال</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escText(d.diagnostic.join('\n'))+'</pre></details>':'')+
    '<small>آخر فحص: '+escText(d.checked_at||'—')+(d.cached?' • نتيجة مخزنة مؤقتًا':'')+' • Yahoo: معطل في هذا الفحص.</small>';
  }catch(e){result.textContent='تعذر إكمال التشخيص: '+String(e.message||'خطأ غير معروف');}
@@ -3327,8 +3327,8 @@ document.addEventListener('input',event=>{if(event.target?.id==='giftExtendDays'
  function readCachedNews(){try{const item=JSON.parse(localStorage.getItem(NEWS_CACHE_KEY)||'null');if(!item||!Array.isArray(item.items)||!item.items.length||Date.now()-Number(item.savedAt||0)>NEWS_CACHE_MAX_AGE)return null;return item;}catch(e){return null;}}
  function writeCachedNews(items){try{localStorage.setItem(NEWS_CACHE_KEY,JSON.stringify({savedAt:Date.now(),items:items.slice(0,16)}));}catch(e){}}
  const indices=[
-  {label:'S&P 500',keys:['S&P 500','SPX','^GSPC','SPY'],cache:'S&P_500',icon:'<svg viewBox="0 0 48 48"><path d="M7 38V10M7 38H42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><rect x="12" y="25" width="6" height="10" rx="1.5" fill="currentColor" opacity=".55"/><rect x="22" y="18" width="6" height="17" rx="1.5" fill="currentColor" opacity=".75"/><rect x="32" y="9" width="6" height="26" rx="1.5" fill="currentColor"/><path d="m11 21 9-6 7 2 10-10" fill="none" stroke="#62f5c5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',tone:'#35e7ff'},
-  {label:'NASDAQ',keys:['NASDAQ','IXIC','^IXIC','QQQ'],cache:'NASDAQ',icon:'<svg viewBox="0 0 48 48"><path d="M6 36H42" stroke="currentColor" stroke-width="2" opacity=".45"/><path d="m7 30 8-8 7 4 8-13 5 5 6-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="7" r="3" fill="#62f5c5"/></svg>',tone:'#4b9dff'},
+  {label:'S&P 500',keys:['S&P 500','SPX','^GSPC','SPY'],cache:'S&P_500',icon:'<svg viewBox="0 0 48 48"><path d="M7 38V10M7 38H42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><rect x="12" y="25" width="6" height="10" rx="1.5" fill="currentColor" opacity=".55"/><rect x="22" y="18" width="6" height="17" rx="1.5" fill="currentColor" opacity=".75"/><rect x="32" y="9" width="6" height="26" rx="1.5" fill="currentColor"/><path d="m11 21 9-6 7 2 10-10" fill="none" stroke="#62f5c5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',tone:'#e5b54f'},
+  {label:'NASDAQ',keys:['NASDAQ','IXIC','^IXIC','QQQ'],cache:'NASDAQ',icon:'<svg viewBox="0 0 48 48"><path d="M6 36H42" stroke="currentColor" stroke-width="2" opacity=".45"/><path d="m7 30 8-8 7 4 8-13 5 5 6-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="7" r="3" fill="#62f5c5"/></svg>',tone:'#e8bd62'},
   {label:'DOW JONES',keys:['DOW JONES','DJI','^DJI','DIA'],cache:'DOW_JONES',icon:'<svg viewBox="0 0 48 48"><path d="M7 39H42" stroke="currentColor" stroke-width="2" opacity=".5"/><rect x="9" y="24" width="7" height="15" rx="1.5" fill="currentColor" opacity=".5"/><rect x="21" y="16" width="7" height="23" rx="1.5" fill="currentColor" opacity=".75"/><rect x="33" y="8" width="7" height="31" rx="1.5" fill="currentColor"/></svg>',tone:'#ffd447'},
   {label:'BITCOIN',keys:['BTC','BTC/USD','BTCUSD','BTCUSDT'],cache:'BTC',icon:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="currentColor" opacity=".16"/><circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="2"/><text x="24" y="32" text-anchor="middle" font-size="25" font-weight="800" fill="currentColor">₿</text></svg>',tone:'#ffb54d'},
   {label:'VIX',keys:['VIX','^VIX','CBOE:VIX'],cache:'VIX',icon:'<svg viewBox="0 0 48 48"><path d="M5 37H43" stroke="currentColor" stroke-width="2" opacity=".45"/><path d="M6 12 13 18 19 14 25 29 31 23 36 31 42 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="42" cy="9" r="3" fill="#ff7185"/><path d="M7 8H41" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity=".25"/></svg>',tone:'#ff7185'},
@@ -3623,7 +3623,7 @@ async function renderShortSqueezeHistoryChart(history){
  const pts=values.map((v,i)=>({x:p+i*(w-2*p)/(values.length-1),y:h-p-(v-min)/span*(h-2*p)}));
  const path=pts.map((v,i)=>(i?'L':'M')+v.x.toFixed(1)+' '+v.y.toFixed(1)).join(' ');
  const first=shortSqueezeEscape(String(rows[0].updated_at)),last=shortSqueezeEscape(String(rows[rows.length-1].updated_at));
- node.innerHTML='<div class="ssi-chart-meta"><span>أقدم قراءة: '+first+'</span><b>تكلفة الاقتراض %</b><span>أحدث قراءة: '+last+'</span></div><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="منحنى تاريخ تكلفة الاقتراض" preserveAspectRatio="none"><defs><linearGradient id="ssiBorrowFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#40e4d6" stop-opacity=".28"/><stop offset="1" stop-color="#40e4d6" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L '+pts[pts.length-1].x+' '+(h-p)+' L '+pts[0].x+' '+(h-p)+' Z" fill="url(#ssiBorrowFill)"/><path d="'+path+'" fill="none" stroke="#49e3d5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ssi-chart-values"><span>أدنى: '+min.toFixed(2)+'%</span><span>أعلى: '+max.toFixed(2)+'%</span><span>عدد القراءات: '+rows.length+'</span></div>';
+ node.innerHTML='<div class="ssi-chart-meta"><span>أقدم قراءة: '+first+'</span><b>تكلفة الاقتراض %</b><span>أحدث قراءة: '+last+'</span></div><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="منحنى تاريخ تكلفة الاقتراض" preserveAspectRatio="none"><defs><linearGradient id="ssiBorrowFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e3b041" stop-opacity=".28"/><stop offset="1" stop-color="#e3b041" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L '+pts[pts.length-1].x+' '+(h-p)+' L '+pts[0].x+' '+(h-p)+' Z" fill="url(#ssiBorrowFill)"/><path d="'+path+'" fill="none" stroke="#e3b249" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ssi-chart-values"><span>أدنى: '+min.toFixed(2)+'%</span><span>أعلى: '+max.toFixed(2)+'%</span><span>عدد القراءات: '+rows.length+'</span></div>';
 }
 async function loadShortSqueezeRadar(mode='free'){
  const symbolInput=document.getElementById('shortSqueezeSymbol');

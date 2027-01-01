@@ -15,20 +15,20 @@
   min-width: 0;
   min-height: 66px;
   padding: 9px 4px;
-  border: 1px solid rgba(91, 190, 205, .22);
+  border: 1px solid rgba(205,169,91, .22);
   border-radius: 12px;
-  background: linear-gradient(145deg, rgba(9, 35, 49, .86), rgba(3, 16, 27, .94));
+  background: linear-gradient(145deg, rgba(24,39,33, .86), rgba(14,23,20, .94));
   text-align: center;
   line-height: 1.25;
   font-size: clamp(11px, 2.8vw, 13px);
 }
-.stock-card .stock-levels > span:nth-child(1) { border-color: rgba(0, 211, 162, .42); }
+.stock-card .stock-levels > span:nth-child(1) { border-color: rgba(151,110,22, .42); }
 .stock-card .stock-levels > span:nth-child(2) { border-color: rgba(255, 83, 111, .4); }
-.stock-card .stock-levels > span:nth-child(3) { border-color: rgba(0, 184, 255, .4); }
+.stock-card .stock-levels > span:nth-child(3) { border-color: rgba(222,162,33, .4); }
 .stock-card .stock-levels > span b {
   display: block;
   max-width: 100%;
-  color: #edf8ff;
+  color: #f8f7f4;
   font-size: clamp(13px, 3.5vw, 17px);
   font-weight: 800;
   white-space: nowrap;

@@ -20,6 +20,14 @@ class UiRefreshTests(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("/assets/saspro-refresh-20270101.css", html)
 
+    def test_look_keeps_banner_admin_return_and_single_navigation(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('id="adminBackBtn"'), 1)
+        self.assertEqual(html.count('class="terminal-hero-banner"'), 1)
+        self.assertEqual(html.count("sas-six-icon-navigation"), 1)
+        self.assertLess(html.index('id="adminBackBtn"'), html.index('id="tab-dashboard"'))
+        self.assertIn("/assets/saspro-look-20270102.css", html)
+
     def test_exchange_offset_regex_is_not_double_escaped(self):
         script = BUNDLE.read_text(encoding="utf-8")
         self.assertIn(r"/GMT([+-])(\d{2}):(\d{2})/", script)

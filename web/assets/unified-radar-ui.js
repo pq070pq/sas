@@ -5,6 +5,12 @@
  const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null;};
  const price=v=>{const n=num(v);return n!==null&&n>0?'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';};
  const pct=v=>{const n=num(v);return n===null?'—':(n>0?'+':'')+n.toFixed(2)+'%';};
+ const when=v=>{
+  if(!v)return 'وقت التحديث غير متاح';
+  // Only reformat values that carry a zone; anything else is shown exactly as received.
+  const d=/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:?\d\d)$/.test(String(v))?new Date(v):null;
+  return d&&!isNaN(d)?new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(d):String(v);
+ };
  const score=x=>num(x.quality_score??x.opening_opportunity_score??x.classification?.score);
  const category=x=>{
   const raw=String(x.momentum_section||x.section||x.classification?.momentum_section||x.classification?.momentum_label||x.radar_checks?.momentum_label||'').toLowerCase();
@@ -49,7 +55,7 @@
    const stop=x.targets?.exit??x.targets?.stop??x.stop_loss;
    const target=Array.isArray(x.targets?.targets)?x.targets.targets[0]:(x.targets?.target??x.target_price);
    const source=esc(x.live_price_source||x.data_source||'مصدر السعر غير محدد');
-   const updated=esc(x.live_price_at||x.quote_updated_at||x.scan_at||'وقت التحديث غير متاح');
+   const updated=esc(when(x.live_price_at||x.quote_updated_at||x.scan_at));
    const tags=[labels[category(x)]||'زخم',confirmed?'فرصة مؤكدة':'مرشح للمراقبة',x.radar_checks?.rvol?'RVOL متحقق':null].filter(Boolean);
    return '<article class="sas-ur-card"><div class="sas-ur-card-top"><div><span class="sas-ur-symbol">'+sym+'</span><span class="sas-ur-market">'+esc(x.exchange||'US Equity')+'</span></div><span class="sas-ur-status '+(confirmed?'is-confirmed':'is-watch')+'">'+(confirmed?'مؤكدة':'مراقبة')+'</span></div><div class="sas-ur-price-row"><strong>'+price(x.live_price??x.price)+'</strong><span class="'+(move!==null&&move>=0?'is-up':'is-down')+'">'+pct(move)+'</span></div><div class="sas-ur-meta"><span>'+source+'</span><span>تحديث: '+updated+'</span></div><div class="sas-ur-tags">'+tags.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><div class="sas-ur-levels"><div><small>الدخول</small><b>'+price(entry)+'</b></div><div><small>الوقف</small><b>'+price(stop)+'</b></div><div><small>الهدف الأول</small><b>'+price(target)+'</b></div><div><small>درجة SAS</small><b>'+(score(x)!==null?score(x).toFixed(1):'—')+'</b></div></div><div class="sas-ur-actions"><button type="button" data-sas-ur-action="analyze" data-symbol="'+sym+'">تحليل السهم</button><button type="button" class="is-secondary" data-sas-ur-action="copy" data-symbol="'+sym+'">نسخ الرمز</button></div></article>';
   }).join('');

@@ -2,16 +2,16 @@
    Presentation-only layer. Keep legacy behavior and IDs intact during migration. */
 :root{
   color-scheme:dark;
-  --sas-bg:#050d17;
-  --sas-surface:#0a1725;
-  --sas-surface-raised:#0e2031;
-  --sas-surface-soft:rgba(12,29,45,.78);
-  --sas-border:rgba(124,174,199,.17);
-  --sas-border-active:rgba(69,211,232,.42);
-  --sas-text:#edf5fa;
-  --sas-text-muted:#91a7b7;
-  --sas-accent:#4bd8e8;
-  --sas-accent-strong:#28bdd4;
+  --sas-bg:#0d1613;
+  --sas-surface:#14201c;
+  --sas-surface-raised:#1a2924;
+  --sas-surface-soft:rgba(24,38,33,.78);
+  --sas-border:rgba(180,172,143,.17);
+  --sas-border-active:rgba(228,179,73,.42);
+  --sas-text:#f6f5f1;
+  --sas-text-muted:#aea99a;
+  --sas-accent:#e5b54e;
+  --sas-accent-strong:#d49e28;
   --sas-positive:#28d69a;
   --sas-negative:#ff6c7e;
   --sas-warning:#e8bd69;
