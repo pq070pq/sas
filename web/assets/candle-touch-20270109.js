@@ -36,6 +36,8 @@
     const light=document.createElement('i');light.className='sas-card-light';light.style.setProperty('--touch-x',(x-b.left)+'px');card.append(light);
     light.animate([{opacity:0},{opacity:1,offset:.25},{opacity:0}],{duration:1100,easing:'ease-out',fill:'both'});setTimeout(()=>light.remove(),1200);
     sparks(card,way);
+    const circling=[...card.querySelectorAll('.sas-orbit i')].flatMap(x=>x.getAnimations());
+    circling.forEach(a=>{a.playbackRate=4;});setTimeout(()=>circling.forEach(a=>{a.playbackRate=1;}),1300);
     try{window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');}catch{}
   }
   // First time the strip is seen, each chart builds itself candle by candle.
