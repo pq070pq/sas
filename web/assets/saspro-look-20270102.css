@@ -162,3 +162,6 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 #tab-dashboard .sas-market-strip,#tab-dashboard .sas-market-strip.is-closed{filter:none!important;outline:0!important}
 #tab-dashboard #sasCountdownStateTitle{text-shadow:none!important;animation:none!important;filter:none!important}
 #tab-dashboard .sas-countdown-card.is-selected{outline:0!important;border:2px solid var(--lk-gold)!important}
+.sas-topline-name{white-space:nowrap;font-size:20px}
+.sas-topline-market small{white-space:nowrap}
+.sas-topline{gap:10px}
