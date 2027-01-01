@@ -364,3 +364,13 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 }
 @keyframes sas-candle-down{50%{transform:translateY(6px)}}
 @keyframes sas-candle-up{50%{transform:translateY(-6px)}}
+
+/* Touching a card: light spreads from the finger and sparks leave the arrow */
+.sas-candle-sparks{position:absolute;right:9%;top:50%;width:0;height:0}
+.sas-candle-sparks b{position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor}
+#tab-dashboard #sasHomeIndices #sasMarketIndicesTrack .sas-index-card>.sas-card-light{
+  position:absolute!important;inset:0;z-index:0!important;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(circle 120px at var(--touch-x,50%) 68%,var(--lit,rgba(180,193,208,.34)),transparent);
+}
+#sasHomeIndices .sas-index-card:has(.sas-index-candles.up){--lit:rgba(69,207,143,.42)}
+#sasHomeIndices .sas-index-card:has(.sas-index-candles.down){--lit:rgba(255,123,107,.42)}
