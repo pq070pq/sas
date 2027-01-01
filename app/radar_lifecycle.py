@@ -77,3 +77,56 @@ def has_post_signal_reverse_split(session_date, corporate_actions):
     except (TypeError, ValueError):
         return False
     return split_day >= signal_day
+
+
+_DAY_FIELDS = (
+    "exchange", "name", "price", "change_pct", "volume", "live_price", "live_price_at", "live_change_pct",
+    "live_price_source", "quote_updated_at", "data_source", "momentum_section", "momentum_label", "section",
+    "entry_price", "stop_loss",
+)
+_TARGET_FIELDS = ("entry", "entry_price", "exit", "stop", "targets", "target")
+
+
+def _score_number(value):
+    if isinstance(value, dict):
+        value = value.get("score")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number == number and abs(number) != float("inf") else None
+
+
+def day_radar_stock(payload, symbol, detected_at=None, *, is_today=True):
+    """Compact card for one stock the radar detected during a session.
+
+    Only a signal that is still active today is reported as confirmed. Everything else the
+    radar recorded is a watch item, so an old or cancelled signal never looks live.
+    """
+    if not isinstance(payload, dict):
+        return None
+    symbol = str(symbol or payload.get("symbol") or "").upper().strip()
+    if not symbol:
+        return None
+    item = {key: payload[key] for key in _DAY_FIELDS if payload.get(key) is not None}
+    item["symbol"] = symbol
+    classification = payload.get("classification")
+    classification = classification if isinstance(classification, dict) else {}
+    item["classification"] = {
+        key: classification[key] for key in ("momentum_section", "momentum_label", "score")
+        if classification.get(key) is not None
+    }
+    score = _score_number(payload.get("quality_score"))
+    if score is None:
+        score = _score_number(payload.get("opening_opportunity_score"))
+    if score is not None:
+        item["quality_score"] = round(score, 1)
+    targets = payload.get("targets")
+    if isinstance(targets, list):
+        targets = {"targets": targets}
+    if isinstance(targets, dict):
+        item["targets"] = {key: targets[key] for key in _TARGET_FIELDS if targets.get(key) is not None}
+    confirmed = is_today and is_current_active_opportunity(payload)
+    item["opportunity_status"] = "confirmed" if confirmed else "watch"
+    item["detected_at"] = detected_at
+    return item

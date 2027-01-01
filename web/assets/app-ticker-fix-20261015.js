@@ -334,8 +334,8 @@ function updateTerminalPreviousButton(){
  const button=document.getElementById('terminalPreviousBtn');
  if(button)button.hidden=terminalState.tab==='dashboard';
 }
-async function loadRadarSnapshot(){
- if(Date.now()-radarSnapshotLastChecked<15000)return;
+async function loadRadarSnapshot(force=false){
+ if(!force&&Date.now()-radarSnapshotLastChecked<15000)return;
  if(radarSnapshotLoadPromise)return radarSnapshotLoadPromise;
  radarSnapshotLastChecked=Date.now();
  radarSnapshotLoadPromise=(async()=>{
@@ -344,6 +344,7 @@ async function loadRadarSnapshot(){
    // Normal page opening reads the saved server snapshot; it must not launch a slow scan.
    const [d,lifecycle]=await Promise.all([api('/api/radar/scan',{timeoutMs:12000,retries:0}),api('/api/radar/opportunities',{timeoutMs:12000,retries:0}).catch(()=>null)]);
    if(lifecycle?.ok)terminalState.radarLifecycle={active:lifecycle.active||[],history:lifecycle.history||[]};
+   if(d.day&&Array.isArray(d.day.stocks))terminalState.radarDay=d.day;
    if(Array.isArray(d.stocks)){
     const serverConfirmed=d.stocks.filter(stock=>stock&&String(stock.symbol||stock.ticker||'').trim());
     const serverPreliminary=Array.isArray(d.preliminary_stocks)
@@ -1119,6 +1120,7 @@ async function runRadar(show=true){
    terminalState.radarScanning=false;
    document.querySelectorAll('.sas-radar-showcase,.sas-radar-visual,.terminal-page').forEach(el=>el.classList.remove('sas-radar-scanning'));
    scheduleSASAutomaticRadar(Date.now()-startedAt);
+   void loadRadarSnapshot(true);
  }
 }
 
@@ -1160,6 +1162,7 @@ function startSASAutomaticRadar(){
  if(!terminal)return;
  const sync=()=>{
   if(!sasRadarTerminalReady()){sasRadarAutoStopTimers();return;}
+  void loadRadarSnapshot();
   if(sasRadarAutoTimer||terminalState.radarScanning)return;
   if(sasRadarMarketClosed())scheduleSASAutomaticRadar();
   else void runRadar(false);
