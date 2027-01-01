@@ -47,7 +47,6 @@
     const d=await api('/api/radar/weekly');
     return '<h3>من '+date(d.from)+' إلى '+date(d.to)+'</h3>'+
       (d.moves.length?'<h4>أقوى الحركات المسجلة</h4><ul class="ins-rows">'+d.moves.map(m=>'<li><div><b dir="ltr">'+escHtml(m.symbol)+'</b><small>'+date(m.session_date)+(m.price?'، '+usd(m.price):'')+'</small></div><div class="'+(m.change_pct>=0?'is-up':'is-down')+'"><b>'+pct(m.change_pct)+'</b><small>'+(m.rvol?'حجم نسبي <bdi dir="ltr">'+m.rvol.toFixed(1)+'×</bdi>':'')+'</small></div></li>').join('')+'</ul>':empty('لم يرصد الرادار أسهمًا في هذا الأسبوع','يظهر الملخص هنا بعد أسبوع فيه رصد.'))+
-      '<h4>نتائج الإشارات المنشورة</h4>'+summary(d.summary)+signals(d.signals||[])+
       note('الحركة هي المسجلة وقت الرصد. يُنشر الملخص في القناة كل سبت بعد الظهر.');
   }
   async function watchlist(){

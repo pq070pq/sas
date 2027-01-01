@@ -1,4 +1,4 @@
-"""Honest results of published radar signals, used by the app page and the weekly report.
+"""Honest results of published radar signals, shown to the owner only.
 
 Every published signal is counted in exactly one group, losses included.
 """
@@ -107,7 +107,7 @@ def last_week(today: date) -> tuple[str, str]:
 
 
 async def weekly(db, start: str, end: str) -> dict:
-    """Strongest recorded moves and the results of that week's published signals."""
+    """Strongest recorded moves. Signal results stay on the owner's page."""
     signals = (await db.execute(
         select(RadarSignal).where(RadarSignal.session_date >= start, RadarSignal.session_date <= end)
     )).scalars().all()
@@ -130,23 +130,8 @@ async def weekly(db, start: str, end: str) -> dict:
             "price": _positive(payload.get("live_price")) or _positive(payload.get("price")),
             "rvol": _positive(checks.get("momentum_rvol")) or _positive(classification.get("rvol")),
         }
-    results = await published_results(db, start, end)
     return {
         "from": start, "to": end, "detected": len({str(s.symbol or "").upper() for s in signals}),
         "moves": sorted(best.values(), key=lambda row: row["change_pct"], reverse=True)[:8],
-        "summary": summarize(results), "signals": results[:60],
     }
 
-
-def weekly_result_lines(summary: dict) -> list[str]:
-    """Result section of the channel report."""
-    if not summary["published"]:
-        return ["• لم تُنشر إشارات في القناة هذا الأسبوع."]
-    lines = [
-        f"• إشارات منشورة: <b>{summary['published']}</b>",
-        f"• حققت هدفًا: <b>{summary['target']}</b> | ضربت الوقف: <b>{summary['stop']}</b>",
-        f"• ما زالت مفتوحة: <b>{summary['open']}</b> | انتهت دون نتيجة: <b>{summary['no_result']}</b>",
-    ]
-    if summary["not_counted"]:
-        lines.append(f"• لم تُحسب لنقص البيانات: <b>{summary['not_counted']}</b>")
-    return lines
