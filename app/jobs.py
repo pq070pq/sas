@@ -1922,7 +1922,7 @@ async def daily_radar_summary():
 
 
 async def weekly_radar_report():
-    """Publish a weekly momentum-only summary from persisted radar scans."""
+    """Publish the week's strongest recorded moves and the results of published signals."""
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return
     now = datetime.now(ZoneInfo("Asia/Riyadh"))

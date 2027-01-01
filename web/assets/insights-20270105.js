@@ -50,14 +50,14 @@
   async function watchlist(){
     const d=await api('/api/watchlist');
     const field=(i,name,label,sent)=>'<label><span>'+label+(sent?' <em>أُرسل</em>':'')+'</span><input type="number" inputmode="decimal" min="0" step="any" dir="ltr" data-ins-level="'+name+'" value="'+(i[name]??'')+'" placeholder="بدون تنبيه"></label>';
-    return '<form class="ins-form" data-ins-add><input name="symbol" maxlength="10" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="مثال: NVDA" aria-label="رمز السهم"><button type="submit">إضافة</button></form>'+
+    return '<form class="ins-form" data-ins-add><input name="symbol" maxlength="10" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="NVDA" aria-label="رمز السهم"><button type="submit">إضافة</button></form>'+
       '<p class="ins-status" role="status" id="insStatus">'+(d.bot_blocked?'لم تصلك التنبيهات لأن محادثة البوت مغلقة. افتح البوت في تيليجرام واضغط Start.':'')+'</p>'+
       (d.items.length?d.items.map(i=>'<form class="ins-watch" data-ins-save="'+escHtml(i.symbol)+'"><header><b dir="ltr">'+escHtml(i.symbol)+'</b><button type="button" data-ins-analyze="'+escHtml(i.symbol)+'">تحليل</button><button type="button" data-ins-delete="'+escHtml(i.symbol)+'">حذف</button></header><div>'+
         field(i,'alert_above','نبهني إذا ارتفع إلى',i.above_sent)+field(i,'alert_below','نبهني إذا نزل إلى',i.below_sent)+'</div><button type="submit">حفظ التنبيهات</button></form>').join(''):empty('لم تضف أسهمًا بعد','اكتب رمز السهم واضغط إضافة. نقترح لك أقرب مقاومة ودعم، وتقدر تغيّرهما.'))+
       note('يصلك التنبيه من بوت SAS PRO. السعر يُفحص في الجلسة الرسمية فقط، وقد يتأخر التنبيه دقائق. كل مستوى يُرسل مرة واحدة حتى تحفظه من جديد. ويصلك كل إفصاح رسمي جديد للسهم. الحد '+count(d.limit)+' سهمًا.');
   }
   async function insiders(){
-    const form='<form class="ins-form" data-ins-insider><input name="symbol" maxlength="10" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="مثال: NVDA" aria-label="رمز السهم" value="'+escHtml(insider)+'"><button type="submit">عرض</button></form>';
+    const form='<form class="ins-form" data-ins-insider><input name="symbol" maxlength="10" autocomplete="off" autocapitalize="characters" dir="ltr" placeholder="NVDA" aria-label="رمز السهم" value="'+escHtml(insider)+'"><button type="submit">عرض</button></form>';
     const info=note('المصدر: نموذج 4 لدى SEC. «خطة مسبقة» تعني أن الصفقة مجدولة من قبل، فدلالتها أضعف. بيع المطلعين قد يكون لأسباب شخصية، وليس توصية.');
     if(!insider)return form+empty('من يشتري ويبيع داخل الشركة؟','اكتب رمز السهم لعرض صفقات المديرين وكبار الملاك خلال آخر 180 يومًا.')+info;
     const d=await api('/api/stocks/'+encodeURIComponent(insider)+'/insiders',{timeoutMs:45000,retries:0});
