@@ -1,0 +1,63 @@
+/* SAS PRO interface refresh, 2027-01-01. Presentation only.
+   Order on the home tab: search, radar, market pulse, session, movers.
+   To undo the look alone, remove this file's <link> from web/index.html. */
+#terminalPage{
+  --rf-ink:#06101a;
+  --rf-panel:#0b1a28;
+  --rf-line:#1d3447;
+  --rf-text:#eef5f9;
+  --rf-soft:#a9bdca;
+  --rf-beam:#4bd8e8;
+}
+
+/* Search is the one bright surface on the page. */
+#tab-dashboard .sas-command-center{
+  display:block;padding:22px;border:1px solid var(--rf-beam);border-radius:14px;
+  background:var(--rf-panel);box-shadow:none;
+}
+#tab-dashboard .sas-command-center:after{display:none}
+#tab-dashboard .sas-command-copy h2{margin:0 0 6px;font-size:clamp(24px,6vw,34px);line-height:1.35;font-weight:800;color:var(--rf-text)}
+#tab-dashboard .sas-command-copy p{max-width:62ch;font-size:14px;line-height:1.85;color:var(--rf-soft)}
+#tab-dashboard .sas-command-search{margin-top:16px;padding:0;border:0;background:none;box-shadow:none}
+#tab-dashboard .sas-command-search label{font-size:14px;font-weight:700;color:var(--rf-text)}
+#tab-dashboard .sas-command-search>small{font-size:12px;color:var(--rf-soft)}
+#tab-dashboard .sas-command-input-row{flex-direction:row;align-items:stretch}
+#tab-dashboard .sas-command-input-row input{
+  flex:1 1 0;height:54px;min-height:54px;border:1px solid #47677c;border-radius:10px;
+  background:var(--rf-ink);font-size:18px;letter-spacing:.04em;
+}
+#tab-dashboard .sas-command-input-row input::placeholder{font-size:14px;letter-spacing:0;color:#8fa6b5;font-weight:500}
+#tab-dashboard .sas-command-input-row button{
+  width:auto;min-width:112px;min-height:54px;border:0;border-radius:10px;
+  background:var(--rf-beam);color:#04151c;font-size:15px;font-weight:800;box-shadow:none;
+}
+
+/* Everything else is quieter than the search panel. */
+#tab-dashboard #sasRadarCommandCenter,
+#tab-dashboard #sasMarketPulse>section,
+#tab-dashboard .sas-insight-panel{box-shadow:none;border-color:var(--rf-line)}
+#tab-dashboard #sasRadarCommandCenter{scroll-margin-top:12px}
+#tab-dashboard :where(.sas-rcc-kicker,.sas-rcc-eyebrow,.sas-rcc-scope){display:none}
+
+/* Small text was 9-10px; 12px is the floor for reading copy. */
+#tab-dashboard :where(.sas-pulse-heading small,.sas-index-heading small,.sas-news-footer,.sas-index-note,.sas-insight-title small,
+  .sas-perp-movers-note,.sas-perp-movers-meta,.sas-rcc-filter-head span,.sas-ur-toolbar>span,.sas-ur-results-head,.sas-ur-lifecycle){
+  font-size:12px!important;line-height:1.7;color:var(--rf-soft)!important;
+}
+
+/* Session hours: read right to left, folded until asked for. */
+#tab-dashboard .sas-session-schedule-grid b{direction:rtl;unicode-bidi:isolate}
+#tab-dashboard .sas-session-schedule-grid small{font-size:12px;color:var(--rf-soft)}
+#tab-dashboard summary.sas-session-schedule-heading{position:relative;min-height:44px;margin:0;padding-inline-end:28px;justify-content:center;cursor:pointer;list-style:none}
+#tab-dashboard summary.sas-session-schedule-heading::-webkit-details-marker{display:none}
+#tab-dashboard summary.sas-session-schedule-heading:after{content:"";position:absolute;inset-inline-end:6px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid var(--rf-beam);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#tab-dashboard .sas-session-schedule[open]>summary{margin-bottom:12px}
+#tab-dashboard .sas-session-schedule[open]>summary:after{margin-top:-2px;transform:rotate(225deg)}
+
+#terminalPage .sas-primary-navigation .terminal-tab-label{font-size:11px}
+@media(max-width:640px){
+  #tab-dashboard .sas-command-center{padding:16px}
+  #tab-dashboard .sas-command-input-row button{min-width:104px;padding-inline:10px}
+  #tab-dashboard .sas-command-input-row button span{display:none}
+}
+#tab-dashboard #sasMarketPulse{width:auto;max-width:none;margin:0 0 16px;padding:0}

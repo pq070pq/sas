@@ -1,0 +1,45 @@
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import unittest
+
+from app.market_calendar import us_market_holidays
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "web" / "assets"
+BUNDLE = ASSETS / "app-ticker-fix-20261015.js"
+
+
+class UiRefreshTests(unittest.TestCase):
+    def test_home_order_is_search_then_radar_then_news(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        marks = ['id="tab-dashboard"', 'class="sas-command-center"', 'id="sasRadarCommandCenter"',
+                 'id="sasMarketPulse"', 'id="sasOpenCountdown"', 'id="tab-search"']
+        positions = [html.index(mark) for mark in marks]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("/assets/saspro-refresh-20270101.css", html)
+
+    def test_exchange_offset_regex_is_not_double_escaped(self):
+        script = BUNDLE.read_text(encoding="utf-8")
+        self.assertIn(r"/GMT([+-])(\d{2}):(\d{2})/", script)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_integrity_guard_parses(self):
+        result = subprocess.run(
+            ["node", "--check", str(ASSETS / "analysis-integrity-guard-20261117.js")],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_browser_holidays_match_the_server_calendar(self):
+        script = BUNDLE.read_text(encoding="utf-8")
+        source = re.search(r" const holidayCache=\{\};.*?(?= const isHoliday=)", script, re.S).group(0)
+        source += "for(let y=2024;y<=2040;y++)console.log([...marketHolidays(y)].sort().join());"
+        result = subprocess.run(["node", "-e", source], capture_output=True, text=True, check=True)
+        expected = [",".join(sorted(d.isoformat() for d in us_market_holidays(y))) for y in range(2024, 2041)]
+        self.assertEqual(result.stdout.split(), expected)
+
+
+if __name__ == "__main__":
+    unittest.main()
