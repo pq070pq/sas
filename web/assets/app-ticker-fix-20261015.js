@@ -3462,13 +3462,13 @@ function shortSqueezeEscape(value){
  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
 function shortSqueezeAssessment(borrow,technical){
- const latest=borrow?.latest||{};
+ const latest=borrow?.stale?{}:borrow?.latest||{};
  const feeRaw=latest.borrow_fee_pct;
  const availableRaw=latest.available_shares;
  const fee=feeRaw===null||feeRaw===undefined||feeRaw===''?NaN:Number(feeRaw);
  const available=availableRaw===null||availableRaw===undefined||availableRaw===''?NaN:Number(availableRaw);
- const feePts=Number.isFinite(fee)?(fee>=100?25:fee>=50?21:fee>=20?16:fee>=5?10:4):null;
- const sharesPts=Number.isFinite(available)?(available===0?25:available<=10000?22:available<=100000?18:available<=1000000?12:5):null;
+ const feePts=Number.isFinite(fee)?(fee>=100?50:fee>=50?42:fee>=20?32:fee>=5?20:8):null;
+ const sharesPts=Number.isFinite(available)?(available===0?50:available<=10000?44:available<=100000?36:available<=1000000?24:10):null;
  const pressureAvailable=feePts!==null&&sharesPts!==null;
  const pressure=pressureAvailable?Math.round(feePts+sharesPts):null;
  const cls=technical?.sas_pro?.classification||{};
@@ -3488,8 +3488,8 @@ function renderShortSqueezeAssessment(borrow,technical,mode){
  if(mode!=='pro'||!a.totalAvailable){
   return '<section class="short-squeeze-assessment '+a.tone+'">'+
    '<div class="short-squeeze-assessment-top"><div><small>'+(mode==='pro'?'التقييم العام':'مؤشر ضغط الاقتراض')+'</small><h3>'+(mode==='pro'?'لا يمكن إكمال التقييم':'مؤشر ضغط الاقتراض')+'</h3></div><strong>'+(a.pressure===null?'—':a.pressure+'/100')+'</strong></div>'+
-   '<p>'+(a.pressureAvailable?'درجة الضغط: '+a.pressureLabel+'. ':'لا تتوفر بيانات كافية لحساب ضغط الاقتراض. ')+(mode==='pro'?'ينقصنا تقييم الجودة الفنية من التحليل المتكامل لإصدار تقييم عام.':'هذا المؤشر يقيس ضغط الاقتراض فقط، ولا يعني أن السهم فرصة شراء.')+'</p>'+
-   '<div class="short-squeeze-score-breakdown"><span>تكلفة الاقتراض <b>'+(a.feePts===null?'غير متاح':a.feePts+'/25')+'</b></span><span>ندرة الأسهم المتاحة <b>'+(a.sharesPts===null?'غير متاح':a.sharesPts+'/25')+'</b></span></div>'+
+   '<p>'+(a.pressureAvailable?'درجة الضغط: '+a.pressureLabel+'. ':(borrow?.stale?'آخر قراءة قديمة، فلا نحسب منها درجة ضغط حالية. ':'لا تتوفر بيانات كافية لحساب ضغط الاقتراض. '))+(mode==='pro'?(a.technicalAvailable?'':'ينقصنا تقييم الجودة الفنية من التحليل المتكامل لإصدار تقييم عام.'):'هذا المؤشر يقيس ضغط الاقتراض فقط، ولا يعني أن السهم فرصة شراء.')+'</p>'+
+   '<div class="short-squeeze-score-breakdown"><span>تكلفة الاقتراض <b>'+(a.feePts===null?'غير متاح':a.feePts+'/50')+'</b></span><span>ندرة الأسهم المتاحة <b>'+(a.sharesPts===null?'غير متاح':a.sharesPts+'/50')+'</b></span></div>'+
    '<small class="short-squeeze-score-foot">مؤشر وصفي مبسط من بيانات الاقتراض المنشورة، وليس احتمالًا لحدوث Short Squeeze.</small></section>';
  }
  return '<section class="short-squeeze-assessment '+a.tone+'">'+
@@ -3497,7 +3497,7 @@ function renderShortSqueezeAssessment(borrow,technical,mode){
   '<div class="short-squeeze-score-track"><i style="width:'+a.score+'%"></i></div>'+
   '<p>التقييم يجمع بين جودة التحليل الفني (60%) وضغط الاقتراض (40%). النتيجة المرتفعة تعني أن المعطيات تستحق المتابعة، ولا تعني توصية شراء أو ضمان حدوث ضغط شورت.</p>'+
   '<div class="short-squeeze-score-breakdown"><span>الجودة الفنية <b>'+Math.round(a.quality)+'/100 • وزن 60%</b></span><span>ضغط الاقتراض <b>'+a.pressure+'/100 • وزن 40%</b></span></div>'+
-  '<small class="short-squeeze-score-foot">ضغط الاقتراض: تكلفة الاقتراض 25 نقطة + قلة الأسهم المتاحة 25 نقطة. جودة التحليل من محرك SAS الحالي.</small></section>';
+  '<small class="short-squeeze-score-foot">ضغط الاقتراض: تكلفة الاقتراض 50 نقطة + قلة الأسهم المتاحة 50 نقطة. جودة التحليل من محرك SAS الحالي.</small></section>';
 }
 function renderShortSqueezeBorrow(data){
  const latest=data.latest||{};
@@ -3554,6 +3554,13 @@ async function renderShortSqueezeHistoryChart(history){
  const first=shortSqueezeEscape(String(rows[0].updated_at)),last=shortSqueezeEscape(String(rows[rows.length-1].updated_at));
  node.innerHTML='<div class="ssi-chart-meta"><span>أقدم قراءة: '+first+'</span><b>تكلفة الاقتراض %</b><span>أحدث قراءة: '+last+'</span></div><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="منحنى تاريخ تكلفة الاقتراض" preserveAspectRatio="none"><defs><linearGradient id="ssiBorrowFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e3b041" stop-opacity=".28"/><stop offset="1" stop-color="#e3b041" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L '+pts[pts.length-1].x+' '+(h-p)+' L '+pts[0].x+' '+(h-p)+' Z" fill="url(#ssiBorrowFill)"/><path d="'+path+'" fill="none" stroke="#e3b249" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ssi-chart-values"><span>أدنى: '+min.toFixed(2)+'%</span><span>أعلى: '+max.toFixed(2)+'%</span><span>عدد القراءات: '+rows.length+'</span></div>';
 }
+let shortSqueezeRequest=0;
+/* Clear every card first, so one stock's numbers never stay beside another's symbol. */
+function resetShortSqueezeCards(mode){
+ const set=(id,text)=>{const node=document.getElementById(id);if(node)node.textContent=text;};
+ set('ssiBorrowFee','—');set('ssiAvailableShares','—');set('ssiFloatPct','—');set('ssiShortInterest','غير متاح');
+ set('ssiHistoryStatus','—');set('ssiHistoryChart','—');
+}
 async function loadShortSqueezeRadar(mode='free'){
  const symbolInput=document.getElementById('shortSqueezeSymbol');
  const exchangeInput=document.getElementById('shortSqueezeExchange');
@@ -3569,12 +3576,17 @@ async function loadShortSqueezeRadar(mode='free'){
   button.setAttribute('aria-selected',String(active));
  });
  if(!symbol){status.textContent='أدخل رمز السهم أولاً.';status.classList.add('is-error');results.replaceChildren();return;}
+ const request=++shortSqueezeRequest,current=()=>request===shortSqueezeRequest;
+ resetShortSqueezeCards(mode);
  if(searchBtn){searchBtn.disabled=true;searchBtn.textContent='جارٍ البحث…';}
  status.classList.remove('is-error');
  status.textContent='جارٍ جلب سجل الاقتراض من ChartExchange…';
  results.innerHTML='<div class="loading">جارٍ قراءة تكلفة الاقتراض والأسهم المتاحة والتاريخ…</div>';
  try{
-  const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+  const borrow=await api('/api/borrow-fee/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:35000});
+  if(!current())return;
+  const resolved=String(borrow.exchange||exchange).toLowerCase();
+  if(exchangeInput)exchangeInput.value=resolved;
   const borrowLatest=borrow.latest||{};
   renderShortSqueezeHistoryChart(borrow.history);
   const borrowFeeNode=document.getElementById('ssiBorrowFee');
@@ -3586,7 +3598,8 @@ async function loadShortSqueezeRadar(mode='free'){
   let intelligence=null;
   if(mode==='pro'){
    try{
-    intelligence=await api('/api/short-squeeze/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(exchange),{timeoutMs:20000});
+    intelligence=await api('/api/short-squeeze/'+encodeURIComponent(symbol)+'?exchange='+encodeURIComponent(resolved),{timeoutMs:35000});
+    if(!current())return;
     const fields=intelligence.fields||{};
     const floatNode=document.getElementById('ssiFloatPct');
     const shortNode=document.getElementById('ssiShortInterest');
@@ -3602,6 +3615,7 @@ async function loadShortSqueezeRadar(mode='free'){
     }
     if(historyNode)historyNode.textContent='حُفظت لقطة مستقلة • '+String(intelligence.sources?.borrow?.observed_at||'وقت المصدر غير متاح');
    }catch(intelligenceError){
+    if(!current())return;
     const filingsNode=document.getElementById('ssiFilingsList');
     const message=String(intelligenceError?.message||'تعذر الاتصال بخدمة البيانات المتقدمة.');
     if(filingsNode)filingsNode.textContent=message.includes('404')||message.includes('غير متاح')?'خدمة البيانات المتقدمة معطّلة على الخادم حاليًا؛ لم يتم طلب إفصاحات SEC.':'تعذر جلب الإفصاحات: '+message;
@@ -3613,20 +3627,23 @@ async function loadShortSqueezeRadar(mode='free'){
   if(mode==='pro'){
    status.textContent='تم جلب الاقتراض؛ جارٍ ربطه بالتحليل الفني الحالي…';
    try{
-    technical=await api('/api/stocks/'+encodeURIComponent(symbol)+'/analyze',{method:'POST',timeoutMs:35000});
+    technical=await api('/api/stocks/'+encodeURIComponent(symbol)+'/analyze',{method:'POST',timeoutMs:60000});
     html+=renderShortSqueezePro(technical);
    }catch(error){
     html+='<section class="short-squeeze-card"><h3>التحليل الفني</h3><p class="short-squeeze-note">بيانات الاقتراض متاحة، لكن تعذر جلب التحليل الفني: '+shortSqueezeEscape(error?.message||'غير متاح')+'</p></section>';
    }
   }
+  if(!current())return;
   html=renderShortSqueezeAssessment(borrow,technical,mode)+html;
   results.innerHTML=html;
-  status.textContent='آخر تحديث منشور: '+String(borrow.as_of||'غير متوفر')+' • المصدر: ChartExchange / Interactive Brokers';
+  status.textContent=(borrow.stale?'تنبيه: قراءة قديمة وليست حالية. ':'')+'آخر تحديث منشور: '+String(borrow.as_of||'غير متوفر')+' • المصدر: ChartExchange / Interactive Brokers';
  }catch(error){
+  if(!current())return;
+  resetShortSqueezeCards('free');
   results.replaceChildren();
   status.textContent=error?.message||'تعذر جلب بيانات الاقتراض.';
   status.classList.add('is-error');
  }finally{
-  if(searchBtn){searchBtn.disabled=false;searchBtn.textContent='بحث';}
+  if(searchBtn&&current()){searchBtn.disabled=false;searchBtn.textContent='بحث';}
  }
 }

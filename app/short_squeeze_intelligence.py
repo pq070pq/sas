@@ -110,10 +110,11 @@ async def fetch_existing_borrow_snapshot(
             "name": source_name,
             "url": source_url,
             "observed_at": observed_at,
-            "freshness": "provider_reported",
+            "freshness": "stale" if payload.get("stale") else "provider_reported",
             "history_count": payload.get("history_count", 0),
         }
     }
+    snapshot["resolved_exchange"] = payload.get("exchange") or exchange
     snapshot["borrow_history"] = payload.get("history") or []
     snapshot["notes"] = [
         payload.get("note")
@@ -146,6 +147,9 @@ async def fetch_fmp_float_snapshot(
     session = client or httpx.AsyncClient(timeout=12.0)
     try:
         response = await session.get(url, params=params)
+        if response.status_code in (401, 402, 403, 429):
+            # FMP's free plan covers only a short list of large symbols.
+            return {"status": "unavailable", "reason": "خطة FMP الحالية لا تغطي هذا السهم أو بلغت حدها", "source": "FMP"}
         response.raise_for_status()
         payload = response.json()
     finally:
