@@ -23,8 +23,7 @@
 <link rel="stylesheet" href="/assets/saspro-unified-ui.css?v=20261128-foundation-1&look=17">
 <link rel="stylesheet" href="/assets/unified-radar-ui.css?v=20261128-radar-button-stack-2&look=17">
 <link rel="stylesheet" href="/assets/radar-command-center.css?v=20261128-1&look=17">
-<link rel="stylesheet" href="/assets/admin-command-center-20261128.css?v=20261128-admin-1&look=17">
-<link rel="stylesheet" href="/assets/admin-command-center-v2-20261128.css?v=20261128-admin-v2-1&look=17">
+<link rel="stylesheet" href="/assets/admin-20270111.css?v=1">
 <link rel="stylesheet" href="/assets/saspro-refresh-20270101.css?v=1&look=17">
 <link rel="stylesheet" href="/assets/saspro-look-20270102.css?v=18">
 <script src="/assets/saspro-look-20270102.js?v=4" defer></script>
@@ -409,44 +408,115 @@
     <footer class="sas-disclaimer-footer" aria-label="تنبيه SAS PRO"><div class="sas-disclaimer-bar"><span class="disclaimer-badge"><span class="disclaimer-icon" aria-hidden="true">⛔</span> تنبيه</span><div class="sas-disclaimer-marquee"><div class="sas-disclaimer-track"><span>المحتوى تعليمي إخباري فقط، وليس توصية شراء أو بيع • قرار التداول وإدارة المخاطر مسؤولية المتداول ⚠️</span><span aria-hidden="true">المحتوى تعليمي إخباري فقط، وليس توصية شراء أو بيع • قرار التداول وإدارة المخاطر مسؤولية المتداول ⚠️</span></div></div><span class="disclaimer-live">SAS PRO</span></div></footer>
   </section>
 
-  <section id="adminPage" class="admin-page" hidden>
-    <header class="admin-header">
-      <div class="admin-brand">
-        <div class="admin-brand-mark">S</div>
-        <div><b>SAS <em>ADMIN</em></b><span>مركز التحكم وإدارة منصة SAS PRO</span></div>
-      </div>
-      <div class="admin-header-actions">
-        <span class="admin-live"><i></i> النظام يعمل</span>
-        <button class="admin-refresh" onclick="openAdminUserView()">👤 صفحة المستخدم</button>
-        <button class="admin-refresh" onclick="adminRefresh()">↻ تحديث</button>
-      </div>
+  <section id="adminPage" class="admin-page adm" hidden>
+    <header class="adm-head">
+      <div><b>إدارة SAS PRO</b><small id="ownerMeta"></small></div>
+      <button type="button" onclick="openAdminUserView()">صفحة المستخدم</button>
+      <button type="button" id="admRefresh" onclick="adminRefresh()">تحديث</button>
     </header>
 
-    <nav class="admin-nav" aria-label="أقسام الإدارة">
-      <button class="active" data-admin-target="adminOverview" onclick="adminSection('adminOverview',this)">⌂ <span>نظرة عامة</span></button>
-      <button data-admin-target="adminRadarPreviewPanel" onclick="adminSection('adminRadarPreviewPanel',this)">📡 <span>حالة الرادار</span></button>
-      <button data-admin-target="adminUsersPanel" onclick="adminSection('adminUsersPanel',this)">👥 <span>المشتركون</span></button>
-      <button data-admin-target="adminSubscriptionPanel" onclick="adminSection('adminSubscriptionPanel',this)">💎 <span>الاشتراكات</span></button>
-      <button data-admin-target="giftExtendPanel" onclick="adminSection('giftExtendPanel',this)">🎁 <span>الهدايا</span></button>
-      <button data-admin-target="starsPanel" onclick="adminSection('starsPanel',this)">⭐ <span>المدفوعات</span></button>
-      <button data-admin-target="staffPanel" onclick="adminSection('staffPanel',this)">🛡️ <span>المشرفون</span></button>
-      <button data-admin-target="deployPanel" onclick="adminSection('deployPanel',this)">🚀 <span>النشر</span></button><button data-admin-target="mediaPanel" onclick="adminSection('mediaPanel',this)">🖼️ <span>الصور والأيقونات</span></button>
-    </nav>
+    <div id="admHome">
+      <button type="button" id="admHealth" class="adm-health" data-level="wait" onclick="openAdminPage('health')"><i aria-hidden="true"></i><span><b>جارٍ فحص النظام</b><small></small></span></button>
 
-    <section id="adminOverview" class="admin-overview">
-      <div class="admin-welcome">
-        <div><span>CONTROL CENTER</span><h1>لوحة إدارة SAS PRO</h1><p>إدارة المشتركين، الاشتراكات، المدفوعات، الصلاحيات والنشر من مكان واحد.</p></div>
-        <div class="admin-security">🔐 <b>وصول آمن</b><small>صلاحياتك الإدارية مفعلة</small></div>
-      </div>
-      <section class="admin-alerts-panel admin-panel" id="adminAlertsPanel">
+      <section id="subBox" class="adm-box" aria-label="إعدادات الاشتراك" hidden>
+        <h2>الاشتراك</h2>
+        <div class="adm-open"><span><b id="accessModeTitle">جارٍ التحميل</b><small id="accessModeHint"></small></span><button type="button" id="accessModeToggle" role="switch" aria-checked="false" aria-labelledby="accessModeTitle" onclick="toggleAccessMode()" disabled><i></i></button></div>
+        <div id="subPeriods" class="adm-periods" role="group" aria-label="مدة الاشتراك"></div>
+        <div class="adm-fields">
+          <label><span>النجوم</span><input id="subStars" type="number" inputmode="numeric" min="1" max="100000"></label>
+          <label><span>القيمة (ريال)</span><input id="subSar" type="number" inputmode="numeric" min="1" max="100000"></label>
+          <label><span>المدة (يوم)</span><input id="subDaysInput" type="number" inputmode="numeric" min="1" max="3650"></label>
+        </div>
+        <label class="adm-check"><input id="subVisible" type="checkbox"><span>تظهر هذه المدة للمستخدم</span></label>
+        <label class="adm-trial"><span>التجربة المجانية (يوم)</span><input id="trialDays" type="number" inputmode="numeric" min="1" max="365"></label>
+        <p id="subPreview" class="adm-preview"></p>
+        <button type="button" id="subSave" class="adm-save" onclick="saveSubscriptionBox()" disabled>حفظ</button>
+        <p id="subStatusLine" class="adm-status" role="status"></p>
+      </section>
+
+      <section class="admin-stats" id="adminStats" aria-label="أرقام الموقع"></section>
+      <div id="admTiles"></div>
+    </div>
+
+    <div id="admSheet" hidden>
+      <div class="adm-sheet-head"><button type="button" onclick="closeAdminPage()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</button><h2 id="admSheetTitle" tabindex="-1"></h2></div>
+    <section class="admin-alerts-panel admin-panel" id="adminAlertsPanel">
       <div class="section-head"><b>🚨 مراقبة النظام والرادار</b><span id="adminAlertsUpdated">آخر فحص: —</span></div>
       <div id="adminAlertsSummary" class="admin-alerts-summary">
         <div class="admin-system-ok"><b>🟢 النظام سليم</b><small>جاري فحص الرادار والخدمات...</small></div>
       </div>
       <div id="adminAlertsList" class="admin-alerts-list"></div>
     </section>
-    <section class="admin-stats" id="adminStats"></section>
-      <section class="admin-panel" id="adminRadarPreviewPanel" hidden>
+    <section class="admin-panel" id="adminUsersPanel">
+      <div class="section-head"><b>🔎 البحث عن مستخدم</b><span>Telegram ID أو Username</span></div>
+      <div class="search-row"><input id="adminSearch" placeholder="مثال: 123456789 أو username"><button onclick="adminSearch()">بحث</button></div>
+      <div id="adminUsers"></div>
+    </section>
+    <section class="admin-panel subscriber-status-panel" id="subscriberStatusPanel" hidden>
+      <div class="section-head">
+        <div><b id="subscriberStatusTitle">👥 المشتركين المفعلين</b><small id="subscriberStatusSubtitle">بيانات مباشرة من قاعدة SAS PRO</small></div>
+        <button class="admin-close-list" onclick="closeSubscriberStatus()">إغلاق</button>
+      </div>
+      <div id="subscriberStatusSummary" class="subscriber-status-summary"></div>
+      <div id="subscriberStatusList" class="subscriber-status-list"><div class="loading">جاري تحميل المشتركين...</div></div>
+    </section>
+    <section class="admin-panel" id="giftExtendPanel" hidden>
+      <div class="section-head"><b>🎁 هدية اشتراك</b><span>إهداء تمديد لشخص محدد أو للجميع</span></div>
+      <div class="subscription-controls">
+        <div class="gift-mode-switch" role="group" aria-label="نطاق الهدية">
+          <button type="button" id="giftModeSingle" class="active" aria-pressed="true" onclick="setGiftMode('single')">👤 شخص محدد</button>
+          <button type="button" id="giftModeAll" aria-pressed="false" onclick="setGiftMode('all')">👥 بشكل جماعي</button>
+        </div>
+        <div id="giftSingleTarget">
+          <label class="trial-days-row"><span>اختر المشترك</span><select id="giftExtendTelegramId" class="gift-subscriber-select"><option value="">جاري تحميل المشتركين...</option></select><small>تظهر هنا الاشتراكات الفعّالة والتجارب المجانية السارية.</small></label>
+        </div>
+        <label class="trial-days-row"><span>مدة الهدية</span><input id="giftExtendDays" type="number" min="1" max="365" value="7"><small>يوم — تُضاف إلى المدة المتبقية للاشتراك الفعّال.</small></label>
+        <div class="gift-message-preview gift-message-fixed">
+          <b>📨 رسالة الهدية الثابتة</b>
+          <p>🎁 هدية اشتراك من SAS PRO</p>
+          <p>أهلًا بك! 🎉</p>
+          <p>تم تمديد اشتراكك كهدية لمدة <strong id="giftMessagePreviewDays">7</strong> أيام.</p>
+          <p>📅 تاريخ انتهاء اشتراكك الجديد: <strong>يُضاف تلقائيًا عند الإرسال</strong></p>
+          <p>شكرًا لثقتك بنا، ونتمنى لك تجربة رائعة مع SAS PRO 💎</p>
+          <small>الرسالة ثابتة لتجنب أخطاء التنسيق. يمكنك تغيير مدة الهدية فقط من الحقل أعلاه.</small>
+        </div>
+        <button class="save-btn" id="giftExtendAllBtn" onclick="adminGiftExtendAll()">🎁 إرسال الهدية وتمديد الاشتراك</button>
+        <div id="giftExtendResult" class="subscriber-status-summary" hidden aria-live="polite"></div>
+        <small>يشمل الاشتراكات المدفوعة الفعّالة والتجارب المجانية السارية. لا يشمل الاشتراكات المنتهية أو الوصول الدائم.</small>
+      </div>
+    </section>
+    <section class="admin-panel" id="subscriptionExpiryPanel">
+      <div class="section-head"><div><b>اشتراكات تنتهي قريبًا</b><small>خلال 7 أيام القادمة</small></div><button type="button" class="admin-close-list" onclick="loadSubscriptionAlerts()">تحديث</button></div>
+      <div id="subscriptionExpiryAlerts" class="subscriber-status-list"></div>
+    </section>
+    <section class="admin-panel" id="channelAuditPanel">
+      <div class="section-head"><div><b>تطابق أعضاء القناة مع الموقع</b><small>يقارن صلاحية كل مستخدم مسجل مع عضويته في القناة.</small></div></div>
+      <div class="adm-actions"><button type="button" onclick="runChannelAudit()">فحص القناة</button><button type="button" onclick="reconcileChannelMembers()">إصلاح الاختلافات</button></div>
+      <div id="channelAuditResults" class="subscriber-status-list"><div class="empty-state">اضغط «فحص القناة» لعرض النتيجة.</div></div>
+    </section>
+    <section class="admin-panel terms-admin-panel" id="termsAdminPanel">
+      <div class="section-head">
+        <div><b>📋 موافقات الشروط</b><small>عرض حالة موافقة المستخدمين على شروط SAS PRO ونسخة الشروط وتاريخ الموافقة.</small></div>
+        <button class="admin-close-list" onclick="loadAdminTerms()">↻ تحديث</button>
+      </div>
+      <div id="termsAdminSummary" class="subscriber-status-summary"><span class="subscriber-loading">جاري تحميل موافقات الشروط...</span></div>
+      <div id="termsAdminList" class="subscriber-status-list"></div>
+    </section>
+    <section class="admin-panel" id="starsPanel" hidden>
+      <div class="section-head"><b>⭐ محفظة Telegram Stars</b><span>الرصيد والمدفوعات والسحب</span></div>
+      <div class="stars-wallet-card">
+        <div><small>الرصيد الحالي</small><strong id="starsBalance">— ⭐</strong></div>
+        <div><small>آخر تحديث</small><strong id="starsUpdated">—</strong></div>
+      </div>
+      <div class="stars-actions">
+        <button onclick="loadStarsWallet()">↻ تحديث الرصيد</button>
+        <button onclick="openStarsWithdrawal()">💎 فتح مسار السحب</button>
+      </div>
+      <div class="stars-note">الدفع يدخل أولًا إلى رصيد Stars الخاص بالبوت. السحب إلى TON ليس تحويلًا مباشرًا من Mini App؛ يتم من حساب المالك عبر Telegram/Fragment.</div>
+      <div id="starsTransactions" class="stars-transactions"><div class="loading">جاري تحميل العمليات...</div></div>
+    </section>
+    <section class="admin-panel" id="adminMonthlyPanel"><div id="monthlyReport"></div></section>
+    <section class="admin-panel" id="adminRadarPreviewPanel" hidden>
       <div class="section-head">
         <div><b>📡 فحص الرادار الجديد</b><small>Smart Levels + ICT — الرادار يعمل تلقائيًا ولا يحتاج تشغيلًا يدويًا</small></div>
         <span class="admin-auto-badge">🟢 يعمل تلقائيًا كل 10 دقائق</span>
@@ -469,30 +539,21 @@
 
       <section id="radarLearningPanel" class="sas-learning-panel" aria-live="polite"><div class="sas-learning-head"><b>🧠 تعلّم الرادار</b><span>جاري قراءة آخر ملف تعلّم محفوظ…</span></div></section>
     </section>
-
-    <section class="admin-panel terms-admin-panel" id="termsAdminPanel">
-      <div class="section-head">
-        <div><b>📋 موافقات الشروط</b><small>عرض حالة موافقة المستخدمين على شروط SAS PRO ونسخة الشروط وتاريخ الموافقة.</small></div>
-        <button class="admin-close-list" onclick="loadAdminTerms()">↻ تحديث</button>
+    <section class="admin-panel" id="adminNewsPanel" hidden>
+      <div class="section-head"><b><span class="admin-news-mark" aria-hidden="true">▤</span> أخبار السوق الأمريكي</b><span>معاينة الأخبار الموثقة</span></div>
+      <p class="media-admin-note">عرض الأخبار نفسها التي تظهر للمشتركين، مع المصدر الأصلي والتحديثات المتاحة. لا يتم إنشاء أخبار أو عناوين بديلة.</p>
+      <div class="admin-news-toolbar"><span id="adminNewsStatus" role="status">اضغط تحديث لجلب آخر الأخبار.</span><button type="button" class="admin-close-list" onclick="loadAdminNewsPreview()">↻ تحديث الأخبار</button></div>
+      <div id="adminNewsPreview" class="admin-news-preview"><div class="empty-state">الأخبار تظهر هنا بعد التحديث.</div></div>
+    </section>
+    <section class="admin-panel" id="deployPanel" hidden>
+      <div class="section-head"><b>🚀 مركز النشر</b><span>إدارة النشر من الجوال بدون الدخول إلى OVH</span></div>
+      <div id="deployStatus" class="deploy-status"><div class="loading">جاري فحص حالة النشر...</div></div>
+      <div class="deploy-actions">
+        <button onclick="loadDeployStatus()">↻ تحديث الحالة</button>
+        <button onclick="openDeployActions()">🧰 فتح GitHub Actions</button>
       </div>
-      <div id="termsAdminSummary" class="subscriber-status-summary"><span class="subscriber-loading">جاري تحميل موافقات الشروط...</span></div>
-      <div id="termsAdminList" class="subscriber-status-list"></div>
+      <div class="deploy-note">أي تعديل على فرع <b>main</b> يُنشر تلقائيًا إلى OVH عبر GitHub Actions. لا تظهر مفاتيح SSH داخل التطبيق.</div>
     </section>
-
-        <section class="admin-panel subscriber-status-panel" id="subscriberStatusPanel" hidden>
-      <div class="section-head">
-        <div><b id="subscriberStatusTitle">👥 المشتركين المفعلين</b><small id="subscriberStatusSubtitle">بيانات مباشرة من قاعدة SAS PRO</small></div>
-        <button class="admin-close-list" onclick="closeSubscriberStatus()">إغلاق</button>
-      </div>
-      <div id="subscriberStatusSummary" class="subscriber-status-summary"></div>
-      <div id="subscriberStatusList" class="subscriber-status-list"><div class="loading">جاري تحميل المشتركين...</div></div>
-    </section>
-
-        <section class="admin-panel monthly-report-panel">
-      <div id="monthlyReport"><div class="loading">جاري تحميل التقرير الشهري...</div></div>
-    </section>
-
-        </section>
     <section class="owner-card admin-panel" id="ownerCard">
       <div class="owner-badge"><span>OWNER</span><small>المالك</small></div>
       <div class="owner-main">
@@ -502,7 +563,6 @@
       </div>
       <div class="owner-lock"><b>صلاحيات كاملة</b><small>لا يخضع للاشتراك</small></div>
     </section>
-
     <section class="admin-panel staff-simple-panel" id="staffPanel" hidden>
       <div class="section-head">
         <div><b>🛡️ المشرفون والصلاحيات</b><small>أضف المشرف واختر دوره فقط — الصلاحيات تُضبط تلقائيًا.</small></div>
@@ -536,17 +596,6 @@
       <div class="staff-list-title"><b>المشرفون الحاليون</b><span>اضغط تعطيل أو حذف عند الحاجة</span></div>
       <div id="staffList" class="staff-list-simple"></div>
     </section>
-
-    <section class="admin-panel" id="deployPanel" hidden>
-      <div class="section-head"><b>🚀 مركز النشر</b><span>إدارة النشر من الجوال بدون الدخول إلى OVH</span></div>
-      <div id="deployStatus" class="deploy-status"><div class="loading">جاري فحص حالة النشر...</div></div>
-      <div class="deploy-actions">
-        <button onclick="loadDeployStatus()">↻ تحديث الحالة</button>
-        <button onclick="openDeployActions()">🧰 فتح GitHub Actions</button>
-      </div>
-      <div class="deploy-note">أي تعديل على فرع <b>main</b> يُنشر تلقائيًا إلى OVH عبر GitHub Actions. لا تظهر مفاتيح SSH داخل التطبيق.</div>
-    </section>
-
     <section class="admin-panel" id="mediaPanel" hidden>
       <div class="section-head"><b>🖼️ إدارة الصور والأيقونات</b><span>تغيير مباشر مع حفظ دائم للصور</span></div>
       <p class="media-admin-note">ارفع صورة الواجهة أو أيقونة مصغّرة. ابدأ ببطاقة <b>أيقونة ملف المستخدم الشخصي</b> لتغيير الرمز الكبير أعلى ملف العضو. الصيغ المدعومة WebP وPNG وJPEG، والحد الأقصى 5 ميغابايت للصورة؛ تُحفظ التغييرات وتظهر في الواجهة تلقائيًا.</p>
@@ -563,84 +612,7 @@
       <div id="mediaUploadStatus" class="media-upload-status" role="status">الصور المحفوظة تظهر هنا بعد التحميل.</div>
       <button class="admin-close-list" onclick="loadSiteMedia().then(()=>loadAdminMedia())">↻ تحديث معاينة الصور</button>
     </section>
-
-    <section class="admin-panel" id="adminNewsPanel" hidden>
-      <div class="section-head"><b><span class="admin-news-mark" aria-hidden="true">▤</span> أخبار السوق الأمريكي</b><span>معاينة الأخبار الموثقة</span></div>
-      <p class="media-admin-note">عرض الأخبار نفسها التي تظهر للمشتركين، مع المصدر الأصلي والتحديثات المتاحة. لا يتم إنشاء أخبار أو عناوين بديلة.</p>
-      <div class="admin-news-toolbar"><span id="adminNewsStatus" role="status">اضغط تحديث لجلب آخر الأخبار.</span><button type="button" class="admin-close-list" onclick="loadAdminNewsPreview()">↻ تحديث الأخبار</button></div>
-      <div id="adminNewsPreview" class="admin-news-preview"><div class="empty-state">الأخبار تظهر هنا بعد التحديث.</div></div>
-    </section>
-
-    <section class="admin-panel" id="adminUsersPanel">
-      <div class="section-head"><b>🔎 البحث عن مستخدم</b><span>Telegram ID أو Username</span></div>
-      <div class="search-row"><input id="adminSearch" placeholder="مثال: 123456789 أو username"><button onclick="adminSearch()">بحث</button></div>
-      <div id="adminUsers"></div>
-    </section>
-
-    <section class="admin-panel" id="adminSubscriptionPanel">
-      <div class="section-head"><b>⚙️ إعدادات الاشتراك</b><span>التحكم في ظهور الباقات والتجربة المجانية</span></div>
-      <div class="subscription-controls" id="subscriptionConfigControls">
-        <div class="toggle-row access-mode-row" id="accessModeRow"><span><b id="accessModeTitle">وضع الوصول: جاري التحميل...</b><small id="accessModeHint">زر واحد يحوّل SAS PRO بين مجاني للجميع ومدفوع بالاشتراك.</small></span><button type="button" class="save-btn" id="accessModeToggle" onclick="toggleAccessMode()" disabled>...</button></div>
-        <label class="toggle-row"><span><b>🌐 فتح SAS PRO للجميع بدون اشتراك</b><small>عند التفعيل يحصل كل مستخدم على وصول كامل للموقع، دون دفع أو تجربة. لا تُحذف الاشتراكات الحالية.</small></span><input id="globalAccessOpen" type="checkbox"></label>
-        <label class="toggle-row"><span><b>إظهار الاشتراكات المدفوعة</b><small>عند الإخفاء يظهر للمستخدم خيار التجربة المجانية فقط.</small></span><input id="paidPlansVisible" type="checkbox"></label>
-        <label class="trial-days-row"><span>مدة التجربة المجانية</span><input id="trialDays" type="number" min="1" max="365" value="3"><small>يوم — قابلة للتعديل والتمديد من الإدارة.</small></label>
-        <button class="save-btn" onclick="saveSubscriptionConfig()">💾 حفظ إعدادات الاشتراك</button>
-        <div class="subscriber-status-panel" id="subscriptionExpiryPanel">
-          <div class="section-head"><b>⏰ تنبيهات انتهاء الاشتراك</b><button type="button" class="admin-close-list" onclick="loadSubscriptionAlerts()">↻ تحديث</button></div>
-          <div id="subscriptionExpiryAlerts" class="subscriber-status-list"><div class="loading">جاري تحميل التنبيهات...</div></div>
-        </div>
-        <div class="subscriber-status-panel" id="channelAuditPanel">
-          <div class="section-head"><b>📡 تطابق أعضاء القناة مع الموقع</b><div><button type="button" class="admin-close-list" onclick="runChannelAudit()">فحص القناة</button> <button type="button" class="admin-close-list" onclick="reconcileChannelMembers()">إصلاح الاختلافات</button></div></div>
-          <div id="channelAuditResults" class="subscriber-status-list"><div class="empty-state">اضغط «فحص القناة» لمقارنة حالة المستخدمين المسجلين مع عضويتهم في القناة.</div></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="admin-panel" id="giftExtendPanel" hidden>
-      <div class="section-head"><b>🎁 هدية اشتراك</b><span>إهداء تمديد لشخص محدد أو للجميع</span></div>
-      <div class="subscription-controls">
-        <div class="gift-mode-switch" role="group" aria-label="نطاق الهدية">
-          <button type="button" id="giftModeSingle" class="active" aria-pressed="true" onclick="setGiftMode('single')">👤 شخص محدد</button>
-          <button type="button" id="giftModeAll" aria-pressed="false" onclick="setGiftMode('all')">👥 بشكل جماعي</button>
-        </div>
-        <div id="giftSingleTarget">
-          <label class="trial-days-row"><span>اختر المشترك</span><select id="giftExtendTelegramId" class="gift-subscriber-select"><option value="">جاري تحميل المشتركين...</option></select><small>تظهر هنا الاشتراكات الفعّالة والتجارب المجانية السارية.</small></label>
-        </div>
-        <label class="trial-days-row"><span>مدة الهدية</span><input id="giftExtendDays" type="number" min="1" max="365" value="7"><small>يوم — تُضاف إلى المدة المتبقية للاشتراك الفعّال.</small></label>
-        <div class="gift-message-preview gift-message-fixed">
-          <b>📨 رسالة الهدية الثابتة</b>
-          <p>🎁 هدية اشتراك من SAS PRO</p>
-          <p>أهلًا بك! 🎉</p>
-          <p>تم تمديد اشتراكك كهدية لمدة <strong id="giftMessagePreviewDays">7</strong> أيام.</p>
-          <p>📅 تاريخ انتهاء اشتراكك الجديد: <strong>يُضاف تلقائيًا عند الإرسال</strong></p>
-          <p>شكرًا لثقتك بنا، ونتمنى لك تجربة رائعة مع SAS PRO 💎</p>
-          <small>الرسالة ثابتة لتجنب أخطاء التنسيق. يمكنك تغيير مدة الهدية فقط من الحقل أعلاه.</small>
-        </div>
-        <button class="save-btn" id="giftExtendAllBtn" onclick="adminGiftExtendAll()">🎁 إرسال الهدية وتمديد الاشتراك</button>
-        <div id="giftExtendResult" class="subscriber-status-summary" hidden aria-live="polite"></div>
-        <small>يشمل الاشتراكات المدفوعة الفعّالة والتجارب المجانية السارية. لا يشمل الاشتراكات المنتهية أو الوصول الدائم.</small>
-      </div>
-    </section>
-
-    <section class="admin-panel" id="starsPanel" hidden>
-      <div class="section-head"><b>⭐ محفظة Telegram Stars</b><span>الرصيد والمدفوعات والسحب</span></div>
-      <div class="stars-wallet-card">
-        <div><small>الرصيد الحالي</small><strong id="starsBalance">— ⭐</strong></div>
-        <div><small>آخر تحديث</small><strong id="starsUpdated">—</strong></div>
-      </div>
-      <div class="stars-actions">
-        <button onclick="loadStarsWallet()">↻ تحديث الرصيد</button>
-        <button onclick="openStarsWithdrawal()">💎 فتح مسار السحب</button>
-      </div>
-      <div class="stars-note">الدفع يدخل أولًا إلى رصيد Stars الخاص بالبوت. السحب إلى TON ليس تحويلًا مباشرًا من Mini App؛ يتم من حساب المالك عبر Telegram/Fragment.</div>
-      <div id="starsTransactions" class="stars-transactions"><div class="loading">جاري تحميل العمليات...</div></div>
-    </section>
-
-    <section class="admin-panel" id="plansEditorPanel">
-      <div class="section-head"><b>💎 الباقات والأسعار</b><span>التعديل محفوظ في قاعدة البيانات</span></div>
-      <div id="planVisibility" class="plan-visibility"></div><div id="planEditor"></div>
-      <button class="save-btn" onclick="savePlans()">💾 حفظ إعدادات الباقات</button>
-    </section>
+    </div>
   </section>
 </div>
 
@@ -687,7 +659,7 @@
   },12000);
 })();
 </script>
-<script src="/assets/app-ticker-fix-20261015.js?v=20270101-disclosures-1&look=17" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
+<script src="/assets/app-ticker-fix-20261015.js?v=20270101-admin-1&look=17" onerror="(function(){var e=document.getElementById('accountLoadError'),t=document.getElementById('accountLoadErrorText'),n=document.getElementById('userName'),g=document.getElementById('subscriptionStatusGrid');if(n)n.textContent='تعذر تحميل الواجهة';if(t)t.textContent='تعذر تحميل ملف SAS PRO الرئيسي. تحقق من اتصال الإنترنت ثم أعد المحاولة.';if(e)e.hidden=false;if(g)g.setAttribute('aria-busy','false');})()"></script>
 
 <script>
 /* Lightweight navigation/search helpers. All market data remains served by the existing SAS PRO APIs. */

@@ -278,7 +278,7 @@ async def start_trial_for_user(user_data):
         user.status = "trial"
         user.updated_at = now
         await db.commit()
-    return {"trial_expires": trial_exp, "channel_link": channel_link, "invite_expires": invite_expires}
+    return {"trial_expires": trial_exp, "trial_days": days, "channel_link": channel_link, "invite_expires": invite_expires}
 
 async def create_invoice_for_user(user_data, plan_key):
     config = await get_subscription_config()
@@ -290,6 +290,8 @@ async def create_invoice_for_user(user_data, plan_key):
     if plan_key not in plans:
         raise ValueError("الباقة غير موجودة")
     plan = plans[plan_key]
+    if not plan["visible"]:
+        raise ValueError("هذه الباقة غير متاحة حاليًا")
     if plan["days"] <= 0 or plan["sar"] <= 0:
         raise ValueError("بيانات الباقة غير صحيحة")
     if plan["stars"] <= 0:

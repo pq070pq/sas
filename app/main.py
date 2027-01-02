@@ -1034,7 +1034,7 @@ async def subscription_trial(user=Depends(telegram_user)):
             await send_message(
                 user["id"],
                 "🎁 <b>بدأت تجربتك المجانية في SAS PRO</b>\n\n"
-                f"⏳ المدة: <b>{settings.trial_days} أيام</b>\n"
+                f"⏳ المدة: <b>{result['trial_days']} يوم</b>\n"
                 f"📅 تنتهي: <b>{riyadh_datetime(result['trial_expires'])}</b>\n\n"
                 "اضغط «انضمام للقناة» وسيتم قبول طلبك تلقائيًا لأن تجربتك مفعلة.",
                 {"inline_keyboard": [[{"text": "🚀 انضمام لقناة SAS PRO", "url": result["channel_link"]}]]},
@@ -1338,7 +1338,7 @@ async def admin_health(user=Depends(telegram_user), db: AsyncSession = Depends(g
 
 @app.get("/api/admin/radar/last")
 async def admin_radar_last(user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
-    await require_admin_permission(user, "settings")
+    await require_admin_permission(user,"settings")
     run = (await db.execute(
         select(RadarRun).order_by(RadarRun.started_at.desc()).limit(1)
     )).scalars().first()
@@ -2039,7 +2039,8 @@ async def subscription_config(user=Depends(telegram_user)):
 
 @app.get("/api/admin/subscription-config")
 async def admin_subscription_config(user=Depends(telegram_user)):
-    await require_admin_permission(user, "settings")
+    if not await has_permission(int(user["id"]), "radar"):
+        await require_admin_permission(user, "settings")
     return await get_subscription_config()
 
 @app.post("/api/admin/subscription-config")
@@ -2057,6 +2058,42 @@ async def admin_update_subscription_config(request: Request, user=Depends(telegr
     await db.commit()
     await audit(int(user["id"]), "subscription_visibility_updated", None, {"paid_plans_visible": paid_visible, "global_access_open": global_open, "trial_days": trial_days})
     return {"ok": True, **await get_subscription_config()}
+
+@app.post("/api/admin/subscription-box")
+async def admin_save_subscription_box(request: Request, user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
+    """Save every plan and the trial length together, or nothing. Access mode and existing subscriptions are untouched."""
+    await require_admin_permission(user, "settings")
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    plans = body.get("plans") if isinstance(body, dict) else None
+    if not isinstance(plans, dict):
+        raise HTTPException(400, "بيانات الاشتراك غير صحيحة")
+
+    def whole(value, low, high, name):
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise HTTPException(400, f"{name} يجب أن يكون رقمًا صحيحًا من {low} إلى {high}")
+        return value
+
+    values, shown = {}, False
+    for key in ("monthly", "3month", "6month", "yearly"):
+        item = plans.get(key)
+        if not isinstance(item, dict):
+            raise HTTPException(400, f"بيانات الباقة {key} ناقصة")
+        visible = item.get("visible") is True
+        shown = shown or visible
+        values[f"{key}_sar"] = whole(item.get("sar"), 1, 100000, "القيمة بالريال")
+        values[f"{key}_days"] = whole(item.get("days"), 1, 3650, "عدد الأيام")
+        values[f"{key}_stars"] = whole(item.get("stars"), 1 if visible else 0, 100000, "عدد النجوم")
+        values[f"plan_{key}_visible"] = "1" if visible else "0"
+    values["trial_days"] = whole(body.get("trial_days"), 1, 365, "مدة التجربة")
+    values["paid_plans_visible"] = "1" if shown else "0"
+    for key, value in values.items():
+        await setting_set(db, key, value)
+    await db.commit()
+    await audit(int(user["id"]), "subscription_box_saved", None, values)
+    return {"ok": True, "plans": await get_plans(), "trial_days": values["trial_days"]}
 
 @app.post("/api/admin/access-mode")
 async def admin_set_access_mode(request: Request, user=Depends(telegram_user), db: AsyncSession = Depends(get_session)):
