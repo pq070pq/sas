@@ -250,7 +250,6 @@ async function load(){
   if(me.admin){
    document.getElementById('subscriptionPage').hidden=true;
    document.getElementById('adminPage').hidden=false;
-   if((me.admin_permissions||[]).includes('admins')){document.getElementById('staffPanel').hidden=false;await loadStaff();}
    await adminRefresh();showSASWelcome();return;
   }
   if(me.pro){
@@ -2098,7 +2097,7 @@ function renderStatus(x){
  byId('subscriptionStatusGrid').setAttribute('aria-busy','false');
  byId('subStatus').textContent=active?'🟢 اشتراك فعّال':'🔒 غير مشترك';
  byId('subStatus').className=active?'ok':'bad';
- byId('subPlan').textContent=source==='trial'?'🎁 تجربة مجانية':(active?(x.plan||x.user?.plan||'اشتراك فعّال'):'لا توجد باقة فعّالة');
+ byId('subPlan').textContent=source==='trial'?'🎁 تجربة مجانية':source==='global_open'?'مفتوح للجميع':(active?(x.plan||x.user?.plan||'اشتراك فعّال'):'لا توجد باقة فعّالة');
  byId('subStart').textContent=start?fmtDate(start):(source==='trial'?'لم يبدأ التسجيل':'—');
  byId('subEnd').textContent=expiry?fmtDate(expiry):(source==='free'?'مفتوح':'لا يوجد موعد');
  byId('subDays').textContent=expiry?fmtDays(new Date(),expiry):(source==='free'?'مفتوح':'—');
@@ -2403,128 +2402,52 @@ function openDeployActions(){
  if(tg?.openLink)tg.openLink(url);else window.open(url,'_blank');
 }
 
-const ADMIN_ACCORDION_ITEMS=[
- ['adminOverview','⌂','نظرة عامة','الحالة العامة والإحصاءات والتنبيهات'],
- ['adminRadarPreviewPanel','📡','حالة الرادار','آخر دورة، أفضل الفرص وأسباب الاستبعاد'],
- ['adminNewsPanel','▤','أخبار السوق','آخر أخبار السوق الأمريكي ومصادرها'],
- ['adminUsersPanel','👥','المشتركون','البحث وإدارة المستخدمين'],
- ['termsAdminPanel','📋','موافقات الشروط','الموافقات ونسخة الشروط'],
- ['adminSubscriptionPanel','💎','الاشتراكات','التجربة والباقات وإعدادات الاشتراك'],
- ['starsPanel','⭐','المدفوعات','Telegram Stars والعمليات المالية'],
- ['staffPanel','🛡️','المشرفون','الأدوار والصلاحيات'],
- ['deployPanel','🚀','النشر','حالة GitHub Actions والنشر إلى OVH'],
- ['mediaPanel','🖼️','الصور والأيقونات','استبدال صورة الواجهة ورفع الأيقونات المصغرة'],
- ['plansEditorPanel','💎','الباقات والأسعار','تعديل الأسعار وظهور الباقات'],
- ['ownerCard','👑','حساب المالك','بيانات الحساب الرئيسي'],
- ['monthly-report-panel','📊','التقرير الشهري','ملخص أداء المنصة الشهري']
+const ADMIN_GROUPS=[['users','المستخدمون'],['money','المال'],['ops','التشغيل'],['setup','الإعدادات']];
+// One entry per page: the permission that shows it, its panels, and what to load when it opens.
+const ADMIN_PAGES=[
+ {id:'users',title:'المشتركون',group:'users',panels:['adminUsersPanel'],need:['users'],load:()=>adminSearch(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3-6 6.5-6s5.9 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18.5 14.5c1.7.9 2.7 2.8 3 5.5"/></svg>'},
+ {id:'gift',title:'هدية اشتراك',group:'users',panels:['giftExtendPanel'],need:['subscriptions'],load:()=>loadGiftCandidates(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7.5 5.8 7.5 4.5S9 2.8 10 3.5 12 7 12 7ZM12 7c3 0 4.5-1.2 4.5-2.5S15 2.8 14 3.5 12 7 12 7Z"/></svg>'},
+ {id:'expiry',title:'تنتهي قريبًا',group:'users',panels:['subscriptionExpiryPanel'],need:['subscriptions','settings'],load:()=>loadSubscriptionAlerts(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>'},
+ {id:'channel',title:'أعضاء القناة',group:'users',panels:['channelAuditPanel'],need:['channel'],load:()=>null,icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 4-3 16-6-4.5L9 19l-.5-5.5L21 4 3 11l5.5 2.5"/></svg>'},
+ {id:'terms',title:'موافقات الشروط',group:'users',panels:['termsAdminPanel'],need:['users'],load:()=>loadAdminTerms(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13l2 2 4-4"/></svg>'},
+ {id:'payments',title:'المدفوعات',group:'money',panels:['starsPanel'],need:['payments'],load:()=>loadStarsWallet(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/></svg>'},
+ {id:'monthly',title:'التقرير الشهري',group:'money',panels:['adminMonthlyPanel'],need:['users'],load:()=>loadAdminMonthlyReport(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>'},
+ {id:'health',title:'صحة النظام',group:'ops',panels:['adminAlertsPanel'],need:null,load:()=>checkAdminHealth(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg>'},
+ {id:'radar',title:'الرادار',group:'ops',panels:['adminRadarPreviewPanel'],need:['radar'],load:()=>Promise.allSettled([loadAdminRadarLast(),loadRadarDailyStats(),loadRadarLearning(true)]),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/></svg>'},
+ {id:'news',title:'أخبار السوق',group:'ops',panels:['adminNewsPanel'],need:['settings','radar'],load:()=>loadAdminNewsPreview(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4"/></svg>'},
+ {id:'deploy',title:'النشر',group:'ops',panels:['deployPanel'],need:['settings'],load:()=>loadDeployStatus(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>'},
+ {id:'staff',title:'المشرفون',group:'setup',panels:['ownerCard', 'staffPanel'],need:['admins'],load:()=>loadStaff(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.8 8 7 10 4.2-2 7-5.5 7-10V6zM9 12l2 2 4-4"/></svg>'},
+ {id:'media',title:'الصور والأيقونات',group:'setup',panels:['mediaPanel'],need:['settings'],load:()=>loadAdminMedia(),icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l4.5-4.5L13 16l2.5-2.5L20 18"/><circle cx="15.5" cy="9" r="1.5"/></svg>'}
 ];
-
-function initAdminAccordion(){
- const monthly=document.querySelector('.monthly-report-panel');
- if(monthly && !monthly.id)monthly.id='monthly-report-panel';
- const page=document.getElementById('adminPage');
- const oldNav=page?.querySelector('.admin-nav');
- if(!page||!oldNav||oldNav.dataset.accordionReady==='1')return;
- const shell=document.createElement('div');
- shell.className='admin-accordion';
- shell.setAttribute('aria-label','أقسام إدارة SAS PRO');
-
- // افصل اللوحات الموجودة داخل النظرة العامة أولاً، ثم أعد ترتيبها
- // داخل قائمة واحدة حتى يفتح كل قسم مباشرة أسفل عنوانه.
- const overview=document.getElementById('adminOverview');
- const movingIds=ADMIN_ACCORDION_ITEMS.slice(1).map(x=>x[0]);
- const movingPanels=[];
- for(const id of movingIds){
-  const el=document.getElementById(id);
-  if(el && el.parentElement!==shell)movingPanels.push(el);
- }
-
- for(const [id,icon,title,subtitle] of ADMIN_ACCORDION_ITEMS){
-  const panel=document.getElementById(id);
-  if(!panel)continue;
-  const item=document.createElement('section');
-  item.className='admin-accordion-item';
-  item.dataset.adminAccordionId=id;
-
-  const header=document.createElement('button');
-  header.type='button';
-  header.className='admin-accordion-trigger';
-  header.setAttribute('aria-controls',id);
-  header.setAttribute('aria-expanded',id==='adminOverview'?'true':'false');
-  header.innerHTML='<span class="admin-accordion-icon">'+icon+'</span><span class="admin-accordion-copy"><b>'+title+'</b><small>'+subtitle+'</small></span><span class="admin-accordion-chevron">⌄</span>';
-
-  const body=document.createElement('div');
-  body.className='admin-accordion-body';
-  body.appendChild(panel);
-  if(id!=='adminOverview')panel.hidden=true;
-
-  header.addEventListener('click',()=>{
-   const isOpen=header.getAttribute('aria-expanded')==='true';
-   document.querySelectorAll('.admin-accordion-item').forEach(other=>{
-    const h=other.querySelector('.admin-accordion-trigger');
-    const b=other.querySelector('.admin-accordion-body');
-    const p=other.querySelector('.admin-panel,.admin-overview,.owner-card');
-    const same=other===item;
-    const open=same?!isOpen:false;
-    if(h)h.setAttribute('aria-expanded',String(open));
-    if(b)b.classList.toggle('open',open);
-    if(p){
-     // لا نكسر إخفاء الصلاحيات؛ الفتح اليدوي فقط يزيل حالة الإغلاق.
-     if(open)p.hidden=false;
-     else if(p.dataset.adminPermissionHidden==='1')p.hidden=true;
-     else p.hidden=true;
-    }
-   });
-   if(!isOpen){
-    body.classList.add('open');
-    item.scrollIntoView({behavior:'smooth',block:'start'});
-   }
-  });
-
-  item.appendChild(header);
-  item.appendChild(body);
-  shell.appendChild(item);
- }
-
- oldNav.replaceWith(shell);
- shell.querySelector('[data-admin-accordion-id="adminOverview"] .admin-accordion-body')?.classList.add('open');
- shell.querySelector('[data-admin-accordion-id="adminOverview"] .admin-accordion-trigger')?.classList.add('is-open');
- syncAdminAccordionVisibility();
+let adminPageOpen=null;
+const adminAllowed=page=>!page.need||page.need.some(x=>(me?.admin_permissions||[]).includes(x));
+function renderAdminTiles(){
+ const box=document.getElementById('admTiles');if(!box)return;
+ box.innerHTML=ADMIN_GROUPS.map(([group,title])=>{
+  const items=ADMIN_PAGES.filter(x=>x.group===group&&adminAllowed(x));
+  return items.length?'<h2>'+title+'</h2><div class="adm-tiles">'+items.map(x=>'<button type="button" data-admin-page="'+x.id+'" onclick="openAdminPage(\''+x.id+'\')">'+x.icon+'<span>'+x.title+'</span></button>').join('')+'</div>':'';
+ }).join('');
 }
-
-function syncAdminAccordionVisibility(){
- const shell=document.querySelector('.admin-accordion');
- if(!shell)return;
- shell.querySelectorAll('.admin-accordion-item').forEach(item=>{
-  const id=item.dataset.adminAccordionId;
-  const panel=document.getElementById(id);
-  const trigger=item.querySelector('.admin-accordion-trigger');
-  if(!panel||!trigger)return;
-  const permissionHidden=panel.dataset.adminPermissionHidden==='1';
-  item.hidden=permissionHidden;
-  if(permissionHidden){
-   trigger.setAttribute('aria-expanded','false');
-   item.querySelector('.admin-accordion-body')?.classList.remove('open');
-  }
- });
+async function runAdminTask(task){
+ try{await task();}catch(e){console.warn('SAS ADMIN load failed:',e?.message||e);}
 }
-
-function openAdminAccordionFor(id){
- initAdminAccordion();
- const item=document.querySelector('.admin-accordion-item[data-admin-accordion-id="'+id+'"]');
- const trigger=item?.querySelector('.admin-accordion-trigger');
- if(!item||item.hidden||!trigger)return;
- if(trigger.getAttribute('aria-expanded')!=='true')trigger.click();
+async function openAdminPage(id){
+ const page=ADMIN_PAGES.find(x=>x.id===id);
+ if(!page||!adminAllowed(page))return;
+ adminPageOpen=id;
+ const sheet=document.getElementById('admSheet');
+ sheet.querySelectorAll(':scope>section').forEach(x=>{x.hidden=!page.panels.includes(x.id);});
+ if(id==='health'&&(me?.admin_permissions||[]).includes('settings')){ensureAnalysisDiagnosticsPanel();document.getElementById('analysisDiagnosticsPanel').hidden=false;}
+ document.getElementById('admSheetTitle').textContent=page.title;
+ document.getElementById('admHome').hidden=true;sheet.hidden=false;
+ window.scrollTo({top:0});document.getElementById('admSheetTitle').focus({preventScroll:true});
+ await runAdminTask(page.load);
 }
-
-function adminSection(id,btn){
- initAdminAccordion();
- const item=document.querySelector('.admin-accordion-item[data-admin-accordion-id="'+id+'"]');
- const trigger=item?.querySelector('.admin-accordion-trigger');
- if(!item||item.hidden||!trigger)return;
- const open=trigger.getAttribute('aria-expanded')==='true';
- trigger.click();
- if(id==='adminRadarPreviewPanel'){void loadRadarDailyStats();void loadRadarLearning(true);}
+function closeAdminPage(){
+ const last=adminPageOpen;adminPageOpen=null;
+ document.getElementById('admSheet').hidden=true;document.getElementById('admHome').hidden=false;
+ const tile=document.querySelector('[data-admin-page="'+last+'"]');
+ if(tile){tile.scrollIntoView({block:'center'});tile.focus({preventScroll:true});}
 }
 
 let adminHealthTimer=null;
@@ -2556,6 +2479,12 @@ function renderAdminHealth(items){
  const warn=items.filter(x=>x.level==='warn').length;
  updated.textContent='آخر فحص: '+new Date().toLocaleTimeString('ar-SA',{hour12:true});
  const info=items.filter(x=>x.level==='info').length;
+ const strip=document.getElementById('admHealth');
+ if(strip){
+  strip.dataset.level=bad?'error':warn?'warn':'ok';
+  strip.querySelector('b').textContent=bad?'يوجد عطل يحتاج انتباهك':warn?'يوجد تنبيه يحتاج مراجعة':'النظام سليم';
+  strip.querySelector('small').textContent=bad||warn?items.filter(x=>x.level===(bad?'error':'warn')).map(x=>x.title).slice(0,2).join('، '):'الرادار والخدمات الأساسية تعمل';
+ }
  if(!bad&&!warn){
   summary.innerHTML='<div class="admin-system-ok"><b>🟢 النظام سليم</b><small>'+(
     info ? 'لا توجد أعطال. توجد معلومات تشغيلية فقط.' : 'الرادار والخدمات الأساسية تعمل بشكل طبيعي.'
@@ -2629,52 +2558,35 @@ async function checkAdminHealth(){
 function startAdminHealthMonitor(){
  if(adminHealthTimer)clearInterval(adminHealthTimer);
  checkAdminHealth();
- adminHealthTimer=setInterval(checkAdminHealth,60000);
+ adminHealthTimer=setInterval(()=>{if(document.visibilityState==='visible'&&!document.getElementById('adminPage').hidden)checkAdminHealth();},60000);
 }
 
-async function runAdminRadarPreview(){
- const btn=document.getElementById('adminRadarRunBtn');
- const summary=document.getElementById('adminRadarPreviewSummary');
- const top=document.getElementById('adminRadarPreviewTop');
- const rejects=document.getElementById('adminRadarPreviewRejects');
- if(!btn||!summary||!top||!rejects)return;
- const old=btn?.textContent || '';
- if(btn){btn.disabled=true; btn.textContent='⏳ الفحص التلقائي يعمل عبر scheduler…';}
- summary.innerHTML='<span class="subscriber-loading">جاري تشغيل Smart Levels + ICT على المرشحين الفعليين…</span>';
- top.innerHTML=''; rejects.innerHTML='';
+async function loadAdminRadarLast(){
+ const summary=document.getElementById('adminRadarPreviewSummary'),top=document.getElementById('adminRadarPreviewTop'),rejects=document.getElementById('adminRadarPreviewRejects');
+ summary.innerHTML='<span class="subscriber-loading">جاري قراءة آخر دورة…</span>';top.innerHTML='';rejects.innerHTML='';
  try{
-  const d=await api('/api/admin/radar/run-preview',{method:'POST'});
-  const s=d.scanner||{};
-  summary.innerHTML='<b>✅ اكتمل الفحص</b><span>المرشحون: '+Number(s.candidates||0).toLocaleString('en-US')+' • المختصر: '+Number(s.shortlist||0).toLocaleString('en-US')+' • المؤكد: '+Number(s.confirmed||0)+' • مراقبة: '+Number(s.watch||0)+' • مرفوض: '+Number(s.filtered||0)+' • أخطاء: '+Number(s.errors||0)+'</span><small>'+esc(d.message||'')+'</small>';
-  const rows=Array.isArray(d.top5)?d.top5:[];
-  let topHtml='<div class="section-head"><b>🔥 أفضل 5</b><span>ترتيب الفحص الجديد</span></div>';
-  if(rows.length){
-   topHtml+=rows.map((x,i)=>{
-    return '<article class="subscriber-status-row"><div class="terms-admin-avatar">'+(i+1)+'</div><div class="terms-admin-main"><b>'+esc(x.symbol||'—')+'</b><small>السعر: '+esc(x.price??'—')+' • التغير: '+esc(x.change_pct??'—')+'% • RVOL: '+esc(x.rvol??'—')+'×</small><span>Smart Score: '+esc(x.smart_levels_score??'—')+' • '+esc(x.smart_levels_status||'—')+' • R:R '+esc(x.risk_reward??'—')+'</span><small>'+esc((x.gate_reasons||[]).slice(0,4).join(' • '))+'</small></div></article>';
-   }).join('');
-  }else{
-   topHtml+='<div class="empty-state">لا توجد فرصة مؤكدة حاليًا وفق البوابة الجديدة.</div>';
-  }
-  top.innerHTML=topHtml;
-  const rs=Array.isArray(d.rejections)?d.rejections:[];
-  rejects.innerHTML='<div class="section-head"><b>🧪 أبرز أسباب الاستبعاد</b><span>أول 20 حالة</span></div>'+(rs.length?rs.map(x=>'<article class="subscriber-status-row"><div class="terms-admin-avatar">🔴</div><div class="terms-admin-main"><b>'+esc(x.symbol||'—')+'</b><small>'+esc(x.reason||'غير محدد')+'</small></div></article>').join(''):'<div class="empty-state">لا توجد حالات استبعاد مسجلة في هذه الجولة.</div>');
- }catch(e){
-  summary.innerHTML='<div class="fatal">'+esc(e.message||'فشل تشغيل الفحص.')+'</div>';
- }finally{if(btn){btn.disabled=false;btn.textContent=old;}}
+  const d=await api('/api/admin/radar/last');
+  if(!d.found){summary.innerHTML='<span>'+esc(d.message||'لا توجد دورة مسجلة بعد.')+'</span>';return;}
+  const s=d.scanner||{},c=d.channel||{},n=x=>Number(x||0).toLocaleString('en-US');
+  summary.innerHTML='<b>'+(d.status==='success'?'آخر دورة اكتملت':'حالة آخر دورة: '+esc(d.status||'غير معروفة'))+'</b><span>'+esc(new Date(d.started_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short',hour12:true}))+'</span><span>فُحص '+n(s.candidates)+' سهم، واجتاز '+n(s.passed)+'، واستُبعد '+n(s.filtered)+'، وأُرسل للقناة '+n(c.sent)+(Number(s.errors)?'، وأخطاء '+n(s.errors):'')+'</span>'+(d.error?'<small>'+esc([d.error.type,d.error.message].filter(Boolean).join(': '))+'</small>':'');
+  const rows=Array.isArray(d.top_opportunities)?d.top_opportunities.slice(0,5):[];
+  top.innerHTML=rows.map(x=>'<article class="subscriber-status-row"><div class="terms-admin-main"><b>'+esc(x.symbol||'—')+'</b><small>السعر: '+esc(x.price??'غير متوفر')+' • التغير: '+esc(x.change_pct??'غير متوفر')+'</small></div></article>').join('');
+  const why=Object.entries(c.rejections||{}).filter(x=>Number(x[1])>0).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  rejects.innerHTML=why.length?'<div class="section-head"><b>أسباب عدم الإرسال للقناة</b></div>'+why.map(x=>'<article class="subscriber-status-row"><div class="terms-admin-main"><b>'+esc(x[0])+'</b></div><strong>'+n(x[1])+'</strong></article>').join(''):'';
+ }catch(e){summary.innerHTML='<div class="fatal">'+esc(e.message)+'</div>';}
 }
 
 
 function ensureAnalysisDiagnosticsPanel(){
- const overview=document.getElementById('adminOverview');
- if(!overview||document.getElementById('analysisDiagnosticsPanel'))return;
+ const sheet=document.getElementById('admSheet');
+ if(!sheet||document.getElementById('analysisDiagnosticsPanel'))return;
  const panel=document.createElement('section');
  panel.id='analysisDiagnosticsPanel';panel.className='admin-panel';
  panel.innerHTML='<div class="section-head"><b>🧪 تشخيص محرك التحليل</b><span>المالك/الإدارة • قراءة فقط</span></div>'+
  '<p class="admin-muted">اختبر مسار الشموع اليومية ومصادرها دون تغيير الرادار أو الاشتراكات. لا تُعرض مفاتيح API.</p>'+
  '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="analysisDiagnosticsSymbol">رمز السهم</label><input id="analysisDiagnosticsSymbol" value="BB" maxlength="12" autocapitalize="characters" style="max-width:130px"><button type="button" class="save-btn" id="analysisDiagnosticsRun" onclick="loadAnalysisDiagnostics()">فحص المصادر ↻</button></div>'+
  '<div id="analysisDiagnosticsResult" aria-live="polite"><small>اضغط «فحص المصادر» لقراءة عدد الشموع وحالة مزودي البيانات.</small></div>';
- const welcome=overview.querySelector('.admin-welcome');
- if(welcome)welcome.insertAdjacentElement('afterend',panel);else overview.prepend(panel);
+ document.getElementById('adminAlertsPanel').insertAdjacentElement('afterend',panel);
 }
 async function loadAnalysisDiagnostics(){
  const input=document.getElementById('analysisDiagnosticsSymbol'),button=document.getElementById('analysisDiagnosticsRun'),result=document.getElementById('analysisDiagnosticsResult');
@@ -2698,48 +2610,24 @@ async function loadAnalysisDiagnostics(){
  finally{if(button){button.disabled=false;button.textContent='فحص المصادر ↻';}}
 }
 
+let adminRefreshing=false;
 async function adminRefresh(){
- initAdminAccordion();
- const p=me?.admin_permissions||[];
- if(p.includes('settings'))ensureAnalysisDiagnosticsPanel();
- const permissionRules={
-  adminRadarPreviewPanel:p.includes('radar'),
-  adminNewsPanel:p.includes('settings')||p.includes('radar'),
-  adminUsersPanel:p.includes('users'),
-  termsAdminPanel:p.includes('users'),
-  subscriberStatusPanel:p.includes('users'),
-  'monthly-report-panel':p.includes('users'),
-  adminSubscriptionPanel:p.includes('subscriptions')||p.includes('settings'),
-  giftExtendPanel:p.includes('subscriptions'),
-  starsPanel:p.includes('payments'),
-  staffPanel:p.includes('admins'),
-  deployPanel:p.includes('settings'),
-  mediaPanel:p.includes('settings'),
-  plansEditorPanel:p.includes('settings'),
-  subscriptionConfigControls:p.includes('settings'),
-  subscriptionExpiryPanel:p.includes('subscriptions')||p.includes('settings'),
-  channelAuditPanel:p.includes('channel')
- };
- const monthlyPanel=document.getElementById('monthly-report-panel');
- for(const [id,allowed] of Object.entries(permissionRules)){
-  const panel=document.getElementById(id);
-  if(!panel)continue;
-  panel.dataset.adminPermissionHidden=allowed?'0':'1';
-  if(!allowed)panel.hidden=true;
- }
- const radarPanel=document.getElementById('adminRadarPreviewPanel');
- const radarNav=document.querySelector('[data-admin-target="adminRadarPreviewPanel"]');
- if(radarPanel){radarPanel.hidden=!p.includes('radar');radarPanel.dataset.adminPermissionHidden=(!p.includes('radar'))?'1':'0';}
- if(radarNav)radarNav.hidden=!p.includes('radar');
- const tasks=[];
- if(p.includes('users')){tasks.push(loadAdminStats(),adminSearch(),loadAdminMonthlyReport(),loadAdminTerms());}
- if(p.includes('subscriptions'))tasks.push(loadGiftCandidates(),loadSubscriptionAlerts());
- if(p.includes('settings')){document.getElementById('planEditor').closest('.admin-panel').hidden=false;document.getElementById('plansEditorPanel').hidden=false;document.getElementById('plansEditorPanel').dataset.adminPermissionHidden='0';document.getElementById('deployPanel').hidden=false;document.getElementById('deployPanel').dataset.adminPermissionHidden='0';document.getElementById('mediaPanel').hidden=false;document.getElementById('mediaPanel').dataset.adminPermissionHidden='0';tasks.push(loadAdminPlans(),loadSubscriptionConfig(),loadSubscriptionAlerts(),loadDeployStatus(),loadAdminMedia());}
- else {document.getElementById('planEditor').closest('.admin-panel').hidden=true;document.getElementById('plansEditorPanel').hidden=true;document.getElementById('plansEditorPanel').dataset.adminPermissionHidden='1';document.getElementById('deployPanel').hidden=true;document.getElementById('deployPanel').dataset.adminPermissionHidden='1';document.getElementById('mediaPanel').hidden=true;document.getElementById('mediaPanel').dataset.adminPermissionHidden='1';}
- if(p.includes('payments')){document.getElementById('starsPanel').hidden=false;document.getElementById('starsPanel').dataset.adminPermissionHidden='0';tasks.push(loadStarsWallet());}else{document.getElementById('starsPanel').hidden=true;document.getElementById('starsPanel').dataset.adminPermissionHidden='1';}
- await Promise.all(tasks);
- syncAdminAccordionVisibility();
- startAdminHealthMonitor();
+ const p=me?.admin_permissions||[],button=document.getElementById('admRefresh');
+ document.getElementById('ownerMeta').textContent=STAFF_ROLE_LABELS[me?.admin_role]||'مشرف';renderAdminTiles();
+ document.getElementById('subBox').hidden=!p.includes('settings');
+ document.getElementById('adminStats').hidden=!p.includes('users');
+ if(adminRefreshing)return;
+ adminRefreshing=true;if(button){button.disabled=true;button.textContent='جارٍ التحديث';}
+ try{
+  // Each part loads on its own, so one failed source never hides the rest of the page.
+  const tasks=[];
+  if(p.includes('users'))tasks.push(loadAdminStats);
+  if(p.includes('settings'))tasks.push(loadSubscriptionBox);
+  const open=ADMIN_PAGES.find(x=>x.id===adminPageOpen);
+  if(open&&open.id!=='health')tasks.push(open.load);
+  startAdminHealthMonitor();
+  await Promise.all(tasks.map(runAdminTask));
+ }finally{adminRefreshing=false;if(button){button.disabled=false;button.textContent='تحديث';}}
 }
 const STAFF_ROLE_PERMISSIONS={
  moderator:['users','channel'],
@@ -2872,13 +2760,10 @@ async function loadAdminTerms(){
 }
 async function loadAdminMonthlyReport(){
  try{
-  const input=document.getElementById('reportMonth');
-  if(!input)return;
-  if(!input.value){
-   const d=new Date();
-   input.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  }
-  const d=await api('/api/admin/monthly-report?month='+encodeURIComponent(input.value));
+  const now=new Date(),month=document.getElementById('reportMonth')?.value||now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const box=document.getElementById('monthlyReport');
+  if(box&&!box.childElementCount)box.innerHTML='<div class="loading">جاري تحميل التقرير…</div>';
+  const d=await api('/api/admin/monthly-report?month='+encodeURIComponent(month));
   renderAdminMonthlyReport(d);
  }catch(e){
   const el=document.getElementById('monthlyReport');
@@ -2908,23 +2793,14 @@ function renderAdminMonthlyReport(d){
   '<div class="report-top"><b>🔥 أكثر الأسهم تكرارًا في سجلات الرادار</b><div>'+top+'</div></div>'+
   '<div class="report-note">ℹ️ '+esc(d.note||'')+'</div>';
 }
-function adminStatCard(key,label,icon,value,clickable=true){
- const action=clickable ? ' onclick='+String.fromCharCode(39)+'openSubscriberStatus("'+key+'")'+String.fromCharCode(39) : '';
- return `<button type="button" class="admin-stat-card ${clickable?'is-clickable':''}"${action}><small>${label}</small><strong>${Number(value||0).toLocaleString('en-US')}</strong><span>${icon}${clickable?' عرض التفاصيل ↗':''}</span></button>`;
-}
 async function loadAdminStats(){
- const d=await api('/api/admin/overview');
+ const d=await api('/api/admin/overview'),n=x=>Number(x||0).toLocaleString('en-US');
  document.getElementById('adminStats').innerHTML=
-  adminStatCard('active','🟢 المفعلين','👥',d.active,true)+
-  adminStatCard('expired','🔴 المنتهية','⏳',d.expired,true)+
-  '<div class="admin-stat-card"><small>🎁 التجارب</small><strong>'+Number(d.trial_users||0).toLocaleString('en-US')+'</strong><span>المستخدمون الذين بدأوا تجربة</span></div>'+
-  '<div class="admin-stat-card"><small>👥 الجدد</small><strong>'+Number(d.new_users||0).toLocaleString('en-US')+'</strong><span>آخر 30 يومًا</span></div>'+
-  '<div class="admin-stat-card"><small>💳 المدفوعات</small><strong>'+Number(d.payments||0).toLocaleString('en-US')+'</strong><span>عمليات مسجلة</span></div>'+
-  '<div class="admin-stat-card"><small>⭐ Stars</small><strong>'+Number(d.stars||0).toLocaleString('en-US')+'</strong><span>إجمالي مسجل</span></div>';
+  [['active','لديهم وصول',d.active],['expired','انتهى وصولهم',d.expired]].map(x=>'<button type="button" onclick="openSubscriberStatus(\''+x[0]+'\')"><strong>'+n(x[2])+'</strong><span>'+x[1]+'</span></button>').join('')+
+  [['جدد خلال 30 يومًا',d.new_users],['بدأوا التجربة',d.trial_users],['عمليات دفع',d.payments],['نجوم مدفوعة',d.stars]].map(x=>'<div><strong>'+n(x[1])+'</strong><span>'+x[0]+'</span></div>').join('');
  const o=d.owner||{};
- const full=[o.first_name,o.last_name].filter(Boolean).join(' ')||'مالك SAS PRO';
- document.getElementById('ownerName').textContent=full;
- document.getElementById('ownerUsername').textContent=o.username?'@'+o.username:'بدون Username';
+ document.getElementById('ownerName').textContent=[o.first_name,o.last_name].filter(Boolean).join(' ')||'مالك SAS PRO';
+ document.getElementById('ownerUsername').textContent=o.username?'@'+o.username:'بدون اسم مستخدم';
  document.getElementById('ownerId').textContent='Telegram ID: '+(o.telegram_id||'—');
 }
 async function openSubscriberStatus(state){
@@ -2939,9 +2815,8 @@ async function openSubscriberStatus(state){
  subtitle.textContent='بيانات حقيقية مباشرة من قاعدة بيانات SAS PRO';
  summary.innerHTML='<span class="subscriber-loading">جاري قراءة البيانات…</span>';
  list.innerHTML='<div class="loading">جاري تحميل القائمة...</div>';
+ void openAdminPage('users');
  panel.hidden=false;
- openAdminAccordionFor('subscriberStatusPanel');
- panel.scrollIntoView({behavior:'smooth',block:'start'});
  try{
   const d=await api('/api/admin/subscribers?state='+encodeURIComponent(state));
   const rows=Array.isArray(d.users)?d.users:[];
@@ -2967,14 +2842,14 @@ function closeSubscriberStatus(){
  if(panel)panel.hidden=true;
 }
 function openSubscriberActions(id){
- const input=document.getElementById('adminSearch');
- if(input){input.value=String(id);input.scrollIntoView({behavior:'smooth',block:'center'});}
  closeSubscriberStatus();
- setTimeout(()=>adminSearch(),250);
+ document.getElementById('adminSearch').value=String(id);
+ void openAdminPage('users');
 }
 async function adminSearch(){try{const q=document.getElementById('adminSearch').value.trim();const rows=await api('/api/admin/users'+(q?'?q='+encodeURIComponent(q):''));document.getElementById('adminUsers').innerHTML=rows.map(u=>{
- const status=u.free_access?'♾️ دائم':(u.subscription_expires&&new Date(u.subscription_expires)>new Date()?'🟢 فعال':'🔴 منتهي');
- return '<div class="user-row"><div><b>'+esc(u.first_name||u.username||'بدون اسم')+'</b><br><small>ID: '+esc(u.telegram_id)+' '+(u.username?'@'+esc(u.username):'')+'</small><br><small>'+status+' — '+fmtDate(u.subscription_expires)+'</small></div>'+
+ const now=new Date(),trial=u.status==='trial'&&u.trial_expires&&new Date(u.trial_expires)>now,paid=u.status==='active'&&u.subscription_expires&&new Date(u.subscription_expires)>now;
+ const ends=trial?u.trial_expires:u.subscription_expires,status=u.free_access?'وصول دائم':paid?'اشتراك فعال':trial?'تجربة فعالة':u.status==='revoked'?'ملغى':ends||u.trial_expires?'منتهي':'بدون اشتراك';
+ return '<div class="user-row"><div><b>'+esc(u.first_name||u.username||'بدون اسم')+'</b><br><small>ID: '+esc(u.telegram_id)+' '+(u.username?'@'+esc(u.username):'')+'</small><br><small>'+status+(ends&&!u.free_access?' — '+fmtDate(ends):'')+'</small></div>'+
  '<div class="user-actions"><button onclick="adminGrant('+u.telegram_id+',30)">30 يوم</button><button onclick="adminGrant('+u.telegram_id+',90)">3 أشهر</button><button onclick="adminGrant('+u.telegram_id+',365)">سنة</button><button onclick="adminFreeExtend('+u.telegram_id+',3)">مجاني +3</button><button onclick="adminFreeExtend('+u.telegram_id+',7)">مجاني +7</button><button onclick="adminFreeExtend('+u.telegram_id+',30)">مجاني +30</button><button onclick="adminGrant('+u.telegram_id+',\'forever\')">دائم</button><button class="danger" onclick="adminRevoke('+u.telegram_id+')">إلغاء</button><button class="admin-test-reset" onclick="adminResetForTest('+u.telegram_id+')">↻ إعادة فتح الاشتراك للاختبار</button></div></div>';
  }).join('')||'<p>لا توجد نتائج.</p>';}catch(e){document.getElementById('adminUsers').textContent=e.message;}}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
@@ -3041,28 +2916,69 @@ async function adminResetForTest(id){
   alert('تمت إعادة تهيئة المستخدم للاختبار. اطلب منه إغلاق SAS PRO وفتحه من جديد.');
  }catch(e){alert(e.message||'تعذرت إعادة التهيئة.');}
 }
-async function loadSubscriptionConfig(){
- const d=await api('/api/admin/subscription-config');
- document.getElementById('paidPlansVisible').checked=!!d.paid_plans_visible;
- const open=document.getElementById('globalAccessOpen');if(open)open.checked=!!d.global_access_open;
- renderAccessMode(!!d.global_access_open);
- document.getElementById('trialDays').value=d.trial_days||3;
- document.getElementById('plansEditorPanel').hidden=!d.paid_plans_visible;
+const SUB_NAMES={monthly:'شهر','3month':'3 أشهر','6month':'6 أشهر',yearly:'سنة'};
+const subBox={plans:null,trial:3,open:false,selected:'monthly',dirty:false,saving:false};
+const subInput=id=>document.getElementById(id);
+async function loadSubscriptionBox(){
+ const line=subInput('subStatusLine');
+ try{
+  const [plans,config]=await Promise.all([api('/api/admin/plans'),api('/api/admin/subscription-config')]);
+  renderAccessMode(!!config.global_access_open);
+  // A refresh must not wipe numbers the owner is still typing.
+  if(!subBox.dirty&&!subBox.saving){
+   subBox.plans=plans;subBox.trial=Number(config.trial_days||3);
+   // Plans switched off all at once by the former "hide paid plans" setting are shown as they really are: hidden.
+   if(!config.paid_plans_visible)for(const key in plans)plans[key].visible=false;
+   renderSubscriptionBox();line.textContent='';
+  }
+ }catch(e){line.textContent='تعذر تحميل إعدادات الاشتراك: '+e.message;}
+}
+function renderSubscriptionBox(){
+ if(!subBox.plans)return;
+ const x=subBox.plans[subBox.selected];
+ subInput('subPeriods').innerHTML=Object.keys(SUB_NAMES).map(k=>'<button type="button" aria-pressed="'+(k===subBox.selected)+'" onclick="selectSubPeriod(\''+k+'\')">'+SUB_NAMES[k]+'<small>'+(subBox.plans[k].visible?'ظاهر':'مخفي')+'</small></button>').join('');
+ subInput('subStars').value=x.stars||'';subInput('subSar').value=x.sar||'';subInput('subDaysInput').value=x.days||'';
+ subInput('subVisible').checked=!!x.visible;subInput('trialDays').value=subBox.trial;
+ renderSubPreview();
+}
+function renderSubPreview(){
+ const shown=Object.keys(SUB_NAMES).filter(k=>subBox.plans[k].visible).map(k=>{const x=subBox.plans[k];return SUB_NAMES[k]+': '+Number(x.sar||0).toLocaleString('en-US')+' ريال، '+Number(x.stars||0).toLocaleString('en-US')+' نجمة، '+Number(x.days||0)+' يوم';});
+ const text=shown.length?'يظهر للمستخدم — '+shown.join(' | '):'لا توجد مدة ظاهرة. غير المشترك تظهر له التجربة المجانية فقط.';
+ subInput('subPreview').textContent=(subBox.open?'الموقع مفتوح الآن فلا تظهر الأسعار. عند إغلاقه: ':'')+text;
+ subInput('subSave').disabled=!subBox.dirty||subBox.saving;
+}
+function selectSubPeriod(key){subBox.selected=key;renderSubscriptionBox();}
+document.getElementById('subBox')?.addEventListener('input',event=>{
+ if(!subBox.plans)return;
+ const x=subBox.plans[subBox.selected],field={subStars:'stars',subSar:'sar',subDaysInput:'days'}[event.target.id];
+ if(field)x[field]=Number(event.target.value);
+ else if(event.target.id==='trialDays')subBox.trial=Number(event.target.value);
+ else if(event.target.id==='subVisible'){x.visible=event.target.checked;subInput('subPeriods').querySelector('[aria-pressed="true"] small').textContent=x.visible?'ظاهر':'مخفي';}
+ subBox.dirty=true;subInput('subStatusLine').textContent='تعديلات غير محفوظة';renderSubPreview();
+});
+async function saveSubscriptionBox(){
+ const line=subInput('subStatusLine'),whole=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max;
+ for(const [key,x] of Object.entries(subBox.plans)){
+  // A hidden period may still be unpriced; a visible one must be complete.
+  const wrong=!whole(x.sar,100000)?'القيمة':!whole(x.days,3650)?'المدة':!(whole(x.stars,100000)||(!x.visible&&x.stars===0))?'عدد النجوم':'';
+  if(wrong){subBox.selected=key;renderSubscriptionBox();line.textContent='راجع '+wrong+' في باقة '+SUB_NAMES[key]+'. اكتب رقمًا صحيحًا.';return;}
+ }
+ if(!whole(subBox.trial,365)){line.textContent='مدة التجربة من 1 إلى 365 يومًا.';return;}
+ subBox.saving=true;renderSubPreview();line.textContent='جارٍ الحفظ…';
+ try{
+  const d=await api('/api/admin/subscription-box',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plans:subBox.plans,trial_days:subBox.trial})});
+  subBox.plans=d.plans;subBox.trial=d.trial_days;subBox.dirty=false;
+  renderSubscriptionBox();line.textContent='تم الحفظ';
+ }catch(e){line.textContent='لم يُحفظ: '+e.message;}
+ finally{subBox.saving=false;renderSubPreview();}
 }
 function renderAccessMode(isFree){
- const title=document.getElementById('accessModeTitle'),hint=document.getElementById('accessModeHint'),btn=document.getElementById('accessModeToggle');
- if(!title||!btn)return;
- btn.dataset.free=isFree?'1':'0';
- btn.disabled=false;
- if(isFree){
-  title.textContent='🟢 الوضع الحالي: مجاني للجميع';
-  if(hint)hint.textContent='كل مستخدم يدخل SAS PRO دون دفع. اضغط الزر لتفعيل الاشتراك المدفوع.';
-  btn.textContent='💳 تحويل إلى مدفوع';
- }else{
-  title.textContent='💳 الوضع الحالي: مدفوع بالاشتراك';
-  if(hint)hint.textContent='الدخول للمشتركين والتجربة فقط، ويتحقق الخادم من كل طلب. اضغط الزر للفتح مجانًا.';
-  btn.textContent='🌐 تحويل إلى مجاني';
- }
+ const btn=document.getElementById('accessModeToggle');if(!btn)return;
+ subBox.open=isFree;
+ btn.dataset.free=isFree?'1':'0';btn.setAttribute('aria-checked',String(isFree));btn.disabled=false;
+ document.getElementById('accessModeTitle').textContent='مفتوح للجميع بدون اشتراك';
+ document.getElementById('accessModeHint').textContent=isFree?'مفعّل: أي مستخدم يدخل الموقع كاملًا بدون دفع.':'مقفل: الدخول للمشتركين وأصحاب التجربة فقط.';
+ if(subBox.plans)renderSubPreview();
 }
 async function toggleAccessMode(){
  const btn=document.getElementById('accessModeToggle');if(!btn)return;
@@ -3073,8 +2989,6 @@ async function toggleAccessMode(){
  try{
   const d=await api('/api/admin/access-mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:toPaid?'paid':'free'})});
   renderAccessMode(!!d.global_access_open);
-  const open=document.getElementById('globalAccessOpen');if(open)open.checked=!!d.global_access_open;
-  await loadSubscriptionAlerts();
   alert(d.global_access_open?'🌐 SAS PRO الآن مجاني للجميع.':'💳 تم تفعيل الاشتراك المدفوع. لإخراج غير المشتركين من القناة اضغط «إصلاح الاختلافات».');
  }catch(e){btn.disabled=false;alert(e.message||'تعذر تغيير الوضع.');}
 }
@@ -3118,40 +3032,6 @@ async function runChannelAudit(){
    (errors.length?'<div class="empty-state">تعذر التحقق من '+errors.length+' حساب. تأكد أن البوت مشرف في القناة ويملك صلاحية قراءة حالة الأعضاء.</div>':'');
  }catch(e){panel.innerHTML='<div class="fatal">تعذر فحص القناة: '+esc(e.message)+'</div>';}
 }
-async function loadAdminPlans(){
- const p=await api('/api/admin/plans');
- const names={monthly:'شهري','3month':'3 أشهر','6month':'6 أشهر',yearly:'سنة'};
- document.getElementById('planVisibility').innerHTML=Object.entries(p).map(([k,x])=>'<label><input class="plan-vis" data-plan="'+k+'" type="checkbox" '+(x.visible?'checked':'')+'> '+names[k]+'</label>').join('');
- document.getElementById('planEditor').innerHTML=Object.entries(p).map(([k,x])=>
-  '<div class="plan-edit"><b>'+names[k]+'</b><label>ريال<input id="sar_'+k+'" type="number" value="'+x.sar+'"></label><label>أيام<input id="days_'+k+'" type="number" value="'+x.days+'"></label><label>Stars<input id="stars_'+k+'" type="number" value="'+x.stars+'"></label></div>'
- ).join('');
-}
-async function savePlans(){
- const p={};
- for(const k of ['monthly','3month','6month','yearly']){
-  p[k]={sar:Number(document.getElementById('sar_'+k).value),days:Number(document.getElementById('days_'+k).value),stars:Number(document.getElementById('stars_'+k).value)};
- }
- try{
-  await api('/api/admin/plans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-  alert('تم حفظ الباقات');
-  await loadAdminPlans();
- }catch(e){alert(e.message);}
-}
-
-async function saveSubscriptionConfig(){
- const paid=!!document.getElementById('paidPlansVisible').checked;
- const days=Number(document.getElementById('trialDays').value||30);
- try{
-  const globalOpen=!!document.getElementById('globalAccessOpen')?.checked;
-  const d=await api('/api/admin/subscription-config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paid_plans_visible:paid,global_access_open:globalOpen,trial_days:days})});
-  document.getElementById('plansEditorPanel').hidden=!d.paid_plans_visible;
-  renderAccessMode(!!d.global_access_open);
-  await loadSubscriptionAlerts();
-  alert(d.global_access_open?'🌐 تم فتح SAS PRO للجميع دون اشتراك.':'تم إغلاق وضع الوصول المفتوح والعودة للتحقق من الاشتراكات.');
- for(const el of document.querySelectorAll('.plan-vis')){await api('/api/admin/plan-visibility/'+el.dataset.plan,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visible:el.checked})});}
- }catch(e){alert(e.message);}
-}
-document.addEventListener('change',e=>{if(e.target?.id==='paidPlansVisible')document.getElementById('plansEditorPanel').hidden=!e.target.checked;});
 load();
 
 // تحميل العلامة البصرية من مساحة التخزين الدائمة؛ لا يتدخل في بيانات الرادار.
