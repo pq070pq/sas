@@ -21,7 +21,7 @@ class IndicatorDateTests(unittest.TestCase):
     def test_note_names_the_session_and_flags_an_older_close(self):
         note = lambda value, now=HOLIDAY: market._index_date_note({"datetime": value}, now)
         self.assertEqual(note("2026-12-31"), "إغلاق الخميس 31 ديسمبر")
-        self.assertEqual(note("2026-12-30"), "إغلاق الأربعاء 30 ديسمبر • لم يصل إغلاق أحدث")
+        self.assertEqual(note("2026-12-30"), "إغلاق الأربعاء 30 ديسمبر • ولم يصل إغلاق أحدث")
         self.assertEqual(note("2027-01-02T10:00:00Z", datetime(2027, 1, 2, 9, tzinfo=NY)), "إغلاق الخميس 31 ديسمبر")
         self.assertIn("جلسة اليوم", note(STAMP(2027, 1, 4, 11), datetime(2027, 1, 4, 11, 5, tzinfo=NY)))
         self.assertIsNone(note(None))

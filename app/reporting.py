@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 RIYADH = ZoneInfo("Asia/Riyadh")
 STOCK_DISCLAIMER = "لا يعد توصية شراء أو بيع ويبقى قرار التداول وإدارة المخاطر مسؤولية المتداول ⚠️"
 SHARIAH_DISCLAIMER = "🚫 شرعية السهم مسؤوليتك — تحقق منها قبل التداول ⛔"
+HOLIDAY_DISCLAIMER = "⚠️ تحديث لوضع السوق، وليس توصية شراء أو بيع"
 INFO_DISCLAIMER = "⚠️ تحديث معلوماتي للسوق، وليس توصية شراء أو بيع."
 
 
@@ -347,7 +348,7 @@ def _quote_line(mark: str, row, unit: str = "") -> str:
     move = "" if change is None else " بدون تغير" if abs(change) < 0.005 else f" \u2067{'▲' if change > 0 else '▼'} {abs(change):.2f}%\u2069"
     # Direction marks keep name, price and move in this order even when the name is Latin.
     line = f"\u200f{mark} <b>{_text(row['label'])}</b>\u200f  \u2066<code>{unit}{_number(row['price']):,.2f}</code>\u2069 {move}".rstrip()
-    return line + (f"\n     ⚠️ <i>{_text(row['note'])}</i>" if row.get("note") else "")
+    return line + (f"\n⚠️ {_text(row['note'])}\n" if row.get("note") else "")
 
 
 def _colour(row) -> str:
@@ -365,7 +366,7 @@ def holiday_report(*, closed_label, opens_at, close_label, indices, vix=None, as
              f"⏳ <b>الافتتاح:</b> {riyadh_day_clock(opens_at)}"]
     shown = priced(indices)
     if shown:
-        lines += ["", rule, "📊 <b>المؤشرات الأمريكية</b>", f"<i>{_text(close_label)}</i>"]
+        lines += ["", rule, "📊 <b>المؤشرات الأمريكية</b>", f"🚧 {_text(close_label)}"]
         lines += [_quote_line(_colour(row), row) for row in shown]
         reading = _closing_summary(shown)
         if reading:
@@ -375,7 +376,7 @@ def holiday_report(*, closed_label, opens_at, close_label, indices, vix=None, as
         mark = "🟢" if level < 15 else "🟡" if level < 20 else "🟠" if level < 30 else "🔴"
         filled = max(1, min(10, round(level / 4)))
         lines += ["", rule, "🌡 <b>مؤشر الخوف</b>",
-                  _quote_line(mark, vix), "▰" * filled + "▱" * (10 - filled), f"📍 {_vix_reading(level)}"]
+                  _quote_line(mark, vix), f"📌 {_vix_reading(level)}", "▰" * filled + "▱" * (10 - filled)]
     others = priced(assets)
     if others or priced([bitcoin]):
         lines += ["", rule, "🌍 <b>الأصول العالمية</b>"]
@@ -385,9 +386,9 @@ def holiday_report(*, closed_label, opens_at, close_label, indices, vix=None, as
             move = _number(bitcoin.get("change_6h"))
             if move is not None:
                 strong = " ⚡ حركة قوية" if abs(move) >= 3 else ""
-                lines.append(f"     ⏱ آخر 6 ساعات: {'▲' if move > 0 else '▼' if move < 0 else '⏸'} {abs(move):.2f}%{strong}")
+                lines.append(f"⏱ آخر 6 ساعات: {'▲' if move > 0 else '▼' if move < 0 else '⏸'} {abs(move):.2f}%{strong}")
     lines += ["", rule, f"🔄 التحديث القادم بعد {int(next_hours)} ساعات"]
-    return "\n".join(lines + report_footer(kind="market")[1:])
+    return "\n".join([*lines, HOLIDAY_DISCLAIMER])
 
 
 def bitcoin_report(*, price, change_24h=None, change_6h=None, next_hours=3, as_of=None) -> str:
@@ -401,7 +402,7 @@ def bitcoin_report(*, price, change_24h=None, change_6h=None, next_hours=3, as_o
     if move is not None:
         lines.append(f"⏱ آخر 6 ساعات: {'▲' if move > 0 else '▼' if move < 0 else '⏸'} {abs(move):.2f}%" + (" ⚡ حركة قوية" if abs(move) >= 3 else ""))
     lines += ["", f"🔄 التحديث القادم بعد {int(next_hours)} ساعات"]
-    return "\n".join(lines + report_footer(kind="market")[1:])
+    return "\n".join([*lines, HOLIDAY_DISCLAIMER])
 
 
 def target_hit_report(symbol, *, entry, index, target, price, next_target=None) -> str:

@@ -302,7 +302,7 @@ def _index_date_note(item, now=None):
     if observed > completed:
         return "جلسة اليوم • قد يتأخر السعر"
     note = f"إغلاق {_AR_WEEKDAYS[observed.weekday()]} {observed.day} {_AR_MONTHS[observed.month - 1]}"
-    return note if observed == completed else note + " • لم يصل إغلاق أحدث"
+    return note if observed == completed else note + " • ولم يصل إغلاق أحدث"
 
 
 async def _xaus_json(path: str, params: dict, ttl: float):
