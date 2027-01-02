@@ -86,6 +86,21 @@ class DisclosureAnswerTests(unittest.TestCase):
         self.assertIn("سندات", offering["answer"])
         self.assertEqual(offering["risk"], 0)
 
+    def test_lookalike_wording_is_not_reported_as_an_event(self):
+        # A merger removes shares from the exchange; no exchange decided to delist them.
+        merger = answers("<p>As a result of the merger completed on December 1, 2026, the Company's common stock will be delisted from Nasdaq and trading will be suspended.</p>")
+        self.assertEqual(merger["delisting"]["risk"], 0)
+        # A routine statement does not mean there was an earlier breach.
+        routine = answers("<p>As of December 1, 2026, the Company is in compliance with all Nasdaq corporate governance listing rules.</p>")["compliance"]
+        self.assertEqual(routine["answer"], "لم تظهر مخالفة")
+        # A forward split and a warrant adjustment are not reverse splits.
+        self.assertEqual(answers("<p>The 10-for-1 forward stock split became effective on June 7, 2026.</p>")["split"]["answer"], "لم يظهر")
+        self.assertEqual(answers("<p>The exercise price is subject to adjustment in the event of a reverse stock split effective on or after June 7, 2026.</p>")["split"]["answer"], "لم يظهر")
+        # A notice from years ago says nothing about today.
+        old = answers("<p>On March 3, 2022, the Company received a deficiency letter from Nasdaq regarding the minimum bid price requirement.</p>")["compliance"]
+        self.assertIn("قديم", old["answer"])
+        self.assertLess(old["risk"], 2)
+
     def test_future_split_is_upcoming(self):
         text = "<p>The 1-for-20 reverse stock split will become effective on January 11, 2027 at 12:01 a.m.</p>"
         self.assertIn("قادم في 11 يناير 2027 (1 مقابل 20", answers(text)["split"]["answer"])

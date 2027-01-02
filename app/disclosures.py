@@ -33,10 +33,10 @@ _SPLIT = re.compile(r"reverse\s+(?:stock\s+|share\s+)?split|share\s+(?:consolida
 _RATIO = re.compile(r"\b1[\s-]*(?:for|:)[\s-]*(\d{1,4})\b|\b(\d{1,4})[\s-]*(?:for|:|to)[\s-]*(?:1|one)\b", re.I)
 _RANGE = re.compile(r"\brang(?:e|ing)\b|\bbetween\b|\bnot\s+(?:less|more)\s+than\b|\bup\s+to\b|\bat\s+least\b|\bany\s+whole\s+number\b", re.I)
 _EFFECT = re.compile(r"took\s+effect|take\s+effect|bec[ao]me\s+effective|effective(?:ness)?\s+(?:as\s+of|on|at|date|time)|(?:was|is|be|been)\s+effective|\beffected\b|\bimplemented\b|split-adjusted", re.I)
-_REGAINED = re.compile(r"\b(?:regained|achieved|back\s+in|returned\s+to|demonstrated)\s+compliance|(?:is|was)\s+(?:now\s+|again\s+)?in\s+compliance\s+with", re.I)
+_REGAINED = re.compile(r"\b(?:regained|achieved|back\s+in|returned\s+to|demonstrated)\s+compliance|(?:is|was)\s+(?:now|again|once\s+again)\s+in\s+compliance\s+with", re.I)
 _DEFICIENT = re.compile(r"\breceived\b.{0,160}?\b(?:deficiency|notice|notification|letter)\b", re.I)
 _DEFICIENT_WHY = re.compile(r"deficien|not\s+in\s+compliance|no\s+longer\s+(?:meet|in\s+compliance|compl)|non-?compliance|fail(?:ed|ure)\s+to|\bbelow\b|does\s+not\s+(?:meet|comply)|did\s+not\s+(?:meet|comply)", re.I)
-_DELIST = re.compile(r"determined\s+to\s+(?:delist|commence\s+.{0,40}delist)|delist(?:ing)?\s+determination|(?:trading|securities|shares|stock).{0,60}\bwill\s+be\s+(?:suspended|delisted)", re.I)
+_DELIST = re.compile(r"determined\s+to\s+(?:delist|commence\s+.{0,40}delist)|delist(?:ing)?\s+determination|(?:staff|panel|nasdaq|nyse|exchange)\b.{0,80}\b(?:determined|decided|notified).{0,120}\bwill\s+be\s+(?:suspended|delisted)", re.I)
 _ATM_END = re.compile(r"(?:\bATM\b|at[\s-]the[\s-]market|sales\s+agreement).{0,160}\bterminated\b|\bterminated\b.{0,120}(?:\bATM\b|at[\s-]the[\s-]market)", re.I)
 _OFFER = re.compile(r"\b(?:we\s+are|the\s+company\s+is|selling\s+(?:stock|share)holders?\s+(?:are|may))\s+(?:hereby\s+)?offer", re.I)
 _PLANNED = re.compile(r"\b(?:will|expect(?:s|ed)?|anticipat(?:es|ed)|intend(?:s|ed)?|plan(?:s|ned)?|scheduled)\b", re.I)
@@ -312,7 +312,7 @@ def _split_answer(events, today, missing):
                    risk=2 if many >= 2 else 1 if fresh else 0, reason=f"تقسيم عكسي متكرر: {many} مرات خلال سنة" if many > 2 else "تقسيمان عكسيان خلال سنة" if many == 2 else "")
 
 
-def _compliance_answer(events, missing):
+def _compliance_answer(events, today, missing):
     question, labels = "هل الشركة ملتزمة بشروط الإدراج؟", {key: label for key, label, _ in _RULES}
     rows = [event for event in events if event["topic"] == "compliance"]
     # An undated sentence only repeats an event that the same filing already dates.
@@ -325,11 +325,15 @@ def _compliance_answer(events, missing):
         chosen = [row for row in rows if row["kind"] == kind and row["rule"] == rule]
         return max(chosen, key=lambda row: (row["day"] or row["filed"], row["filed"]), default=None)
 
-    still_open, closed, unclear = [], [], []
+    # Cure periods end within a year; an older notice without a follow-up says nothing about today.
+    limit = (today - timedelta(days=400)).isoformat()
+    still_open, closed, unclear, old = [], [], [], []
     for rule in {row["rule"] for row in rows}:
         bad, good = newest("deficient", rule), newest("regained", rule)
         if good and (not bad or (good["day"] or good["filed"]) >= (bad["day"] or bad["filed"])):
             closed.append((rule, good))
+        elif (bad["day"] or bad["filed"]) < limit:
+            old.append((rule, bad))
         elif rule is None or (not good and newest("regained", None) and (newest("regained", None)["day"] or newest("regained", None)["filed"]) >= (bad["day"] or bad["filed"])):
             unclear.append((rule, bad))
         else:
@@ -347,6 +351,10 @@ def _compliance_answer(events, missing):
         return _answer("compliance", question, f"إشعار من البورصة في {when(row)}، ووضعه الحالي غير واضح", "warn", "افتح الملف للتأكد.", row,
                        meaning="وصل للشركة إشعار من البورصة، والنص لا يوضح هل انتهى الموضوع.",
                        advice="افتح إشعار البورصة وتأكد هل عولج.", risk=2, reason="إشعار من البورصة وضعه غير واضح")
+    if old and not closed:
+        _, row = latest(old)
+        return _answer("compliance", question, f"إشعار قديم — {when(row)}، ولم يظهر إشعار أحدث", "neutral", missing, row,
+                       meaning="مضى على الإشعار أكثر من سنة، فلا يدل وحده على وضع الشركة اليوم.")
     rule, row = latest(closed)
     return _answer("compliance", question, f"نعم، استعادت الالتزام — {when(row)}", "good",
                    f"الشرط: {labels[rule]}." if rule else "", row,
@@ -391,7 +399,7 @@ def build_answers(filings, events, today: date, read: int, complete: bool) -> li
     else:
         answers.append(_answer("registration", "هل سجّلت الشركة أوراقًا للبيع مستقبلًا؟", "لا يوجد تسجيل خلال 3 سنوات", "good"))
 
-    compliance = _compliance_answer(events, missing)
+    compliance = _compliance_answer(events, today, missing)
     answers.append(compliance)
 
     removal = latest(365, lambda row: _base(row) in {"25", "25-NSE"})
