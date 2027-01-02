@@ -28,7 +28,7 @@ _MAX_CACHE = 600
 SHARES_MAX_AGE_DAYS = 150
 
 _lock = asyncio.Lock()
-_state = {"last": 0.0, "paused_until": 0.0, "tickers": {}, "tickers_at": 0.0, "warm": None}
+_state = {"last": 0.0, "paused_until": 0.0, "tickers": {}, "names": {}, "tickers_at": 0.0, "warm": None}
 _submissions: dict[str, tuple[float, list[dict] | None]] = {}
 _shares: dict[str, tuple[float, dict | None]] = {}
 
@@ -161,7 +161,7 @@ def _clean_symbol(symbol) -> str:
     return str(symbol or "").upper().strip().replace(".", "-")
 
 
-async def _cik(symbol: str) -> int | None:
+async def _load_tickers() -> None:
     if not _state["tickers"] or time.monotonic() - _state["tickers_at"] >= _TICKERS_TTL:
         raw = await _get_json("https://www.sec.gov/files/company_tickers.json")
         if isinstance(raw, dict) and raw:
@@ -170,8 +170,38 @@ async def _cik(symbol: str) -> int | None:
                 for row in raw.values()
                 if isinstance(row, dict) and row.get("ticker") and row.get("cik_str")
             }
+            _state["names"] = {
+                str(row["ticker"]).upper(): str(row.get("title") or "")
+                for row in raw.values() if isinstance(row, dict) and row.get("ticker")
+            }
             _state["tickers_at"] = time.monotonic()
+
+
+async def _cik(symbol: str) -> int | None:
+    await _load_tickers()
     return _state["tickers"].get(symbol)
+
+
+def company_name(symbol: str) -> str:
+    return _state["names"].get(symbol, "")
+
+
+async def find_company(query: str) -> tuple[str | None, list[dict] | None]:
+    """A ticker for an exact symbol or a single name match; otherwise names to choose from."""
+    await _load_tickers()
+    if not _state["tickers"]:
+        return None, None
+    symbol = _clean_symbol(query)
+    if symbol in _state["tickers"]:
+        return symbol, []
+    words = re.sub(r"\s+", " ", str(query or "")).strip().lower()
+    if len(words) < 2:
+        return None, []
+    found = [(ticker, name) for ticker, name in _state["names"].items() if words in name.lower()]
+    found.sort(key=lambda row: (not row[1].lower().startswith(words), len(row[1])))
+    if len({_state["tickers"][ticker] for ticker, _ in found if ticker in _state["tickers"]}) == 1:
+        return found[0][0], []
+    return None, [{"symbol": ticker, "name": name} for ticker, name in found[:8]]
 
 
 def parse_submissions(payload, cik: int) -> list[dict]:
