@@ -52,7 +52,7 @@ class HolidayRadarTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await holiday_radar.publish_holiday_radar())["sent"])
         raw = self.send.call_args.args[1]
         text = re.sub("[\u200f\u2066-\u2069]", "", raw)
-        for part in ("S&amp;P 500</b>  <code>7,265.61</code>  ▼ 0.90%", "ناسداك", "إغلاق الخميس 31 ديسمبر", "😐 <b>VIX</b>  <code>17.69</code>  ▲ 5.17%",
+        for part in ("S&amp;P 500</b>  <code>7,265.61</code>  ▼ 0.90%", "ناسداك", "إغلاق الخميس 31 ديسمبر", "🟡 <b>VIX</b>  <code>17.69</code>  ▲ 5.17%",
                      "▰▰▰▰▱▱▱▱▱▱", "قلق معتاد", "<code>$3,577.63</code>", "النفط WTI", "<code>$48,930.00</code>  ▼ 0.80%",
                      "آخر 6 ساعات: ▼ 3.20% ⚡ حركة قوية", "الاثنين 4 يناير، 5:30 م", "نهاية الأسبوع"):
             self.assertIn(part, text)

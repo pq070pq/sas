@@ -372,10 +372,10 @@ def holiday_report(*, closed_label, opens_at, close_label, indices, vix=None, as
             lines.append(f"🧭 {reading}")
     if priced([vix]):
         level = _number(vix["price"])
-        face = "😌" if level < 15 else "😐" if level < 20 else "😟" if level < 30 else "😱"
+        mark = "🟢" if level < 15 else "🟡" if level < 20 else "🟠" if level < 30 else "🔴"
         filled = max(1, min(10, round(level / 4)))
         lines += ["", rule, "🌡 <b>مؤشر الخوف</b>",
-                  _quote_line(face, vix), "▰" * filled + "▱" * (10 - filled), f"📍 {_vix_reading(level)}"]
+                  _quote_line(mark, vix), "▰" * filled + "▱" * (10 - filled), f"📍 {_vix_reading(level)}"]
     others = priced(assets)
     if others or priced([bitcoin]):
         lines += ["", rule, "🌍 <b>الأصول العالمية</b>"]
