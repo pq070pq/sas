@@ -2,15 +2,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const zlib = require('node:zlib');
+const {publish} = require('../../.agents/skills/panwatch-local-delivery/scripts/publish-gist.cjs');
 const {
   config,
   MARKER,
   evaluate,
+  riskFor,
+  meaningful,
   productionFile,
   isExemptAuthor,
   isQaReportRequired,
   isAllowedAttachmentUrl,
+  downloadAttachmentZip,
   extractQaReport,
   verifyQaReportZip,
   AttachmentDownloadError,
@@ -22,6 +29,8 @@ const {
 
 const SHA = 'a'.repeat(40);
 const ATTACHMENT_URL = 'https://github.com/user-attachments/files/12345678/panwatch-qa-report.zip';
+const GIST_URL = 'https://gist.githubusercontent.com/qa-owner/' + 'b'.repeat(32) +
+  '/raw/' + 'c'.repeat(40) + '/panwatch-qa-aaaaaaa.zip';
 const BODY = `## Background
 A report action loses its selected symbol.
 ## Changes
@@ -223,6 +232,148 @@ test('external production PR with non-GitHub ZIP URL is rejected (SSRF guard)', 
   assert.match(result.problems.join('\n'), /rejected external link/);
 });
 
+test('only canonical, revision-pinned Gist ZIPs are eligible for QA', () => {
+  assert.equal(isAllowedAttachmentUrl(GIST_URL), true);
+  for (const url of [
+    GIST_URL.replace('https:', 'http:'),
+    GIST_URL.replace('gist.githubusercontent.com', 'gist.github.com'),
+    GIST_URL.replace('.com/', '.com.example.org/'),
+    GIST_URL.replace('.com/', '.com:444/'),
+    GIST_URL.replace('https://', 'https://user@'),
+    GIST_URL.replace('b'.repeat(32), 'unrecognized'),
+    GIST_URL.replace('c'.repeat(40) + '/', ''),
+    GIST_URL.replace('c'.repeat(40), 'HEAD'),
+    GIST_URL.replace('c'.repeat(40), 'c'.repeat(7)),
+    GIST_URL.replace('/raw/', '/temp/../raw/'),
+    GIST_URL.replace('/panwatch-', '/nested%2Fpanwatch-'),
+    GIST_URL.replace('.zip', '.png'), GIST_URL + '?download=1', GIST_URL + '#fragment',
+  ]) {
+    assert.equal(isAllowedAttachmentUrl(url), false, url);
+    assert.equal(extractQaReport(bodyWithQaReport('f'.repeat(64), url)).url, null, url);
+  }
+  const migrated = bodyWithQaReport('f'.repeat(64), GIST_URL).replace('### Test report', ATTACHMENT_URL);
+  assert.equal(extractQaReport(migrated).url, GIST_URL);
+  assert.equal(extractQaReport(migrated.replace('## Validation', '## Testing')).url, GIST_URL);
+});
+
+test('Gist downloads stay on the pinned URL and retain byte limits', async t => {
+  const {zip} = makeValidQaZip();
+  const request = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, GIST_URL);
+    assert.equal(init.redirect, 'manual');
+    return new Response(zip, {headers: {'content-type': 'application/octet-stream'}});
+  });
+  assert.deepEqual(await downloadAttachmentZip(GIST_URL), zip);
+  await assert.rejects(downloadAttachmentZip(GIST_URL, {maxZipBytes: 5}), /maximum size/);
+  request.mock.mockImplementation(async () => new Response(zip, {status: 206}));
+  await assert.rejects(downloadAttachmentZip(GIST_URL), /HTTP 206/);
+  request.mock.mockImplementation(async () => Response.redirect(ATTACHMENT_URL));
+  await assert.rejects(downloadAttachmentZip(GIST_URL), /redirect/i);
+  await assert.rejects(downloadAttachmentZip(GIST_URL.replace('c'.repeat(40), 'main')), /Gist/);
+  assert.equal(request.mock.callCount(), 4);
+});
+
+function deliveryRun(t) {
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'panwatch-publish-'));
+  t.after(() => fs.rmSync(run, {recursive: true, force: true}));
+  const meta = {owner: 'panwatch-isolated-qa-v1', base_sha: SHA, run_id: 'run-1234'};
+  fs.writeFileSync(path.join(run, 'manifest.json'), JSON.stringify(meta));
+  fs.writeFileSync(path.join(run, '.panwatch-qa-run'), meta.run_id);
+  const dir = path.join(run, 'publish');
+  fs.mkdirSync(dir);
+  return {run, dir, options: {run, pr: '77'}};
+}
+
+test('publisher rejects unsafe files, stale reports and mismatched runs before GitHub access', async t => {
+  const {dir, options} = deliveryRun(t);
+  const exec = (program, args) => {
+    assert.equal(program, 'git');
+    assert.deepEqual(args, ['rev-parse', 'HEAD']);
+    return SHA;
+  };
+  fs.symlinkSync('../manifest.json', path.join(dir, 'linked.png'));
+  for (const names of [[], ['../secret.png'], ['private.json'], ['a.zip', 'b.zip'], ['linked.png']]) {
+    await assert.rejects(publish(options, names, exec), /report|regular file/i);
+  }
+  for (const [changes, error] of [
+    [{headSha: 'c'.repeat(40)}, /base_sha/],
+    [{manifestOverrides: {run_id: 'other'}}, /run_id/],
+    [{extraFiles: {'report/credentials.json': '{}'}}, /private file/],
+  ]) {
+    fs.writeFileSync(path.join(dir, 'qa.zip'), makeValidQaZip(changes).zip);
+    await assert.rejects(publish(options, ['qa.zip'], exec), error);
+  }
+});
+
+test('publisher refuses another owner, public Gist or unrelated PR before cloning', async t => {
+  const {dir, options} = deliveryRun(t);
+  fs.writeFileSync(path.join(dir, 'qa.zip'), makeValidQaZip().zip);
+  for (const identity of ['other\tfalse\t77', 'qa-owner\ttrue\t77', 'qa-owner\tfalse\t88']) {
+    const [owner, visibility, pr] = identity.split('\t');
+    const exec = (program, args) => {
+      if (program === 'git') {
+        assert.deepEqual(args, ['rev-parse', 'HEAD']);
+        return SHA;
+      }
+      assert.equal(args[0], 'api');
+      if (args[1] === 'user') return 'qa-owner';
+      return [owner, visibility, 'PanWatch PR #' + pr + ' test materials'].join('\t');
+    };
+    await assert.rejects(publish({...options, gist: 'b'.repeat(32)}, ['qa.zip'], exec), /secret Gist/);
+  }
+});
+
+test('publisher retries in place, verifies every file and only stages explicit names', async t => {
+  const {run, dir, options} = deliveryRun(t);
+  const {zip, zipSha256} = makeValidQaZip();
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const names = ['panwatch-qa-aaaaaaa.zip', 'after.png'];
+  fs.writeFileSync(path.join(dir, names[0]), zip);
+  fs.writeFileSync(path.join(dir, names[1]), png);
+  fs.writeFileSync(path.join(dir, 'unlisted.png'), png);
+  const delivery = path.join(run, 'delivery');
+  const id = 'b'.repeat(32);
+  let creates = 0, pushes = 0;
+  const exec = (program, args, {cwd} = {}) => {
+    if (program === 'gh') {
+      if (args[1] === 'user') return 'qa-owner';
+      if (args[1] === 'gists/' + id) return 'qa-owner\tfalse\tPanWatch PR #77 test materials';
+      assert.deepEqual(args.slice(0, 2), ['gist', 'create']);
+      assert.ok(!args.includes('--public') && !args.includes('--web'));
+      creates++;
+      return 'https://gist.github.com/qa-owner/' + id;
+    }
+    if (!cwd) return SHA;
+    if (args.includes('clone') && pushes) {
+      fs.writeFileSync(path.join(cwd, names[0]), zip);
+      fs.writeFileSync(path.join(cwd, names[1]), png);
+    }
+    if (args.includes('add')) assert.deepEqual(args.slice(args.indexOf('--') + 1), names);
+    if (args.includes('diff')) return pushes ? '' : names.join('\n');
+    if (args.includes('push')) pushes++;
+    if (args.includes('rev-parse')) return 'c'.repeat(40);
+  };
+  let valid = false;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.redirect, 'manual');
+    assert.equal(init.headers, undefined);
+    if (url === GIST_URL) return new Response(zip);
+    assert.equal(url, GIST_URL.replace(names[0], names[1]));
+    return new Response(valid ? png : Buffer.alloc(png.length), {headers: {'Content-Type': 'image/png'}});
+  });
+  await assert.rejects(publish(options, names, exec), /differs/);
+  assert.deepEqual(fs.readdirSync(delivery), ['gist_id']);
+  valid = true;
+  const receipt = await publish(options, names, exec);
+  assert.equal(receipt.artifacts[0].url, GIST_URL);
+  assert.deepEqual(receipt.artifacts.map(a => a.sha256), [zipSha256, sha256(png)]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(delivery, 'gist.json'))), receipt);
+  fs.writeFileSync(path.join(dir, names[1]), Buffer.concat([png, png]));
+  await assert.rejects(publish(options, names, exec), /new filename/);
+  assert.equal(creates, 1);
+  assert.equal(pushes, 1);
+});
+
 test('extractQaReport parses both panwatch-local-delivery and explicit QA report field styles', () => {
   const sha = 'f'.repeat(64);
   const a = extractQaReport(bodyWithQaReport(sha));
@@ -274,17 +425,17 @@ test('verifyQaReportZip catches SHA256 mismatch, stale head, old skill version, 
 test('old PR gets a fresh full notice window', () => {
   const state = nextState({problems: ['missing'], hold: false}, {}, NOW);
   assert.equal(state.since, NOW.toISOString());
-  assert.equal(state.close, false);
+  assert.equal(state.review, false);
 });
-test('7-day reminder and 14-day closure retain original clock across updates', () => {
+test('7-day reminders and 30-day triage never mark a PR for closure', () => {
   const previous = {since: '2026-10-01T00:00:00Z'};
   assert.equal(nextState({problems: ['different'], hold: false}, previous, NOW).reminder, true);
-  assert.equal(nextState({problems: ['different'], hold: false}, previous, NOW).close, false);
-  assert.equal(nextState({problems: ['different'], hold: false}, previous, new Date('2026-10-15T00:00:00Z')).close, true);
+  assert.equal(nextState({problems: ['different'], hold: false}, previous, NOW).review, false);
+  assert.equal(nextState({problems: ['different'], hold: false}, previous, new Date('2026-10-31T00:00:00Z')).review, true);
 });
 test('hold and compliance clear the clock; releasing hold gets a new window', () => {
   const paused = nextState({problems: ['missing'], hold: true}, {since: '2020-01-01T00:00:00Z'}, NOW);
-  assert.equal(paused.close, false);
+  assert.equal(paused.review, false);
   assert.equal(paused.since, null);
   assert.equal(nextState({problems: ['missing'], hold: false}, paused, NOW).since, NOW.toISOString());
   assert.equal(nextState({problems: [], hold: false}, {since: '2020-01-01T00:00:00Z'}, NOW).since, null);
@@ -339,12 +490,13 @@ test('first enforced notice never closes old backlog immediately', async () => {
   assert.equal(h.writes.some(write => write.method === 'close'), false);
   assert.equal(h.writes.find(write => write.method === 'status').args.sha, SHA);
 });
-test('daily sweep closes unresolved PR after a real prior notice', async () => {
+test('daily sweep leaves overdue PRs open for maintainer triage', async () => {
   const h = harness({pr: makePr({body: ''}), previous: EXPIRED});
   await execute(h);
-  assert.equal(h.writes.filter(write => write.method === 'close').length, 1);
+  assert.equal(h.writes.some(write => write.method === 'close'), false);
+  assert.match(h.writes.find(w => w.method === 'updateComment').args.body, /Waiting for maintainer triage/);
 });
-test('metadata events do not close PRs; sweep makes closure decision', async () => {
+test('metadata updates do not close PRs', async () => {
   const h = harness({pr: makePr({body: ''}), previous: EXPIRED});
   h.context.payload = {action: 'edited', pull_request: makePr({body: ''})};
   await execute(h);
@@ -357,11 +509,11 @@ test('reopening gets a fresh correction period', async () => {
   const state = readState({user: {login: 'github-actions[bot]'}, body: h.writes.find(write => write.method === 'updateComment').args.body});
   assert.ok(Date.parse(state.since) > Date.parse(EXPIRED.since));
 });
-test('a late hold or head/body update prevents closure', async () => {
+test('a late hold or head/body update prevents stale writes', async () => {
   for (const changes of [{labels: [{name: config.labels.hold}]}, {head: {sha: 'b'.repeat(40)}}, {body: BODY}]) {
     const h = harness({pr: makePr({body: ''}), previous: EXPIRED, latest: makePr({body: '', ...changes})});
     await execute(h);
-    assert.equal(h.writes.some(write => write.method === 'close'), false);
+    assert.deepEqual(h.writes, []);
   }
 });
 test('hold does not make the merge status green', async () => {
@@ -374,10 +526,11 @@ test('scope exception is bound to the approved head and revoked on a push', asyn
   await execute(h);
   assert.equal(h.writes.some(write => write.method === 'removeLabel' && write.args.name === config.labels.scopeApproved), true);
 });
-test('scope exception cannot stop closure for missing acceptance evidence', async () => {
+test('scope exception never waives missing evidence and overdue PRs stay open', async () => {
   const h = harness({pr: makePr({body: '', labels: [{name: config.labels.scopeApproved}]}), previous: {...EXPIRED, scopeSha: SHA}});
   await execute(h);
-  assert.equal(h.writes.some(write => write.method === 'close'), true);
+  assert.equal(h.writes.some(write => write.method === 'close'), false);
+  assert.equal(h.writes.find(write => write.method === 'status').args.state, 'failure');
 });
 test('a compliant PR awaiting maintainer review is kept open', async () => {
   const h = harness({previous: EXPIRED});
@@ -392,6 +545,24 @@ test('external production PR passes end-to-end when a valid QA ZIP is attached',
   const h = harness({pr, fetchZip: async () => zip});
   await execute(h);
   assert.equal(h.writes.find(write => write.method === 'status').args.state, 'success');
+});
+
+test('both gates verify the report against the PR head, independently of the Gist revision', async () => {
+  for (const lintMode of ['audit', 'enforce']) {
+    for (const bad of ['none', 'head', 'checksum']) {
+      const {zip, zipSha256} = makeValidQaZip({headSha: bad === 'head' ? 'c'.repeat(40) : SHA});
+      const body = bodyWithQaReport(bad === 'checksum' ? '0'.repeat(64) : zipSha256, GIST_URL);
+      const pr = makePr({user: {login: 'external-dev'}, body});
+      const files = [{...FILES[0], filename: '.github/scripts/pr-policy.cjs'}];
+      const h = harness({pr, files, fetchZip: async url => {
+        assert.equal(url, GIST_URL);
+        return zip;
+      }});
+      h.lintMode = lintMode;
+      await execute(h);
+      assert.equal(h.writes.find(w => w.method === 'status').args.state, bad === 'none' ? 'success' : 'failure');
+    }
+  }
 });
 
 test('external production PR fails when downloaded QA ZIP has a stale head SHA', async () => {
@@ -433,14 +604,12 @@ test('pr:qa-exempt label exempts an external PR for that head and is revoked on 
   assert.equal(h2.writes.find(write => write.method === 'status').args.state, 'failure');
 });
 
-test('day-seven reminder is posted once and recorded in the persistent notice', async () => {
-  const since = new Date(Date.now() - 8 * 86400000).toISOString();
-  for (const alreadyReminded of [false, true]) {
-    const h = harness({pr: makePr({body: ''}), previous: {since, scopeSha: null, remindedAt: alreadyReminded ? since : null}});
-    await execute(h);
-    const reminders = h.writes.filter(write => write.method === 'createComment' && write.args.body.startsWith('Reminder:'));
-    assert.equal(reminders.length, alreadyReminded ? 0 : 1);
-  }
+test('day-seven reminder edits the persistent notice once', async () => {
+  const h = harness({pr: makePr({body: ''}), previous: {since: new Date(Date.now() - 8 * 86400000).toISOString()}});
+  await execute(h);
+  await execute(h);
+  assert.equal(h.writes.filter(w => w.method === 'updateComment' && w.args.body.includes('Reminder')).length, 1);
+  assert.equal(h.writes.some(w => w.method === 'createComment'), false);
 });
 test('stale label events cannot approve a newer head', async () => {
   const h = harness({pr: makePr({labels: [{name: config.labels.scopeApproved}]}), previous: EXPIRED});
@@ -463,4 +632,91 @@ test('removing a hold grants a new window even if no paused sweep ran', async ()
   await execute(h);
   const state = readState({user: {login: 'github-actions[bot]'}, body: h.writes.find(write => write.method === 'updateComment').args.body});
   assert.ok(Date.parse(state.since) > Date.parse(EXPIRED.since));
+});
+
+const lint = (pr, files = FILES, options = {}) =>
+  evaluate(makePr({changed_files: files.length, ...pr}), files, false, {lint: true, ...options});
+const brief = '## Why\nClicking twice loses the selection.\n## Summary\nKeep the selected symbol.\n## Testing\nRegression: click twice, selection now persists.';
+
+test('both formats accept a small external fix and compute scope without requiring a ZIP', () => {
+  for (const body of [brief, BODY]) {
+    const result = lint({body, user: {login: 'contributor'}});
+    assert.deepEqual(result.problems, []);
+    assert.equal(result.productionChanges, 12);
+    assert.equal(result.qaReportRequired, false);
+  }
+});
+test('standalone placeholders, empty checkboxes and stale manual proof fail for all authors', () => {
+  for (const bad of ['NO', ' _No response_', 'TODO', '```shell\nNO\n```', '- [ ]', '无', '<!-- demo -->']) {
+    assert.equal(meaningful(bad), false);
+    assert.ok(lint({body: BODY.replace('A report action loses its selected symbol.', bad)}).problems.length);
+  }
+  assert.equal(meaningful('No matches after clearing the search'), true);
+  assert.match(lint({body: BODY.replace(SHA, 'aaaaaab')}).problems.join(), /stale/);
+  assert.ok(lint({body: BODY.replace('- node --test report.test.cjs: 3 passed', 'NO')}).problems.length);
+});
+test('concise docs and test-only PRs are exempt from unrelated acceptance steps', () => {
+  assert.deepEqual(lint({title:'docs(site): fix link', body:'Fix the link. Verified the target loads.'}, [{filename:'docs/a.md'}]).problems, []);
+  assert.deepEqual(lint({title:'test(site): add coverage', body:'## Changes\nExercise invalid links.\n## Validation\nTwo tests passed.'},
+    [{filename:'tests/test_reports.py', additions: 10}]).problems, []);
+});
+test('a production fix requires a regression check or a focused test', () => {
+  const body = brief.replace('Regression:', 'Smoke:');
+  assert.match(lint({body}).problems.join(), /regression/i);
+  assert.deepEqual(lint({body}, [...FILES, {filename:'tests/test_reports.py', additions:2}]).problems, []);
+  assert.match(lint({body}, [...FILES, {filename:'tests/test_reports.py', deletions:2}]).problems.join(), /regression/i);
+});
+test('scope, UI and sensitive paths maintain independent requirements', () => {
+  assert.match(lint({body:brief}, [{...FILES[0],filename:'frontend/src/pages/Panel.tsx'}]).problems.join(), /UI/);
+  for (const path of ['frontend/pnpm-lock.yaml', 'src/modules/portfolio/position_import.py', 'src/platform/persistence/database.py',
+    'src/modules/administration/api/auth.py', 'src/modules/strategy/strategy_engine.py', '.github/workflows/ci.yml']) {
+    const files = [{...FILES[0], filename:'docs/doc.md', previous_filename:path}];
+    assert.equal(riskFor(files).high, true, path);
+    for (const login of ['TNT-Likely', 'contributor']) {
+      assert.equal(lint({user:{login}}, files).qaReportRequired, true);
+      assert.equal(lint({user:{login}}, files,{qaExemptApproved:true}).qaReportRequired, false);
+      assert.match(lint({body:brief, user:{login}}, files,{qaExemptApproved:true}).problems.join(), /recovery/);
+    }
+  }
+});
+test('a draft receives pending status, no reminders, uploads, or action labels', async () => {
+  const h = harness({pr: makePr({draft:true, body:'',user:{login:'external'}})});
+  await execute(h);
+  assert.deepEqual(h.writes.map(w => w.method), ['status']);
+  assert.equal(h.writes[0].args.state, 'pending');
+  assert.equal(nextState({draft:true,problems:['missing']}, EXPIRED).since, null);
+});
+test('new head starts a new wait and review has no deadline', () => {
+  assert.equal(nextState({head:SHA,problems:['fix']},{...EXPIRED,head:'b'.repeat(40)},NOW).since, NOW.toISOString());
+  assert.equal(nextState({head:SHA,problems:[]}, EXPIRED).since,null);
+});
+test('shadow and enforcement share the one established status and never waive a hold', async () => {
+  for (const [lintMode, hold, expected] of [['audit',false,'failure'],['enforce',false,'success'],['enforce',true,'pending']]) {
+    const h = harness({pr:makePr({body:brief,labels:hold ? [{name:'pr:hold'}] : []})});
+    h.lintMode = lintMode;
+    await execute(h);
+    const statuses = h.writes.filter(w => w.method === 'status');
+    assert.equal(statuses.length,1);
+    assert.equal(statuses[0].args.context,'PR policy');
+    assert.equal(statuses[0].args.state,expected);
+  }
+});
+
+test('enforced risk-based mode verifies real ZIPs for owner and external heads alike', async () => {
+  for (const login of ['TNT-Likely', 'external-dev']) {
+    for (const headSha of [SHA, 'b'.repeat(40)]) {
+      const {zip,zipSha256} = makeValidQaZip({headSha});
+      const files = [{...FILES[0], filename:'src/platform/persistence/migrations.py'}];
+      const h = harness({pr: makePr({user:{login},body:bodyWithQaReport(zipSha256)}), files, fetchZip: async () => zip});
+      h.lintMode = 'enforce';
+      await execute(h);
+      assert.equal(h.writes.find(w => w.method === 'status').args.state, headSha === SHA ? 'success' : 'failure');
+    }
+  }
+});
+test('untrusted report link is never repeated in an automated notice', () => {
+  const pr = makePr({user: {login:'external'}, body: bodyWithQaReport('1'.repeat(64), 'https://example.test/private-sentinel.zip')});
+  const result = evaluate(pr, FILES);
+  assert.match(result.problems.join(), /rejected external link/);
+  assert.doesNotMatch(notice(result, EXPIRED, 'policy'),/private-sentinel/);
 });

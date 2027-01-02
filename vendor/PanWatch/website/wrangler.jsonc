@@ -1,0 +1,25 @@
+{
+  "name": "panwatch-website",
+  "compatibility_date": "2026-12-31",
+  "main": "./worker.mjs",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "panwatch.beejz.com", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "METRICS",
+      "database_name": "panwatch-website-metrics",
+      "database_id": "2666f0d4-19ee-4f67-9e5e-814dd993640b"
+    }
+  ],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist",
+    "run_worker_first": true,
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "observability": { "enabled": false }
+}
