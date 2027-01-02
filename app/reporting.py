@@ -331,6 +331,79 @@ def opening_report(*, indices, close_label, minutes, opens_at, vix=None, assets=
     return text if len(text) <= 3900 else build(False)
 
 
+_AR_DAYS = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+_AR_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+
+def riyadh_day_clock(moment: datetime) -> str:
+    """``الاثنين 4 يناير، 5:30 م`` in Riyadh time."""
+    moment = moment.astimezone(RIYADH)
+    return f"{_AR_DAYS[moment.weekday()]} {moment.day} {_AR_MONTHS[moment.month - 1]}، {clock12(moment)}"
+
+
+def _quote_line(mark: str, row, unit: str = "") -> str:
+    """One aligned row: mark, name, price, move. The price sits in its own left-to-right run."""
+    change = _number(row.get("change_pct"))
+    move = "" if change is None else " بدون تغير" if abs(change) < 0.005 else f" \u2067{'▲' if change > 0 else '▼'} {abs(change):.2f}%\u2069"
+    # Direction marks keep name, price and move in this order even when the name is Latin.
+    line = f"\u200f{mark} <b>{_text(row['label'])}</b>\u200f  \u2066<code>{unit}{_number(row['price']):,.2f}</code>\u2069 {move}".rstrip()
+    return line + (f"\n     ⚠️ <i>{_text(row['note'])}</i>" if row.get("note") else "")
+
+
+def _colour(row) -> str:
+    change = _number(row.get("change_pct"))
+    return "⚪" if change is None or abs(change) < 0.005 else "🟢" if change > 0 else "🔴"
+
+
+def holiday_report(*, closed_label, opens_at, close_label, indices, vix=None, assets=(), bitcoin=None,
+                   next_hours=6, as_of=None) -> str:
+    """Weekend and holiday channel report. A row without a real, current price is left out."""
+    rule = "━━━━━━━━━━━━━━"
+    priced = lambda rows: [row for row in rows if row and _number(row.get("price"))]
+    lines = ["🌙 <b>رادار العطلات | SAS PRO</b>", f"🗓 {riyadh_day_clock(as_of or datetime.now(RIYADH))}", "",
+             f"🇺🇸 <b>السوق الأمريكي مغلق</b> — {_text(closed_label)}",
+             f"⏳ <b>الافتتاح:</b> {riyadh_day_clock(opens_at)}"]
+    shown = priced(indices)
+    if shown:
+        lines += ["", rule, "📊 <b>المؤشرات الأمريكية</b>", f"<i>{_text(close_label)}</i>"]
+        lines += [_quote_line(_colour(row), row) for row in shown]
+        reading = _closing_summary(shown)
+        if reading:
+            lines.append(f"🧭 {reading}")
+    if priced([vix]):
+        level = _number(vix["price"])
+        mark = "🟢" if level < 15 else "🟡" if level < 20 else "🟠" if level < 30 else "🔴"
+        filled = max(1, min(10, round(level / 4)))
+        lines += ["", rule, "🌡 <b>مؤشر الخوف</b>",
+                  _quote_line(mark, vix), "▰" * filled + "▱" * (10 - filled), f"📍 {_vix_reading(level)}"]
+    others = priced(assets)
+    if others or priced([bitcoin]):
+        lines += ["", rule, "🌍 <b>الأصول العالمية</b>"]
+        lines += [_quote_line(row["icon"], row, row.get("unit", "")) for row in others]
+        if priced([bitcoin]):
+            lines.append(_quote_line("🪙", bitcoin, "$"))
+            move = _number(bitcoin.get("change_6h"))
+            if move is not None:
+                strong = " ⚡ حركة قوية" if abs(move) >= 3 else ""
+                lines.append(f"     ⏱ آخر 6 ساعات: {'▲' if move > 0 else '▼' if move < 0 else '⏸'} {abs(move):.2f}%{strong}")
+    lines += ["", rule, f"🔄 التحديث القادم بعد {int(next_hours)} ساعات"]
+    return "\n".join(lines + report_footer(kind="market")[1:])
+
+
+def bitcoin_report(*, price, change_24h=None, change_6h=None, next_hours=3, as_of=None) -> str:
+    row = {"label": "البيتكوين", "price": price, "change_pct": change_24h}
+    day = _number(change_24h)
+    lines = ["🪙 <b>رصد البيتكوين | SAS PRO</b>", f"🗓 {riyadh_day_clock(as_of or datetime.now(RIYADH))}", "",
+             _quote_line(_colour(row), {**row, "change_pct": None}, "$")]
+    if day is not None:
+        lines.append(f"📆 آخر 24 ساعة: {'▲' if day > 0 else '▼' if day < 0 else '⏸'} {abs(day):.2f}%")
+    move = _number(change_6h)
+    if move is not None:
+        lines.append(f"⏱ آخر 6 ساعات: {'▲' if move > 0 else '▼' if move < 0 else '⏸'} {abs(move):.2f}%" + (" ⚡ حركة قوية" if abs(move) >= 3 else ""))
+    lines += ["", f"🔄 التحديث القادم بعد {int(next_hours)} ساعات"]
+    return "\n".join(lines + report_footer(kind="market")[1:])
+
+
 def target_hit_report(symbol, *, entry, index, target, price, next_target=None) -> str:
     lines = [f"✅ <b>تحقق الهدف {_ordinal(index)} | SAS PRO</b>", "",
              f"🏷 <b>السهم:</b> <code>{_text(str(symbol or '').upper())}</code>",
