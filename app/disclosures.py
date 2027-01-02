@@ -41,6 +41,8 @@ _ATM_END = re.compile(r"(?:\bATM\b|at[\s-]the[\s-]market|sales\s+agreement).{0,1
 _OFFER = re.compile(r"\b(?:we\s+are|the\s+company\s+is|selling\s+(?:stock|share)holders?\s+(?:are|may))\s+(?:hereby\s+)?offer", re.I)
 _PLANNED = re.compile(r"\b(?:will|expect(?:s|ed)?|anticipat(?:es|ed)|intend(?:s|ed)?|plan(?:s|ned)?|scheduled)\b", re.I)
 _DEADLINE = re.compile(r"\b(?:before|prior\s+to|no\s+later\s+than|by)\b", re.I)
+_EQUITY = re.compile(r"\bcommon\s+(?:stock|shares)\b|\bordinary\s+shares\b|american\s+depositary|pre-?funded\s+warrants", re.I)
+_DEBT = re.compile(r"\b(?:senior\s+|subordinated\s+|convertible\s+)?notes\b|\bdebentures\b|\bbonds\b", re.I)
 # A condition before the phrase means it has not happened.
 _CONDITION = re.compile(r"\b(?:if|unless|until|whether|(?-i:may)|might|could|would|should|cannot|can|no\s+assurance|no\s+guarantee|in\s+order\s+to|failure\s+to|not\s+received|have\s+not|has\s+not|had\s+not|upon\s+which|in\s+the\s+event)\b", re.I)
 _LISTING = re.compile(r"nasdaq|nyse|listing|exchange|minimum\s+bid", re.I)
@@ -142,6 +144,11 @@ def extract_events(raw: str) -> list[dict]:
         events.append({"topic": topic, "kind": kind, "day": day.isoformat() if day else None,
                        "quote": sentence[:420] + ("…" if len(sentence) > 420 else ""), **extra})
 
+    opening = " ".join(sentences[:60])
+    shares, debt = len(_EQUITY.findall(opening)), len(_DEBT.findall(opening))
+    if shares or debt:
+        events.append({"topic": "security", "kind": "equity" if shares >= debt else "debt", "day": None, "quote": None})
+
     for index, sentence in enumerate(sentences):
         days = _dates(sentence)
         if _SPLIT.search(sentence):
@@ -215,7 +222,7 @@ async def _read(filing) -> list[dict] | None:
     if raw is None:
         return None
     events = await asyncio.to_thread(extract_events, raw)
-    if _base(filing) == "6-K" and not events:
+    if _base(filing) == "6-K" and not any(event["topic"] != "security" for event in events):
         # The report itself is usually a cover page; the announcement is its first exhibit.
         folder = url.rpartition("/")[0]
         listing = await sec_filings._get_json(folder + "/index.json")
@@ -237,9 +244,37 @@ def _evidence(event) -> dict:
             "filed_text": arabic_date(event.get("filed"))}
 
 
-def _answer(key, question, answer, tone="neutral", detail="", event=None) -> dict:
+def _answer(key, question, answer, tone="neutral", detail="", event=None, *, meaning="", advice="", risk=0, reason="") -> dict:
+    """``risk`` feeds the overall reading: 1 a note, 2 caution, 3 serious on its own."""
     return {"key": key, "question": question, "answer": answer, "tone": tone, "detail": detail,
+            "meaning": meaning, "advice": advice, "risk": risk, "reason": reason,
             "evidence": _evidence(event) if event else None}
+
+
+def overall_reading(answers, complete: bool) -> dict:
+    """One caution level from the stated facts. It never says to buy or sell."""
+    flagged = sorted((item for item in answers if item["risk"] >= 2), key=lambda item: -item["risk"])
+    score = sum(item["risk"] for item in flagged)
+    reasons = [item["reason"] for item in flagged if item["reason"]]
+    advice = list(dict.fromkeys(item["advice"] for item in flagged if item["advice"]))[:3]
+    if score >= 4 or any(item["risk"] >= 3 for item in flagged):
+        level, title = "high", "مخاطر مرتفعة"
+        summary = "ظهرت في ملفات الشركة أمور تؤثر مباشرة على حملة السهم."
+        advice.insert(0, "التوصية: حذر شديد. لا تعتمد على حركة السعر وحدها، وراجع النقاط التالية قبل أي قرار.")
+    elif flagged:
+        level, title = "caution", "انتبه"
+        summary = "ظهر في ملفات الشركة أمر يستحق المراجعة."
+        advice.insert(0, "التوصية: راجع هذه النقطة قبل أي قرار.")
+    elif not complete:
+        level, title, summary = "unknown", "القراءة غير مكتملة", "تعذرت قراءة بعض الملفات، فلا نقدر نعطيك خلاصة موثوقة الآن."
+        advice = ["التوصية: أعد البحث بعد قليل، أو افتح الملفات الرسمية."]
+    else:
+        level, title = "clear", "لم تظهر مخاطر واضحة"
+        summary = "ما ظهر في الملفات المقروءة تقسيم قريب أو طرح أسهم حديث أو مخالفة إدراج قائمة أو شطب."
+        advice = ["التوصية: هذا لا يعني أن السهم فرصة. الإفصاحات وحدها لا تكفي؛ راجع التحليل والسيولة والأخبار."]
+    if flagged and not complete:
+        summary += " وبعض الملفات لم تُقرأ، فقد توجد أمور أخرى."
+    return {"level": level, "title": title, "summary": summary, "reasons": reasons, "advice": advice}
 
 
 def _split_answer(events, today, missing):
@@ -266,11 +301,15 @@ def _split_answer(events, today, missing):
     done = [row for row in rows if row["day"] <= today.isoformat()]
     history = f"ظهر في الملفات {len(done)} تقسيمات. قبله: " + "، ".join(describe(row) for row in done[1:4]) + "." if len(done) > 2 else f"قبله: {describe(done[1])}." if len(done) == 2 else ""
     if coming:
-        return _answer("split", question, "نعم، قادم في " + describe(coming[-1]), "bad", history, coming[-1])
+        return _answer("split", question, "نعم، قادم في " + describe(coming[-1]), "bad", history, coming[-1], meaning="التقسيم العكسي يجمع عدة أسهم في سهم واحد، فيرتفع السعر حسابيًا وينقص عدد أسهمك. قيمة ما تملكه لا تزيد بسببه.",
+                       advice="تأكد من تاريخ التقسيم ونسبته؛ عدد أسهمك وسعرها سيتغيران يومها.", risk=2, reason="تقسيم عكسي قادم")
     if done[0]["planned"]:
         history = ("هذا الموعد معلن مسبقًا، وما ظهر في الملفات المقروءة تأكيد التنفيذ. " + history).strip()
-    fresh = date.fromisoformat(done[0]["day"]) >= today - timedelta(days=365)
-    return _answer("split", question, ("كان مقررًا في " if done[0]["planned"] else "لا يوجد قادم. آخر تقسيم: ") + describe(done[0]), "warn" if fresh else "neutral", history, done[0])
+    many = sum(date.fromisoformat(row["day"]) >= today - timedelta(days=365) for row in done)
+    fresh = many > 0
+    return _answer("split", question, ("كان مقررًا في " if done[0]["planned"] else "لا يوجد قادم. آخر تقسيم: ") + describe(done[0]), "warn" if fresh else "neutral", history, done[0], meaning="التقسيم العكسي يجمع عدة أسهم في سهم واحد، فيرتفع السعر حسابيًا وينقص عدد أسهمك. قيمة ما تملكه لا تزيد بسببه.",
+                   advice="تكرار التقسيم العكسي يعني غالبًا أن السعر كان يهبط كل مرة؛ قارن السعر بعد كل تقسيم." if many >= 2 else "",
+                   risk=2 if many >= 2 else 1 if fresh else 0, reason=f"تقسيم عكسي متكرر: {many} مرات خلال سنة" if many > 2 else "تقسيمان عكسيان خلال سنة" if many == 2 else "")
 
 
 def _compliance_answer(events, missing):
@@ -300,13 +339,18 @@ def _compliance_answer(events, missing):
     if still_open:
         rule, row = latest(still_open)
         return _answer("compliance", question, f"إشعار مخالفة: {labels.get(rule, 'شرط إدراج')} — {when(row)}", "bad",
-                       "ما ظهر في الملفات المقروءة أن الشركة عالجت هذه المخالفة.", row)
+                       "ما ظهر في الملفات المقروءة أن الشركة عالجت هذه المخالفة.", row,
+                       meaning="البورصة نبهت الشركة أنها خالفت شرطًا للبقاء مدرجة. غالبًا تعطيها مهلة، وإذا ما عالجت الوضع قد يبدأ إجراء الشطب.",
+                       advice="افتح إشعار المخالفة وشف موعد نهاية المهلة وخطة الشركة.", risk=2, reason="مخالفة إدراج قائمة: " + labels.get(rule, "شرط إدراج"))
     if unclear:
         _, row = latest(unclear)
-        return _answer("compliance", question, f"إشعار من البورصة في {when(row)}، ووضعه الحالي غير واضح", "warn", "افتح الملف للتأكد.", row)
+        return _answer("compliance", question, f"إشعار من البورصة في {when(row)}، ووضعه الحالي غير واضح", "warn", "افتح الملف للتأكد.", row,
+                       meaning="وصل للشركة إشعار من البورصة، والنص لا يوضح هل انتهى الموضوع.",
+                       advice="افتح إشعار البورصة وتأكد هل عولج.", risk=2, reason="إشعار من البورصة وضعه غير واضح")
     rule, row = latest(closed)
     return _answer("compliance", question, f"نعم، استعادت الالتزام — {when(row)}", "good",
-                   f"الشرط: {labels[rule]}." if rule else "", row)
+                   f"الشرط: {labels[rule]}." if rule else "", row,
+                   meaning="كانت فيه مخالفة سابقة وأُغلقت. الالتزام اليوم لا يضمن استمراره إذا هبط السعر مرة ثانية.")
 
 
 def build_answers(filings, events, today: date, read: int, complete: bool) -> list[dict]:
@@ -321,19 +365,29 @@ def build_answers(filings, events, today: date, read: int, complete: bool) -> li
     prospectus = latest(365, lambda row: _base(row) in _PROSPECTUS)
     ended = max((e for e in events if e["topic"] == "atm"), key=lambda e: e["day"] or e["filed"], default=None)
     note = f"برنامج البيع التدريجي في السوق (ATM) أُنهي في {arabic_date(ended['day'])}." if ended and ended["day"] and ended["day"] <= today.isoformat() else ""
+    question = "هل فيه طرح أسهم أو أوراق مالية؟"
     if prospectus:
         recent = prospectus["filed"] >= since(60)
-        stated = next((e for e in events if e["topic"] == "offer" and e["source"] == prospectus["url"]), None)
-        answers.append(_answer("offering", "هل فيه طرح أسهم؟", ("نشرة طرح حديثة — " if recent else "آخر نشرة طرح — ") + arabic_date(prospectus["filed"]),
-                               "bad" if recent else "warn", note, stated or prospectus))
+        mine = [e for e in events if e["source"] == prospectus["url"]]
+        stated = next((e for e in mine if e["topic"] == "offer"), None)
+        kind = next((e["kind"] for e in mine if e["topic"] == "security"), None)
+        label = {"equity": "نشرة طرح أسهم", "debt": "نشرة طرح سندات أو ديون"}.get(kind, "نشرة طرح لم يتضح نوعها")
+        answers.append(_answer(
+            "offering", question, f"{label} — {arabic_date(prospectus['filed'])}",
+            "neutral" if kind == "debt" else "bad" if recent and kind == "equity" else "warn", note, stated or prospectus,
+            meaning={"equity": "الشركة أو مساهمون فيها يبيعون أسهمًا. إذا كانت أسهمًا جديدة يزيد العدد وتقل حصة كل سهم، وقد يضغط ذلك على السعر.",
+                     "debt": "الشركة تقترض من المستثمرين. هذا لا يزيد عدد الأسهم مباشرة، إلا إذا كانت السندات قابلة للتحويل."}.get(kind, "نوع النموذج يدل على طرح، لكن النص لم يوضح هل هو أسهم أم ديون."),
+            advice="افتح نشرة الطرح وشف سعر الطرح وعدد الأسهم وحقوق الشراء المرفقة (Warrants)، وقارن سعر الطرح بالسعر الحالي." if recent and kind != "debt" else "",
+            risk=2 if recent and kind == "equity" else 1 if recent and kind is None else 0, reason="طرح أسهم حديث" if kind == "equity" else ""))
     else:
-        answers.append(_answer("offering", "هل فيه طرح أسهم؟", "لا توجد نشرة طرح خلال سنة", "good", note))
+        answers.append(_answer("offering", question, "لا توجد نشرة طرح خلال سنة", "good", note))
 
     registration = latest(1095, lambda row: _base(row) in _REGISTRATION)
     if registration:
         effect = latest(1095, lambda row: row["form"] == "EFFECT" and row["filed"] >= registration["filed"])
         answers.append(_answer("registration", "هل سجّلت الشركة أوراقًا للبيع مستقبلًا؟", f"نعم، نموذج \u2066{registration['form']}\u2069 — {arabic_date(registration['filed'])}", "warn",
-                               f"ظهر إشعار نفاذ في {arabic_date(effect['filed'])}." if effect else "ما ظهر إشعار نفاذ بعد هذا التسجيل.", registration))
+                               f"ظهر إشعار نفاذ في {arabic_date(effect['filed'])}." if effect else "ما ظهر إشعار نفاذ بعد هذا التسجيل.", registration,
+                               meaning="التسجيل يسمح للشركة ببيع أوراق لاحقًا عند نفاذه. وجوده لا يعني أن البيع حصل.", risk=1))
     else:
         answers.append(_answer("registration", "هل سجّلت الشركة أوراقًا للبيع مستقبلًا؟", "لا يوجد تسجيل خلال 3 سنوات", "good"))
 
@@ -345,10 +399,14 @@ def build_answers(filings, events, today: date, read: int, complete: bool) -> li
     solved = [e for e in events if e["topic"] == "compliance" and e["kind"] == "regained"]
     if removal:
         answers.append(_answer("delisting", "هل فيه قرار شطب؟", f"إشعار إلغاء إدراج — {arabic_date(removal['filed'])}", "bad",
-                               "قد يخص نوعًا واحدًا من أوراق الشركة؛ افتح الملف للتأكد.", removal))
+                               "قد يخص نوعًا واحدًا من أوراق الشركة؛ افتح الملف للتأكد.", removal,
+                               meaning="هذا النموذج يبدأ إلغاء إدراج ورقة مالية من البورصة. قد يكون السهم نفسه، أو سندات أو حقوق شراء (Warrants) فقط.",
+                               advice="افتح نموذج الإلغاء وتأكد أي ورقة يقصد.", risk=3, reason="إشعار إلغاء إدراج"))
     elif decided and not any((e["day"] or e["filed"]) >= (decided["day"] or decided["filed"]) for e in solved):
         answers.append(_answer("delisting", "هل فيه قرار شطب؟", f"البورصة قررت الشطب — {arabic_date(decided['day'] or decided['filed'])}", "bad",
-                               "قد تكون الشركة طلبت استئنافًا؛ راجع الملف.", decided))
+                               "قد تكون الشركة طلبت استئنافًا؛ راجع الملف.", decided,
+                               meaning="إذا نُفذ الشطب ينتقل السهم غالبًا إلى السوق الثانوي (OTC)، وتقل سيولته ويصعب بيعه.",
+                               advice="تأكد هل طلبت الشركة جلسة استئناف وموعدها.", risk=3, reason="البورصة قررت الشطب"))
     else:
         answers.append(_answer("delisting", "هل فيه قرار شطب؟", "لم يظهر", "good" if complete else "neutral", missing))
 
@@ -356,13 +414,18 @@ def build_answers(filings, events, today: date, read: int, complete: bool) -> li
         return lambda row: _base(row) == "8-K" and set(items) & set(row["items"])
 
     alarm = latest(365, has({"1.03", "4.02"})) or latest(180, lambda row: _base(row) in {"NT 10-Q", "NT 10-K"})
-    answers.append(_answer("alarm", "هل فيه إفلاس أو تأخر أو خطأ في القوائم المالية؟", f"{filing_row(alarm)['label']} — {arabic_date(alarm['filed'])}", "bad", "", alarm)
+    answers.append(_answer("alarm", "هل فيه إفلاس أو تأخر أو خطأ في القوائم المالية؟", f"{filing_row(alarm)['label']} — {arabic_date(alarm['filed'])}", "bad", "", alarm,
+                           meaning="تأخر التقرير يعني أن الأرقام الحديثة غير متاحة بعد، وقد يؤدي لمخالفة إدراج." if _base(alarm).startswith("NT")
+                           else "هذا من أخطر الإفصاحات؛ قد يمس حقوق المساهمين أو صحة الأرقام المعلنة سابقًا.",
+                           advice="اقرأ سبب التأخر في النموذج." if _base(alarm).startswith("NT") else "اقرأ الملف كاملًا قبل أي قرار.",
+                           risk=2 if _base(alarm).startswith("NT") else 3, reason=filing_row(alarm)["label"])
                    if alarm else _answer("alarm", "هل فيه إفلاس أو تأخر أو خطأ في القوائم المالية؟", "لا يوجد نموذج بذلك خلال المدة الأخيرة", "good",
                                          "الشركات الأجنبية لا تستخدم كل هذه النماذج." if any(_base(r) == "6-K" for r in filings[:40]) else ""))
 
     change = latest(365, has({"5.02", "4.01"}))
     if change:
-        answers.append(_answer("management", "هل تغيّرت الإدارة أو المراجع؟", f"{filing_row(change)['label']} — {arabic_date(change['filed'])}", "warn", "", change))
+        answers.append(_answer("management", "هل تغيّرت الإدارة أو المراجع؟", f"{filing_row(change)['label']} — {arabic_date(change['filed'])}", "warn", "", change,
+                               meaning="قد يكون تغييرًا عاديًا. السبب المكتوب في الملف هو الذي يوضح أهميته.", risk=1))
     report = latest(500, lambda row: _base(row) in _PERIODIC)
     answers.append(_answer("report", "ما آخر تقرير مالي؟", f"{filing_row(report)['label']} — {arabic_date(report['filed'])}" if report else "لم يظهر خلال 500 يوم",
                            "neutral" if report else "warn", "", report))
@@ -373,7 +436,7 @@ async def _company(symbol: str) -> dict:
     filings = await sec_filings._filings(symbol)
     result = {"symbol": symbol, "name": sec_filings.company_name(symbol), "available": filings is not None, "complete": True,
               "source": "SEC EDGAR", "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "answers": [], "filings": [], "documents_read": 0, "latest_filing": None}
+              "answers": [], "overall": None, "filings": [], "documents_read": 0, "latest_filing": None}
     if filings is None:
         return result
     today, started, events, read = sec_filings._today(), time.monotonic(), [], 0
@@ -389,6 +452,7 @@ async def _company(symbol: str) -> dict:
         latest_filing=arabic_date(filings[0]["filed"]) if filings else None,
         answers=build_answers(filings, events, today, read, result["complete"]),
     )
+    result["overall"] = overall_reading(result["answers"], result["complete"])
     if result["complete"]:
         _results[symbol] = (time.monotonic(), result)
         while len(_results) > 300:

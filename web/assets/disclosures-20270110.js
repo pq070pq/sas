@@ -15,6 +15,7 @@
     mark.setAttribute('aria-hidden','true');
     main.append(el('span','dcl-question',item.question),el('b','',item.answer));
     if(item.detail)main.append(el('p','',item.detail));
+    if(item.meaning){const why=el('p','dcl-meaning');why.append(el('strong','','وش يعني؟ '),item.meaning);main.append(why);}
     const proof=item.evidence;
     if(proof?.url){
       const more=el('details'),link=secLink(proof.url,'افتح الملف الرسمي في SEC');
@@ -24,6 +25,14 @@
       main.append(more);
     }
     row.append(mark,main);return row;
+  }
+  function overall(o){
+    const box=el('section','dcl-overall is-'+(['high','caution','clear'].includes(o.level)?o.level:'unknown'));
+    box.append(el('b','',o.title),el('p','',o.summary));
+    const list=(title,rows)=>{if(!rows?.length)return;const ul=el('ul');ul.append(...rows.map(x=>el('li','',x)));if(title)box.append(el('strong','',title));box.append(ul);};
+    list('الأسباب',o.reasons);
+    if(o.advice?.length){box.append(el('p','dcl-advice',o.advice[0]));list('',o.advice.slice(1));}
+    return box;
   }
   function files(){
     const box=$('dclFiles');if(!box||!current)return;
@@ -60,8 +69,9 @@
     const chips=el('div','dcl-groups');chips.setAttribute('role','group');chips.setAttribute('aria-label','نوع الملف');
     for(const [id,label] of GROUPS){if(id!=='all'&&!d.filings.some(x=>x.group===id))continue;const b=el('button','',label);b.type='button';b.dataset.dclGroup=id;b.onclick=()=>{group=id;shown=12;files();};chips.append(b);}
     const box=el('div');box.id='dclFiles';
+    if(d.overall)parts.push(overall(d.overall));
     parts.push(list,el('h4','','ملفات الشركة'),chips,box,
-      el('p','ins-note','المصدر: SEC EDGAR، السجل الرسمي لهيئة الأوراق المالية الأمريكية. قرأنا نص '+d.documents_read+' ملف حديث. «لم يظهر» تعني أنه غير موجود فيما قرأناه، ولا تؤكد عدم حدوثه. ليست توصية بيع أو شراء.'));
+      el('p','ins-note','المصدر: SEC EDGAR، السجل الرسمي لهيئة الأوراق المالية الأمريكية. قرأنا نص '+d.documents_read+' ملف حديث. «لم يظهر» تعني أنه غير موجود فيما قرأناه، ولا تؤكد عدم حدوثه. الخلاصة مستوى حذر مبني على الإفصاحات فقط، وليست توصية بيع أو شراء.'));
     $('dclResult').replaceChildren(...parts);files();void insiders(d.symbol);
   }
   async function search(query){

@@ -65,6 +65,27 @@ class DisclosureAnswerTests(unittest.TestCase):
         self.assertEqual(answers("<p>On December 23, 2026, the Nasdaq Staff notified the Company that the Staff had determined to delist the Company's securities unless the Company timely requests a hearing.</p>")["delisting"]["tone"], "bad")
         self.assertEqual(answers("<p>On May 5, 2026, the Company received a letter from Nasdaq stating that it failed to meet the minimum bid price requirement.</p>")["compliance"]["tone"], "bad")
 
+    def test_overall_reading_follows_the_facts_and_never_says_buy_or_sell(self):
+        read = lambda text, complete=True, **kw: disclosures.overall_reading(list(answers(text, **kw).values()), complete)
+        high = read(PROSPECTUS)
+        self.assertEqual(high["level"], "high")
+        self.assertIn("طرح أسهم حديث", high["reasons"])
+        self.assertIn("تقسيم عكسي متكرر: 3 مرات خلال سنة", high["reasons"])
+        quiet = [row("10-K", "2026-11-01", "a")]
+        self.assertEqual(read("<p>Nothing of note happened during this period.</p>", filings=quiet)["level"], "clear")
+        self.assertEqual(read("<p>Nothing of note happened during this period.</p>", False, filings=quiet)["level"], "unknown")
+        notice = "<p>On December 1, 2026, the Company received a letter from Nasdaq stating that it failed to meet the minimum bid price requirement.</p>"
+        self.assertEqual(read(notice, filings=[row("8-K", "2026-12-03", "a", ["3.01"])])["level"], "caution")
+        for reading in (high, read(notice)):
+            text = " ".join([reading["summary"], *reading["advice"]])
+            self.assertNotRegex(text, r"اشتر|بع السهم|ادخل|ننصح بال")
+
+    def test_debt_offering_is_not_called_a_share_sale(self):
+        text = "<p>We are offering $500,000,000 of our 4.5% senior notes due 2036. The notes will bear interest. The notes are unsecured.</p>"
+        offering = answers(text)["offering"]
+        self.assertIn("سندات", offering["answer"])
+        self.assertEqual(offering["risk"], 0)
+
     def test_future_split_is_upcoming(self):
         text = "<p>The 1-for-20 reverse stock split will become effective on January 11, 2027 at 12:01 a.m.</p>"
         self.assertIn("قادم في 11 يناير 2027 (1 مقابل 20", answers(text)["split"]["answer"])
@@ -76,7 +97,7 @@ class DisclosureAnswerTests(unittest.TestCase):
             "<p>The Company may receive a deficiency letter from Nasdaq and could be delisted. Nasdaq may determine to delist our shares.</p>",
             "<p>The Company has until June 1, 2027 to regain compliance with the Nasdaq minimum bid price requirement.</p>",
         ):
-            self.assertEqual(disclosures.extract_events(text), [], text)
+            self.assertEqual([e for e in disclosures.extract_events(text) if e["topic"] != "security"], [], text)
 
     def test_new_deficiency_after_an_old_recovery_is_open(self):
         text = PROSPECTUS + "<p>On December 30, 2026, the Company received a deficiency notification letter from Nasdaq due to non-compliance with the minimum bid price requirement.</p>"

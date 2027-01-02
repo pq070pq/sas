@@ -410,3 +410,9 @@ html body,html body .app,html body #terminalPage{transform:none!important;filter
 .dcl-wait i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--lk-line) 35%,var(--lk-gold) 50%,var(--lk-line) 65%) 0/300% 100%}
 @media(prefers-reduced-motion:no-preference){.dcl-wait i{animation:dcl-wait 1.6s linear infinite}}
 @keyframes dcl-wait{from{background-position:100% 0}to{background-position:0 0}}
+.dcl-overall{margin:14px 0 4px;padding:16px;border-radius:14px;background:var(--lk-raise)}
+.dcl-overall>b{display:block;font-size:21px}.dcl-overall.is-high>b{color:var(--lk-down)}.dcl-overall.is-caution>b{color:var(--lk-gold)}.dcl-overall.is-clear>b{color:var(--lk-up)}
+.dcl-overall p{margin:5px 0 0;font-size:14.5px;line-height:1.8}.dcl-overall strong{display:block;margin-top:12px;font-size:13.5px;color:var(--lk-soft)}
+.dcl-overall ul{margin:4px 0 0;padding-inline-start:20px;font-size:14.5px;line-height:1.9}
+.dcl-overall .dcl-advice{margin-top:14px;padding-top:12px;border-top:1px solid var(--lk-line);font-weight:700}
+.dcl-answer .dcl-meaning{color:var(--lk-text)}.dcl-meaning strong{color:var(--lk-gold)}
