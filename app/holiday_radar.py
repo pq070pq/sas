@@ -1,204 +1,73 @@
 import asyncio
+import json
+import logging
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 import httpx
 
 from .config import settings
-from .market import macro_quote
-from .market_calendar import market_status
+from .db import SessionLocal
+from .market import _index_date_note, _index_is_current, _last_completed_session, _xaus_index_quote, macro_quote
+from .market_calendar import market_status, next_regular_open
+from .reporting import bitcoin_report, holiday_report
 from .telegram import send_message
-from .binance_spot import quote as binance_quote
-from .reporting import report_asset_header, report_footer, riyadh_timestamp
 
-RIYADH = ZoneInfo("Asia/Riyadh")
+logger = logging.getLogger(__name__)
 
-_last_snapshot_at = None
-_btc_previous_snapshot_price = None
-_btc_last_sent_at = None
-
-# أثناء إغلاق السوق نعرض المؤشرات الثلاثة + بيتكوين + الذهب.
-MACRO = [
-    ("IXIC", "📊 Nasdaq"),
-    ("SPX", "📊 S&P 500"),
-    ("DJI", "📊 Dow Jones Industrial"),
-    ("XAU/USD", "🥇 الذهب"),
-]
-
-HOLIDAY_INTERVAL_MINUTES = 360  # 6 ساعات
-BTC_HOLIDAY_INTERVAL_MINUTES = 180  # بيتكوين مستقل كل 3 ساعات
+HOLIDAY_INTERVAL_MINUTES = 360
+BTC_HOLIDAY_INTERVAL_MINUTES = 180
+_INDICES = (("SPX", "S&P 500"), ("IXIC", "ناسداك"), ("DJI", "داو جونز"))
 
 
-def _fmt_price(value):
-    if value is None:
-        return "—"
+async def last_sent(key: str) -> datetime | None:
+    """When a holiday message last went out. Stored, so a restart does not send it again."""
+    from .subscriptions import setting_get
+    async with SessionLocal() as db:
+        value = await setting_get(db, key)
     try:
-        n = float(value)
-        return f"{n:,.2f}"
-    except Exception:
-        return str(value)
+        moment = datetime.fromisoformat(str(value))
+        return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 
-def _fmt_pct(value):
-    if value is None:
-        return "—"
+async def mark_sent(now: datetime, *keys: str) -> None:
+    from .subscriptions import setting_set
+    async with SessionLocal() as db:
+        for key in keys:
+            await setting_set(db, key, now.isoformat())
+        await db.commit()
+
+
+async def due(key: str, minutes: int, now: datetime) -> bool:
+    previous = await last_sent(key)
+    # One minute of slack, so a cycle that starts slightly early does not wait for the next one.
+    return previous is None or (now - previous).total_seconds() >= minutes * 60 - 60
+
+
+async def remembered(key: str) -> list[str]:
+    from .subscriptions import setting_get
+    async with SessionLocal() as db:
+        value = await setting_get(db, key)
     try:
-        return f"{float(value):+.2f}%"
-    except Exception:
-        return str(value)
+        rows = json.loads(value or "[]")
+        return [str(x) for x in rows] if isinstance(rows, list) else []
+    except ValueError:
+        return []
 
 
-def _valid_price(value):
+async def remember(key: str, rows: list[str]) -> None:
+    from .subscriptions import setting_set
+    async with SessionLocal() as db:
+        await setting_set(db, key, json.dumps(rows[-200:]))
+        await db.commit()
+
+
+def _valid_price(value) -> bool:
     try:
         return value is not None and float(value) > 0
-    except Exception:
+    except (TypeError, ValueError):
         return False
-
-
-async def _public_holiday_fallback(symbol: str):
-    """مصادر مستقلة عن Twelve Data للرادار أثناء العطلة/نهاية الأسبوع.
-
-    الهدف هنا أن لا تصبح رسالة Holiday Radar فارغة بسبب نفاد حصة
-    Twelve Data أو فشل مزود واحد.
-    """
-    try:
-        headers = {"User-Agent": "Mozilla/5.0 SAS-PRO/2.1"}
-
-        # الذهب: XAUS مصدر عام مخصص للـ XAU/USD، بلا مفتاح API.
-        if symbol == "XAU/USD":
-            async with httpx.AsyncClient(timeout=10, follow_redirects=True, headers=headers) as client:
-                # كسر كاش الوسيط حتى لا نعرض سعر ذهب قديمًا.
-                fresh = int(datetime.now(timezone.utc).timestamp())
-                r = await client.get(
-                    f"https://xaus.com/api/v1/spot?compact=1&fresh={fresh}"
-                )
-                if r.status_code < 400:
-                    d = r.json()
-                    price = d.get("spot_usd_oz")
-                    state = d.get("data_state") or {}
-                    price_as_of = d.get("price_as_of") or d.get("updated_at")
-                    # لا نعرض سعرًا قديمًا على أنه سعر لحظي.
-                    stale_age = state.get("age_seconds")
-                    if (
-                        _valid_price(price)
-                        and state.get("status") in (None, "fresh")
-                        and (stale_age is None or float(stale_age) <= 900)
-                    ):
-                        return {
-                            "symbol": symbol,
-                            "price": round(float(price), 2),
-                            "change_pct": None,
-                            "source": "XAUS Public",
-                            "is_extended_hours": False,
-                            "datetime": price_as_of,
-                        }
-
-        # مؤشرات الأسهم: Stooq مستقل عن حصص مزودي API المدفوعة.
-        mapped = {
-            "SPX": "^spx",
-            "IXIC": "^ndq",
-            "DJI": "^dji",
-        }.get(symbol)
-        if mapped:
-            async with httpx.AsyncClient(timeout=12, follow_redirects=True, headers=headers) as client:
-                r = await client.get(
-                    "https://stooq.com/q/d/l/",
-                    params={"s": mapped, "i": "d"},
-                )
-                if r.status_code < 400:
-                    import csv
-                    import io
-
-                    rows = list(csv.DictReader(io.StringIO(r.text)))
-                    valid = []
-                    for row in rows:
-                        try:
-                            close = float(row.get("Close"))
-                            if close > 0:
-                                valid.append((row.get("Date"), close))
-                        except Exception:
-                            continue
-
-                    if valid:
-                        latest_date, latest = valid[-1]
-                        previous = valid[-2][1] if len(valid) > 1 else None
-                        change_pct = (
-                            ((latest - previous) / previous) * 100
-                            if previous
-                            else None
-                        )
-                        return {
-                            "symbol": symbol,
-                            "price": latest,
-                            "change_pct": change_pct,
-                            "source": "Stooq Last Close",
-                            "is_extended_hours": False,
-                            "datetime": latest_date,
-                        }
-    except Exception:
-        return None
-
-    return None
-
-
-async def _nasdaq_index_fallback(symbol: str):
-    """Official Nasdaq public web API fallback for US benchmark indices.
-
-    This is used for the holiday/weekend radar when configured market-data
-    providers or Stooq/FRED are unavailable. It does not use Yahoo Finance.
-    """
-    mapped = {
-        "IXIC": "COMP",
-        "SPX": "SPX",
-        "DJI": "INDU",
-    }.get(symbol)
-    if not mapped:
-        return None
-
-    headers = {
-        "Accept": "application/json, text/plain, */*",
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/138 Safari/537.36 SAS-PRO/2.1",
-        "Referer": "https://www.nasdaq.com/",
-        "Origin": "https://www.nasdaq.com",
-    }
-    try:
-        async with httpx.AsyncClient(timeout=8, follow_redirects=True, headers=headers) as client:
-            r = await client.get(
-                f"https://api.nasdaq.com/api/quote/{mapped}/info",
-                params={"assetclass": "index"},
-            )
-            if r.status_code >= 400:
-                return None
-            payload = r.json()
-            data = payload.get("data") if isinstance(payload, dict) else None
-            primary = data.get("primaryData") if isinstance(data, dict) else None
-            if not isinstance(primary, dict):
-                return None
-
-            raw_price = primary.get("lastSalePrice") or primary.get("lastSale")
-            if isinstance(raw_price, str):
-                raw_price = raw_price.replace("$", "").replace(",", "").strip()
-            if not _valid_price(raw_price):
-                return None
-
-            change_pct = primary.get("percentageChange")
-            if isinstance(change_pct, str):
-                change_pct = change_pct.replace("%", "").replace(",", "").strip()
-                try:
-                    change_pct = float(change_pct)
-                except ValueError:
-                    change_pct = None
-
-            return {
-                "symbol": symbol,
-                "price": float(raw_price),
-                "change_pct": change_pct,
-                "source": "Nasdaq Public",
-                "is_extended_hours": False,
-                "datetime": data.get("lastTradeTimestamp") or primary.get("lastTradeTimestamp"),
-            }
-    except Exception:
-        return None
 
 
 async def _btc_6h_change():
@@ -223,256 +92,107 @@ async def _btc_6h_change():
         return None
 
 
-def _btc_move_line(current_price, previous_price):
-    if current_price is None or previous_price in (None, 0):
-        return "⏱️ <b>آخر 6 ساعات:</b> قيد المقارنة"
-
-    move = ((current_price - previous_price) / previous_price) * 100
-    if move > 0:
-        arrow = "⚡📈" if move >= 3 else "↗️"
-        label = "صعود قوي" if move >= 3 else "صعود"
-    elif move < 0:
-        arrow = "⚡📉" if abs(move) >= 3 else "↘️"
-        label = "هبوط قوي" if abs(move) >= 3 else "هبوط"
-    else:
-        arrow = "➡️"
-        label = "مستقر"
-
-    return f"⏱️ <b>آخر 6 ساعات:</b> {arrow} <b>{move:+.2f}%</b> — {label}"
+def _closed() -> bool:
+    status = market_status()
+    return bool(status["holiday"] or status["session"] == "weekend")
 
 
-async def holiday_snapshot():
-    rows = []
-    for symbol, label in MACRO:
-        try:
-            # BTC/USDT يتغذى مباشرة من Binance Spot بدل خلطه مع مزودي الأسهم.
-            if symbol == "BTC/USD":
-                try:
-                    q = await binance_quote("BTCUSDT")
-                except Exception:
-                    q = None
-            else:
-                q = await _public_holiday_fallback(symbol)
-            if not q or not _valid_price(q.get("price")):
-                q = await _nasdaq_index_fallback(symbol)
-            if not q or not _valid_price(q.get("price")):
-                q = await macro_quote(symbol)
-
-            if not q:
-                q = {"price": None, "change_pct": None, "source": "unavailable"}
-
-            rows.append((label, q))
-        except Exception:
-            rows.append(
-                (
-                    label,
-                    {
-                        "price": None,
-                        "change_pct": None,
-                        "source": "unavailable",
-                    },
-                )
-            )
-    return rows
+async def _read(source, *args) -> dict:
+    try:
+        return await asyncio.wait_for(source(*args), timeout=45) or {}
+    except Exception as exc:
+        logger.info("HOLIDAY_QUOTE_FAILED args=%s error=%s", args, type(exc).__name__)
+        return {}
 
 
-async def publish_market_update(reason: str = "تحديث السوق عبر مصادر بديلة"):
-    """Send a fallback market/news update without consuming Twelve Data when quota is exhausted."""
-    if not settings.telegram_channel_id or not settings.telegram_bot_token:
-        return {"sent": False, "reason": "Telegram not configured"}
+def _index_row(label: str, quote: dict) -> dict:
+    row = {"label": label, "price": quote.get("price"), "change_pct": quote.get("change_pct"), "note": None}
+    if _valid_price(row["price"]) and not _index_is_current(quote):
+        row["note"] = _index_date_note(quote) or "تاريخ هذا الرقم غير متوفر"
+    return row
 
-    rows = await holiday_snapshot()
-    news = []
-    if settings.finnhub_api_key:
-        try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                r = await client.get(
-                    "https://finnhub.io/api/v1/news",
-                    params={"category": "general", "token": settings.finnhub_api_key},
-                )
-                if r.status_code < 400:
-                    news = r.json()[:5]
-        except Exception:
-            news = []
 
-    lines = report_asset_header("تحديث السوق والأخبار", as_of=riyadh_timestamp())
-    lines += ["", "ℹ️ <b>تحديث عبر مصادر بديلة</b>", "", "📊 <b>مؤشرات السوق</b>"]
-    for label, q in rows:
-        if not _valid_price(q.get("price")):
-            continue
-        change = q.get("change_pct")
-        change_text = f" ({_fmt_pct(change)})" if change is not None else ""
-        lines.append(f"{label}: <b>{_fmt_price(q.get('price'))}</b>{change_text}")
-
-    lines += ["", "📰 <b>آخر مستجدات السوق</b>"]
-    if news:
-        for item in news:
-            headline = str(item.get("headline") or "").strip()
-            source = str(item.get("source") or "").strip()
-            if headline:
-                lines.append(f"• {headline}" + (f" — {source}" if source else ""))
-    else:
-        lines.append("• لا تتوفر أخبار من مصدر الأخبار الاحتياطي حاليًا.")
-
-    lines += report_footer(kind="market")
-    await send_message(settings.telegram_channel_id, "\n".join(lines))
+async def holiday_snapshot() -> dict:
+    """Indices, VIX, gold, oil, the dollar and bitcoin from the app's own sources."""
+    symbols = [symbol for symbol, _ in _INDICES] + ["VIX", "XAU/USD", "BTC/USD"]
+    quotes = await asyncio.gather(
+        *(_read(macro_quote, symbol) for symbol in symbols), _read(_xaus_index_quote, "WTI"),
+        _read(_xaus_index_quote, "DXY"), _read(lambda: _wrap(_btc_6h_change())),
+    )
+    *known, oil, dollar, six_hours = quotes
+    by_symbol = dict(zip(symbols, known))
+    assets = [{"icon": "🥇", "unit": "$", "label": "الذهب", **_plain(by_symbol["XAU/USD"])}]
+    # These two have no dated note of their own, so an older value is dropped rather than shown.
+    for icon, unit, label, quote in (("🛢", "$", "النفط WTI", oil), ("💵", "", "مؤشر الدولار", dollar)):
+        if _index_is_current(quote):
+            assets.append({"icon": icon, "unit": unit, "label": label, **_plain(quote)})
     return {
-        "sent": True,
-        "assets": ["NASDAQ", "SP500", "DOW", "BTC", "GOLD"],
-        "news": len(news),
+        "indices": [_index_row(label, by_symbol[symbol]) for symbol, label in _INDICES],
+        "vix": _index_row("VIX", by_symbol["VIX"]),
+        "assets": assets,
+        "bitcoin": {"label": "البيتكوين", **_plain(by_symbol["BTC/USD"]), "change_6h": six_hours.get("value")},
     }
 
 
-async def publish_btc_holiday_update():
-    """رصد بيتكوين مستقل عن تقرير مؤشرات السوق والأخبار أثناء الإجازة."""
-    global _btc_last_sent_at, _btc_previous_snapshot_price
-    if not settings.telegram_channel_id or not settings.telegram_bot_token:
-        return {"sent": False, "reason": "Telegram not configured"}
-    status = market_status()
-    if not status["holiday"] and status["session"] != "weekend":
-        return {"sent": False, "reason": "stock market is open"}
-    now = datetime.now(timezone.utc)
-    if _btc_last_sent_at is not None and (now - _btc_last_sent_at).total_seconds() < BTC_HOLIDAY_INTERVAL_MINUTES * 60:
-        return {"sent": False, "reason": "btc interval not reached"}
-    try:
-        q = await binance_quote("BTCUSDT")
-        if not q or not _valid_price(q.get("price")):
-            return {"sent": False, "reason": "no real BTC price available"}
-        price = float(q["price"])
-        change_6h = await _btc_6h_change()
-        if change_6h is None and _btc_previous_snapshot_price not in (None, 0):
-            change_6h = ((price - _btc_previous_snapshot_price) / _btc_previous_snapshot_price) * 100
-        lines = report_asset_header("رصد بيتكوين", as_of=riyadh_timestamp())
-        lines += [
-            f"💵 <b>السعر الحالي:</b> ${_fmt_price(price)}",
-            *([f"📈 <b>التغير خلال 6 ساعات:</b> {_fmt_pct(change_6h)}"] if change_6h is not None else []),
-            _btc_move_line(price, _btc_previous_snapshot_price),
-        ]
-        lines += report_footer(kind="market")
-        await send_message(settings.telegram_channel_id, "\n".join(lines))
-        _btc_last_sent_at = now
-        _btc_previous_snapshot_price = price
-        return {"sent": True, "asset": "BTC"}
-    except Exception as exc:
-        return {"sent": False, "reason": f"BTC holiday radar failed: {exc}"}
+def _plain(quote: dict) -> dict:
+    return {"price": quote.get("price"), "change_pct": quote.get("change_pct")}
+
+
+async def _wrap(awaitable) -> dict:
+    return {"value": await awaitable}
+
 
 async def publish_holiday_radar():
-    """تحديث العطلة كل 6 ساعات مع قياس حركة بيتكوين بين التحديثين."""
-    global _last_snapshot_at, _btc_previous_snapshot_price
-
+    """Every six hours while the market is closed for a weekend or a holiday."""
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
-        return {"sent": False, "reason": "Telegram channel/bot is not configured"}
-
-    status = market_status()
-    if not status["holiday"] and status["session"] != "weekend":
-        return {"sent": False, "reason": "Stock radar session is available"}
-
+        return {"sent": False, "reason": "telegram_not_configured"}
+    if not _closed():
+        return {"sent": False, "reason": "market_session_available"}
     now = datetime.now(timezone.utc)
-    interval = HOLIDAY_INTERVAL_MINUTES * 60
-
-    if _last_snapshot_at is not None:
-        elapsed = (now - _last_snapshot_at).total_seconds()
-        if elapsed < interval:
-            return {"sent": False, "reason": "holiday snapshot interval not reached"}
-
     try:
-        rows = await holiday_snapshot()
-        btc = next((q for label, q in rows if label == "₿ بيتكوين"), None)
-        btc_price = None
-        if btc and btc.get("price") is not None:
-            try:
-                btc_price = float(btc["price"])
-            except Exception:
-                btc_price = None
-
-        # صباح الاثنين بتوقيت الرياض قد يكون الأحد ليلًا بتوقيت نيويورك،
-        # لذلك يظهر التقرير كـ "قبل الافتتاح" بدل "نهاية الأسبوع".
-        riyadh_now = datetime.now(RIYADH)
-        if status["holiday"]:
-            period = "عطلة السوق"
-        elif riyadh_now.weekday() == 0:
-            period = "قبل الافتتاح"
-        else:
-            period = "نهاية الأسبوع"
-        lines = report_asset_header("رادار العطلات • الأسواق والأصول", as_of=riyadh_timestamp())
-        lines += [
-            f"🇺🇸 <b>وضع السوق:</b> {period}",
-            "",
-            "📡 <b>الأسعار الحالية / آخر إغلاق</b> ✅",
-            "",
-        ]
-
-        # المؤشرات والذهب: نعرض فقط الأسعار الحقيقية المتاحة.
-        valid_non_btc = [
-            (label, q) for label, q in rows
-            if label != "₿ بيتكوين" and _valid_price(q.get("price"))
-        ]
-        if valid_non_btc:
-            lines += ["📊 <b>مؤشرات السوق — آخر إغلاق</b>", ""]
-            for label, q in valid_non_btc:
-                price = _fmt_price(q.get("price"))
-                change = _fmt_pct(q.get("change_pct"))
-                source = str(q.get("source") or "")
-                suffix = " • إغلاق أخير" if "Last Close" in source else ""
-
-                if label == "🥇 الذهب":
-                    display_label = "🔸 <b>Gold</b>"
-                    price_text = "$" + price
-                elif label == "📊 Dow Jones Industrial":
-                    display_label = "📊 <b>Dow Jones</b>"
-                    price_text = price
-                else:
-                    display_label = label
-                    price_text = price
-
-                change_text = f" ({change})" if q.get("change_pct") is not None else ""
-                lines.append(f"{display_label}: {price_text}{change_text}")
-
-        btc_change_6h = await _btc_6h_change()
-        if btc_change_6h is None and btc_price is not None and _btc_previous_snapshot_price not in (None, 0):
-            btc_change_6h = ((btc_price - _btc_previous_snapshot_price) / _btc_previous_snapshot_price) * 100
-
-        # لا نرسل تقريرًا بلا أي سعر حقيقي.
-        valid_prices = [q for _, q in rows if _valid_price(q.get("price"))]
-        if not valid_prices:
-            return {"sent": False, "reason": "no real market prices available"}
-
-        if btc_price is not None:
-            lines += [
-                "",
-                "🔷 ₿ <b>بيتكوين - BTC</b>",
-                "",
-                f"💵 <b>السعر الحالي:</b> $" + _fmt_price(btc_price),
-                *([f"📈 <b>التغير خلال 6 ساعات:</b> {_fmt_pct(btc_change_6h)}"] if btc_change_6h is not None else []),
-                "⚡ <b>حركة قوية:</b> تعني أن تغير بيتكوين خلال 6 ساعات بلغ 3% أو أكثر.",
-            ]
-
-        lines += ["", "🔄 <b>التحديث التالي بعد 6 ساعات</b>"]
-        lines += report_footer(kind="market")
-
-        await send_message(settings.telegram_channel_id, "\n".join(lines))
-        _last_snapshot_at = now
-        if btc_price is not None:
-            _btc_previous_snapshot_price = btc_price
-
-        return {
-            "sent": True,
-            "assets": ["NASDAQ", "SP500", "DOW", "BTC", "GOLD"],
-            "interval_hours": 6,
-        }
-
+        if not await due("holiday_radar_sent_at", HOLIDAY_INTERVAL_MINUTES, now):
+            return {"sent": False, "reason": "interval_not_reached"}
+        data = await holiday_snapshot()
+        if not any(_valid_price(row.get("price")) for row in [*data["indices"], *data["assets"], data["bitcoin"]]):
+            return {"sent": False, "reason": "no_real_prices"}
+        text = holiday_report(
+            closed_label="عطلة رسمية" if market_status()["holiday"] else "نهاية الأسبوع",
+            opens_at=next_regular_open(),
+            close_label=_index_date_note({"datetime": _last_completed_session().isoformat()}),
+            next_hours=HOLIDAY_INTERVAL_MINUTES // 60, **data,
+        )
+        await send_message(settings.telegram_channel_id, text)
+        # Bitcoin is in this report, so its own message waits a full interval.
+        keys = ["holiday_radar_sent_at"] + (["holiday_btc_sent_at"] if _valid_price(data["bitcoin"]["price"]) else [])
+        await mark_sent(now, *keys)
+        return {"sent": True}
     except Exception as exc:
-        return {"sent": False, "reason": f"holiday radar failed: {exc}"}
+        logger.exception("Holiday radar failed.")
+        return {"sent": False, "reason": f"failed:{type(exc).__name__}"}
 
 
-async def holiday_radar_scheduler():
-    interval = HOLIDAY_INTERVAL_MINUTES * 60
-    while True:
-        try:
-            await publish_holiday_radar()
-        except Exception:
-            pass
-        await asyncio.sleep(interval)
+async def publish_btc_holiday_update():
+    """Bitcoin between two holiday reports."""
+    if not settings.telegram_channel_id or not settings.telegram_bot_token:
+        return {"sent": False, "reason": "telegram_not_configured"}
+    if not _closed():
+        return {"sent": False, "reason": "market_session_available"}
+    now = datetime.now(timezone.utc)
+    try:
+        if not await due("holiday_btc_sent_at", BTC_HOLIDAY_INTERVAL_MINUTES, now):
+            return {"sent": False, "reason": "interval_not_reached"}
+        quote = await _read(macro_quote, "BTC/USD")
+        if not _valid_price(quote.get("price")):
+            return {"sent": False, "reason": "no_real_price"}
+        await send_message(settings.telegram_channel_id, bitcoin_report(
+            price=quote["price"], change_24h=quote.get("change_pct"), change_6h=await _btc_6h_change(),
+            next_hours=BTC_HOLIDAY_INTERVAL_MINUTES // 60,
+        ))
+        await mark_sent(now, "holiday_btc_sent_at")
+        return {"sent": True}
+    except Exception as exc:
+        logger.exception("Holiday bitcoin update failed.")
+        return {"sent": False, "reason": f"failed:{type(exc).__name__}"}
 
 
 def stock_radar_enabled() -> bool:

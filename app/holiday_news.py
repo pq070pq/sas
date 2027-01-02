@@ -1,5 +1,6 @@
+import hashlib
+import html
 import logging
-import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import json
@@ -13,8 +14,6 @@ from .ai_radar import _providers, _extract_json
 
 logger = logging.getLogger(__name__)
 HOLIDAY_NEWS_INTERVAL_MINUTES = 180
-_last_news_run_at = None
-_sent_news_keys = set()
 
 _KEYWORDS = (
     "federal reserve", "fed ", "interest rate", "inflation", "cpi", "ppi",
@@ -129,16 +128,19 @@ async def _translate_batch(items):
 
 async def publish_holiday_news():
     """موجز أخبار عربي مستقل أثناء عطلة/نهاية أسبوع سوق الأسهم."""
-    global _last_news_run_at
     if not settings.telegram_channel_id or not settings.telegram_bot_token:
         return {"sent": False, "reason": "Telegram not configured"}
     status = market_status()
     if not status["holiday"] and status["session"] != "weekend":
         return {"sent": False, "reason": "stock market is open"}
-    now = time.monotonic()
-    if _last_news_run_at is not None and now - _last_news_run_at < HOLIDAY_NEWS_INTERVAL_MINUTES * 60:
+    from .holiday_radar import due, mark_sent, remember, remembered
+    now = datetime.now(timezone.utc)
+    # Both the timer and the published items are stored, so a restart repeats nothing.
+    if not await due("holiday_news_run_at", HOLIDAY_NEWS_INTERVAL_MINUTES, now):
         return {"sent": False, "reason": "news interval not reached"}
-    _last_news_run_at = now
+    await mark_sent(now, "holiday_news_run_at")
+    sent_keys = await remembered("holiday_news_sent")
+    published = []
 
     raw = await _get_general_news()
     candidates, seen = [], set()
@@ -149,8 +151,9 @@ async def publish_holiday_news():
             continue
         if item["datetime"] and current_ts - item["datetime"] > 24 * 3600:
             continue
-        key = item["url"] or item["headline"].lower()
-        if key in seen or key in _sent_news_keys:
+        key = hashlib.sha1((item["url"] or item["headline"].lower()).encode()).hexdigest()[:16]
+        item["key"] = key
+        if key in seen or key in sent_keys:
             continue
         seen.add(key)
         candidates.append(item)
@@ -178,16 +181,16 @@ async def publish_holiday_news():
         ))
         if not title or not summary or not affected or unclear:
             continue
+        title, summary, impact, affected, source = (html.escape(x, quote=False) for x in (title, summary, impact, affected, str(item["source"])))
         lines += [f"🔹 <b>{title}</b>", summary,
                   f"🎯 <b>النطاق المتأثر:</b> {affected}",
                   f"📊 <b>الأثر المحتمل:</b> {impact}",
-                  f"📰 المصدر: {item['source']}", ""]
-        _sent_news_keys.add(item["url"] or item["headline"].lower())
+                  f"📰 المصدر: {source}", ""]
+        published.append(item["key"])
         added += 1
     if not added:
         return {"sent": False, "reason": "no materially relevant stock-market news"}
     lines += report_footer(kind="market")
     await send_message(settings.telegram_channel_id, "\n".join(lines))
-    if len(_sent_news_keys) > 500:
-        _sent_news_keys.clear()
+    await remember("holiday_news_sent", sent_keys + published)
     return {"sent": True, "news": added}

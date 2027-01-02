@@ -11,7 +11,6 @@ from sqlalchemy.exc import IntegrityError
 from .config import settings
 from .db import SessionLocal, Subscription, RadarSignal, RadarOutcome, RadarRun, ScheduledReport, User
 from .telegram import send_message, edit_message, bot_api
-from .holiday_radar import publish_holiday_radar, publish_market_update
 from .timeutil import utcnow, aware
 from zoneinfo import ZoneInfo
 from .market_calendar import market_status

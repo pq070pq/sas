@@ -236,7 +236,7 @@ _FRED_INDEX_MAP = {
 _FRED_CACHE = {}
 
 _US_INDICES = {"SPX", "IXIC", "DJI", "VIX"}
-_XAUS_INDEX_MAP = {"SPX": "sp500", "IXIC": "nasdaq"}
+_XAUS_INDEX_MAP = {"SPX": "sp500", "IXIC": "nasdaq", "WTI": "oil", "DXY": "dxy"}
 _XAUS_CACHE = {}
 _AR_WEEKDAYS = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
 _AR_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")

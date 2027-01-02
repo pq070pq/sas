@@ -101,6 +101,17 @@ def _next_premarket(local: datetime) -> datetime:
     return candidate
 
 
+def next_regular_open(now: datetime | None = None) -> datetime:
+    """The next 09:30 New York opening, skipping weekends and holidays."""
+    local = (now or datetime.now(MARKET_TZ)).astimezone(MARKET_TZ)
+    candidate = _dt_at(local, *REGULAR_START)
+    if local >= candidate:
+        candidate += timedelta(days=1)
+    while candidate.weekday() >= 5 or candidate.date() in us_market_holidays(candidate.year):
+        candidate += timedelta(days=1)
+    return candidate
+
+
 def _minutes_between(a: datetime, b: datetime) -> int:
     return max(0, int((b - a).total_seconds() // 60))
 
